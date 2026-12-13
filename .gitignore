@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Tool caches, screenshots and reports (cloud tooling)
+.cache/
+shots/
+*.log
+npm-debug.log*
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+
+# Python / Blender scratch files (laptop)
+__pycache__/
+*.pyc
+*.blend1
+*.blend@
+
+# Local environment files
+.env
+.env.*
