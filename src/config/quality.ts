@@ -1,0 +1,103 @@
+/**
+ * Quality presets (docs/SPEC.md §12). The renderer and world systems read these;
+ * the settings menu (Phase 3) and the auto-quality controller (Phase 2) switch them.
+ */
+
+export type QualityLevel = 'low' | 'medium' | 'high';
+export type QualitySetting = 'auto' | QualityLevel;
+
+export const QUALITY_LEVELS: readonly QualityLevel[] = ['low', 'medium', 'high'];
+
+export interface QualityPreset {
+  readonly level: QualityLevel;
+  /** Max device pixel ratio for this preset (also capped by the device class below). */
+  readonly pixelRatioCap: number;
+  readonly shadows: boolean;
+  readonly shadowMapSize: number;
+  readonly bloom: boolean;
+  readonly tiltShift: boolean;
+  readonly ambientOcclusion: boolean;
+  /** Falling snowflakes across all parallax layers. */
+  readonly snowflakes: number;
+  /** Resolution of the snow-depth mask render target. */
+  readonly snowMaskSize: number;
+  readonly maxCars: number;
+  readonly maxPeople: number;
+}
+
+export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
+  low: {
+    level: 'low',
+    pixelRatioCap: 1,
+    shadows: false,
+    shadowMapSize: 1024,
+    bloom: true,
+    tiltShift: false,
+    ambientOcclusion: false,
+    snowflakes: 1500,
+    snowMaskSize: 512,
+    maxCars: 24,
+    maxPeople: 60,
+  },
+  medium: {
+    level: 'medium',
+    pixelRatioCap: 1.5,
+    shadows: true,
+    shadowMapSize: 2048,
+    bloom: true,
+    tiltShift: true,
+    ambientOcclusion: false,
+    snowflakes: 4000,
+    snowMaskSize: 1024,
+    maxCars: 40,
+    maxPeople: 100,
+  },
+  high: {
+    level: 'high',
+    pixelRatioCap: 2,
+    shadows: true,
+    shadowMapSize: 4096,
+    bloom: true,
+    tiltShift: true,
+    ambientOcclusion: true,
+    snowflakes: 7000,
+    snowMaskSize: 2048,
+    maxCars: 50,
+    maxPeople: 120,
+  },
+};
+
+/** Device-class pixel ratio ceilings (spec: 2 on laptops, 1.5 on phones). */
+export const PIXEL_RATIO_CEILING = { desktop: 2, phone: 1.5 } as const;
+
+/** Auto quality: if FPS stays below `fpsFloor` for `windowSeconds`, drop one level. */
+export const AUTO_QUALITY = { fpsFloor: 45, windowSeconds: 5 } as const;
+
+/** Rough phone check, used only to choose defaults. Never used to hide features. */
+export function isPhoneLike(): boolean {
+  if (typeof window === 'undefined') return false;
+  const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+  const small = Math.min(window.screen.width, window.screen.height) < 600;
+  return coarse && small;
+}
+
+/** The level that 'auto' starts from before any FPS measurements. */
+export function autoStartLevel(): QualityLevel {
+  return isPhoneLike() ? 'low' : 'medium';
+}
+
+export function resolveQuality(setting: QualitySetting): QualityPreset {
+  return QUALITY_PRESETS[setting === 'auto' ? autoStartLevel() : setting];
+}
+
+/** Final pixel ratio: device ratio, capped by the preset and the device class. */
+export function pixelRatioFor(preset: QualityPreset): number {
+  const device = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
+  const ceiling = isPhoneLike() ? PIXEL_RATIO_CEILING.phone : PIXEL_RATIO_CEILING.desktop;
+  return Math.min(device, preset.pixelRatioCap, ceiling);
+}
+
+export function parseQualitySetting(value: string | null | undefined): QualitySetting | null {
+  if (value === 'auto' || value === 'low' || value === 'medium' || value === 'high') return value;
+  return null;
+}

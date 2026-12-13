@@ -1,0 +1,42 @@
+{
+  "name": "snowlight-city",
+  "private": true,
+  "version": "0.0.0",
+  "description": "A snowy miniature night city with winter mini-games, for Christmas and New Year 2026-2027.",
+  "type": "module",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node scripts/check-dist.mjs",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
+    "models": "node scripts/models.mjs",
+    "verify-models": "node scripts/verify-models.mjs",
+    "shoot": "node scripts/shoot.mjs",
+    "fonts": "node scripts/copy-fonts.mjs",
+    "check:blender": "node scripts/check-blender-scripts.mjs"
+  },
+  "dependencies": {
+    "gsap": "3.15.1",
+    "postprocessing": "6.39.6",
+    "three": "0.187.0",
+    "tone": "15.1.22"
+  },
+  "devDependencies": {
+    "@fontsource-variable/fraunces": "5.3.2",
+    "@fontsource-variable/nunito": "5.3.1",
+    "@gltf-transform/cli": "4.5.1",
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "@types/node": "22.20.8",
+    "@types/three": "0.187.0",
+    "lil-gui": "0.21.0",
+    "meshoptimizer": "1.2.0",
+    "stats-gl": "4.2.3",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  }
+}
