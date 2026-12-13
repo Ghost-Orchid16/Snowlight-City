@@ -4,6 +4,7 @@ A snowy American city at night, seen like a tilt-shift miniature diorama, with 8
 
 - **Source of truth:** `docs/SPEC.md`. Read it fully before starting a phase. If anything here conflicts with it, the spec wins.
 - **Progress, decisions and known bugs:** `docs/PROGRESS.md`. Update it at the end of every work session.
+- **Approved plan for Phase 0 and Phase 1:** `docs/PLAN.md`.
 - **Reference images:** `references/`. Look at them before any visual work.
 
 ## Stack (pinned exactly: ask before changing a version)
