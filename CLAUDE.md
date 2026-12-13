@@ -1,0 +1,116 @@
+# Snowlight City: rules for every session
+
+A snowy American city at night, seen like a tilt-shift miniature diorama, with 8 winter mini-games. It's for friends and family, Christmas and New Year 2026→2027.
+
+- **Source of truth:** `docs/SPEC.md`. Read it fully before starting a phase. If anything here conflicts with it, the spec wins.
+- **Progress, decisions and known bugs:** `docs/PROGRESS.md`. Update it at the end of every work session.
+- **Reference images:** `references/`. Look at them before any visual work.
+
+## Stack (pinned exactly: ask before changing a version)
+
+- **Build:** Vite 7.3.8 and TypeScript 5.9.3. Not Vite 8 or TypeScript 7.
+- **Runtime:** three 0.187 (`WebGLRenderer`, never WebGPU), postprocessing 6.39, gsap 3.15, tone 15.1.
+- **Dev only:** lil-gui and stats-gl, loaded only with `?dev` in dev builds.
+- **Models:** `@gltf-transform/*` 4.5 with meshoptimizer.
+- **Versions:** exact versions in `package.json` (`.npmrc` has `save-exact`), lockfile committed. Use `npm ci` on the laptop. Node `^20.19 || >=22.12`.
+- **No backend:** saves go in `localStorage`, and the game ships as a static site (Netlify, at release).
+- **Fonts:** Fraunces for display and Nunito for text, self-hosted in `public/fonts` (run `npm run fonts` to refresh).
+
+## Folder map
+
+| Path | What |
+| --- | --- |
+| `src/config/` | `game.ts`: name, unlock and points tables, timings. `quality.ts`: Low/Medium/High presets |
+| `src/core/` | renderer, loop, input, time (`?now=`, speed), events, assets (GLB loader with placeholder fallback) |
+| `src/world/`, `src/ui/`, `src/games/<id>/` | city, interface, one folder per mini-game (each lazy-loaded) |
+| `src/dev/devPanel.ts` | the `?dev` panel (dev builds only; `check-dist` fails the build if it leaks) |
+| `blender/` | Blender scripts (`build_all.py`, `lib/`, `assets/`), `palette.json`, and the laptop's generated files |
+| `public/models/` | optimised GLBs and `manifest.json`, written by `npm run models` |
+| `scripts/` | Node tooling: `shoot`, `models`, `verify-models`, `check:blender`, `check-dist`, `fonts` |
+| `tests/pipeline/` | browser page used by `verify-models` (not part of the game build) |
+
+## Two machines (the hybrid workflow)
+
+- **Cloud (Claude):** the TypeScript and three.js app, docs, the Blender *scripts*, Playwright screenshots, and the model tools.
+  - **Never install Blender, `bpy` or any Blender dependency in the cloud.**
+  - Cloud WebGL is software-only (SwiftShader), so screenshots, console output and draw calls are valid there, but FPS is not.
+- **Laptop (the user, Windows, Blender 5.3.1):** runs `powershell -ExecutionPolicy Bypass -File blender\build.ps1`, pushes the generated files, and measures real FPS.
+- **Asset ownership:**
+  - The laptop commits only `blender/export/`, `blender/previews/` and `blender/build_log.txt`.
+  - The cloud never hand-edits those files, and owns everything else.
+- **After "assets pushed":**
+  1. Fetch and merge, then read `blender/build_log.txt`.
+  2. Look at every preview PNG.
+  3. Run `npm run models` and `npm run verify-models`, then wire in, screenshot and commit.
+  - The full round trip is in `blender/README.md`.
+
+## Branch safety
+
+- Work only on `claude/compassionate-sagan-xpx6ti`.
+- Never commit to, merge into or push to `main`. Never force-push.
+- Before every push:
+
+  ```bash
+  git fetch origin claude/compassionate-sagan-xpx6ti && git merge --no-edit FETCH_HEAD
+  git push -u origin claude/compassionate-sagan-xpx6ti
+  ```
+
+## Budgets (SPEC §12)
+
+- **60 fps** at 1080p on Medium with integrated graphics, measured on the laptop.
+- **Draw calls:** fewer than about 300 in the city view. **Initial download:** under about 15 MB, with games lazy-loaded.
+- **Rendering:**
+  - `InstancedMesh` for everything repeated, and merged static geometry per chunk.
+  - One moon shadow that follows the camera, and fake light pools instead of point lights.
+  - Pixel ratio capped at 2 (1.5 on phones).
+- **Auto quality:** if FPS stays below 45 for 5 s, drop one level.
+
+## Anti-slop rules (SPEC §2)
+
+- **Style:** a handcrafted miniature: chunky, softly bevelled, warm varied windows, soft blue snow. Not pixel art, not photoreal, not demo-style flat low-poly.
+- **Colours:** come from `blender/palette.json`, and the same file feeds the code. It is append-only, because reordering it moves every UV.
+- **Never:**
+  - purple-pink gradients, blobs, glassmorphism or card soup
+  - emoji as icons, system fonts or Inter, lorem ipsum
+  - linear or purposeless tweens
+  - real brands, logos, copyrighted characters or music
+  - an empty or overcrowded city
+- **The test:** if a screenshot could pass for a generic three.js demo or a template site, it isn't done.
+
+## Working rules
+
+- Keep explanations short and plain, and give the user exact commands to copy.
+- Commit after every working step.
+- **Ask first** before:
+  - changing an agreed design decision
+  - adding a paid service or account
+  - deleting user files
+  - adding a large dependency
+  - cutting a feature
+- If time runs short, **cut games before graphics** (Ice Skating first, then Sleigh Delivery), and ask before cutting.
+- Only secondary dynamic effects may be simplified, and only temporarily. Log each simplification in `docs/PROGRESS.md` and report it. Never simplify silently.
+
+## Checkpoints
+
+- **Phase 1 needs all of these first:**
+  1. The Phase 0 checks pass.
+  2. The first laptop round trip passes `npm run verify-models` on the real `pipeline_test.glb`.
+  3. The user approves.
+- **After Phase 1 (hard stop):** send screenshots at three zoom levels, the Blender previews, the laptop test steps and the list of simplifications. **STOP** until the user approves.
+
+## Definition of done (every phase)
+
+1. `npm run typecheck` and `npm run build` pass with zero errors.
+2. `npm run verify-models` passes on every committed GLB. `npm run check:blender` passes.
+3. `npm run shoot` (and `-- --prod`) produces screenshots at 1366×768 and 1920×1080. **Look at them critically** against SPEC §2.
+4. The console has no errors or warnings. Check draw calls in the busiest view, and FPS on the laptop.
+5. Update `docs/PROGRESS.md`, then commit and push to the development branch.
+
+## Asset conventions (details in `blender/README.md`)
+
+- **Space:** metres, Z up in Blender, the front faces −Y, origin at the base centre, identity object transforms.
+- **Window attribute:** `_WINDOW` (FLOAT2) = (glass mask, per-window seed).
+- **Part attribute:** `_PART` (FLOAT_COLOR vec4) = (part id, pivot in glTF space).
+- **In three.js:** GLTFLoader lowercases custom attribute names, so these arrive as `_window` and `_part`.
+- **Markers:** empties named `MK_<type>_<nnn>` with the custom property `marker`. They arrive as node extras, and as `userData.marker` in three.js.
+- **`npm run models`** never quantizes positions, so pivots stay in mesh space. Custom attributes stay float.
