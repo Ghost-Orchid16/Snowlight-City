@@ -118,6 +118,8 @@ Then open http://localhost:5173/?dev. The FPS panel is at the top left.
   - Work happens only on `claude/compassionate-sagan-xpx6ti`, never on `main`, and nobody force-pushes.
   - `build.ps1` checks the branch.
   - Every push fetches and merges first.
+  - **Correction to the plan:** the branch existed only locally, not on GitHub. The first push created it there.
+  - **Checked after that push:** `main` on GitHub is unchanged at `3232753` (the initial commit).
 - **13 Dec, `npm run models` uses the gltf-transform API, not `gltf-transform optimize`:**
   - **Problem 1:** the CLI's `optimize` prunes empty leaf nodes by default, which would delete the marker empties.
   - **Problem 2:** its meshopt step always quantizes positions, which moves an offset and scale onto each mesh node. Mesh space would then no longer match the `_PART` pivots.
