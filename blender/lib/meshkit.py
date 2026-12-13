@@ -143,6 +143,7 @@ class MeshBuilder:
             )
         for material in self.materials:
             mesh.materials.append(material)
+        _activate_uv_map(mesh, "UVMap")
 
         if any(t == "FLOAT_COLOR" for t in self.attr_types.values()):
             # A plain colour attribute first, so it (not a custom FLOAT_COLOR attribute such as
@@ -154,8 +155,7 @@ class MeshBuilder:
             flat = [c for value in self.attr_values[name] for c in value]
             attribute.data.foreach_set(ATTRIBUTE_FOREACH[data_type], flat)
 
-        for polygon in mesh.polygons:
-            polygon.use_smooth = bevel is not None
+        _set_shading(mesh, smooth=bevel is not None)
         mesh.update()
 
         obj = bpy.data.objects.new(self.name, mesh)
@@ -163,6 +163,30 @@ class MeshBuilder:
         if bevel:
             add_bevel(obj, bevel, bevel_segments)
         return obj
+
+
+def _activate_uv_map(mesh, name):
+    """The palette UVs must be the active render UV map: the exporter writes it as TEXCOORD_0."""
+    layer = mesh.uv_layers.get(name)
+    if layer is None:
+        return
+    try:
+        mesh.uv_layers.active = layer
+        layer.active_render = True
+    except Exception:
+        pass
+
+
+def _set_shading(mesh, smooth):
+    """Smooth shading for bevelled meshes (hardened normals keep the flat faces flat)."""
+    try:
+        if smooth:
+            mesh.shade_smooth()
+        else:
+            mesh.shade_flat()
+    except AttributeError:  # Blender before 4.1
+        for polygon in mesh.polygons:
+            polygon.use_smooth = smooth
 
 
 def _add_placeholder_color(mesh):

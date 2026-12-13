@@ -38,18 +38,19 @@ def _world(palette):
     world = bpy.data.worlds.new("PreviewWorld")
     bpy.context.scene.world = world
     r, g, b = palette.linear("midnight_navy")
+    world.color = (r, g, b)  # used if the world has no node tree
     tree = scene_utils.ensure_node_tree(world)
-    background = None
-    if tree is not None:
-        for node in tree.nodes:
-            if node.type == "BACKGROUND":
-                background = node
-                break
-    if background is not None:
-        scene_utils.set_input(background, ("Color",), (r, g, b, 1.0))
-        scene_utils.set_input(background, ("Strength",), 1.6)
-    else:
-        world.color = (r, g, b)
+    if tree is None:
+        return
+    background = next((node for node in tree.nodes if node.type == "BACKGROUND"), None)
+    if background is None:
+        background = tree.nodes.new("ShaderNodeBackground")
+        output = next((node for node in tree.nodes if node.type == "OUTPUT_WORLD"), None)
+        if output is None:
+            output = tree.nodes.new("ShaderNodeOutputWorld")
+        tree.links.new(background.outputs[0], output.inputs[0])
+    scene_utils.set_input(background, ("Color",), (r, g, b, 1.0))
+    scene_utils.set_input(background, ("Strength",), 1.6)
 
 
 def _ground(palette, center, radius):
@@ -204,6 +205,7 @@ def _render(path, log):
 def render_preview(name, objects, palette, palette_material, previews_dir, log):
     """Render `name`.png to previews_dir. Call after the GLB export."""
     os.makedirs(previews_dir, exist_ok=True)
+    bpy.context.view_layer.update()  # make sure bounds reflect the evaluated meshes
     meshes = [o for o in objects if o.type == "MESH"]
     markers = [o for o in objects if o.type == "EMPTY"]
     lo, hi = _bounds(meshes)
