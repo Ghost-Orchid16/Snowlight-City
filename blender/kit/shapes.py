@@ -621,7 +621,7 @@ def _smoothstep(e0, e1, x):
     return t * t * (3.0 - 2.0 * t)
 
 
-def snow_ridge(path, outs, back, front, thickness, droop=0.0, seed=1, noise=0.2, step=0.12, sides=8, ends=(True, True), end_reach=0.03, ups=None):
+def snow_ridge(path, outs, back, front, thickness, droop=0.0, seed=1, noise=0.2, step=None, sides=6, ends=(True, True), end_reach=0.03, ups=None):
     """A soft, rounded snow cap along a ledge (sills, hoods, cornices, copings, rails, treads).
 
     path: points along the ledge centre line at the ledge top. outs: the 'front' direction per
@@ -633,14 +633,20 @@ def snow_ridge(path, outs, back, front, thickness, droop=0.0, seed=1, noise=0.2,
     if ups is not None and not isinstance(ups[0], (tuple, list)):
         ups = [ups]
     frames = _segment_frames(path, outs, ups)
+    if step is None:  # finer on small ledges, coarser on long runs
+        step = min(0.35, max(0.1, 2.2 * (back + front)))
     # Sample positions along the path (with the segment index for the frame).
     samples = []
     total = 0.0
     lengths = [v_len(v_sub(path[i + 1], path[i])) for i in range(len(path) - 1)]
+    reach = max(back, front)  # no samples this close to a bend: the inside of the bend would fold over
+    last = len(lengths) - 1
     for seg, length in enumerate(lengths):
         n = max(1, int(math.ceil(length / step)))
-        for k in range(n + (1 if seg == len(lengths) - 1 else 0)):
+        for k in range(n + (1 if seg == last else 0)):
             t = k / float(n)
+            if 0 < k < n and ((seg > 0 and length * t < reach) or (seg < last and length * (1.0 - t) < reach)):
+                continue
             samples.append((seg, t, total + length * t))
         total += length
     taper_len = min(0.4 * total, 1.3 * thickness + 0.06)
@@ -690,11 +696,13 @@ def snow_sill(x0, x1, y_back, y_front, z, thickness, droop=0.03, seed=1, noise=0
     return snow_ridge([(x0, mid, z), (x1, mid, z)], (0.0, -1.0, 0.0), half, half, thickness, droop, seed, noise, ends=ends)
 
 
-def snow_field(x0, x1, y0, y1, z, thickness, cell=0.35, seed=3, noise=0.22, edges=None, drift=0.35, edge_width=None):
+def snow_field(x0, x1, y0, y1, z, thickness, cell=0.35, seed=3, noise=0.22, edges=None, drift=0.35, edge_width=None, shape=None, scale=0.9, skip=None):
     """A snow blanket over a rectangle, as a heightfield with rounded or drifted edges.
 
     edges: per side ("-x", "+x", "-y", "+y") one of "soft" (rounds down to nothing), "wall" (piles up
     a little against a wall) or "open" (stays full thickness to the edge). Default: all soft.
+    shape(x, y) -> factor shapes the blanket further (tyre ruts, shovelled paths). scale: size of the
+    large drifts in metres. skip(x, y) -> True leaves out the cell centred there (under a building).
     """
     edges = dict({"-x": "soft", "+x": "soft", "-y": "soft", "+y": "soft"}, **(edges or {}))
     width = edge_width if edge_width is not None else max(0.12, 1.6 * thickness)
@@ -712,7 +720,9 @@ def snow_field(x0, x1, y0, y1, z, thickness, cell=0.35, seed=3, noise=0.22, edge
                 factor *= math.sqrt(max(0.0, k))
             elif mode == "wall":
                 factor *= 1.0 + drift * (1.0 - _smoothstep(0.0, 2.5 * width, dist))
-        lump = 1.0 + noise * noise2(seed, x / 0.9, y / 0.9) + 0.5 * noise * noise2(seed + 5, x / 0.35, y / 0.35)
+        lump = 1.0 + noise * noise2(seed, x / scale, y / scale) + 0.5 * noise * noise2(seed + 5, x / 0.35, y / 0.35)
+        if shape is not None:
+            factor *= shape(x, y)
         return z + thickness * factor * lump
 
     piece = Piece()
@@ -728,6 +738,8 @@ def snow_field(x0, x1, y0, y1, z, thickness, cell=0.35, seed=3, noise=0.22, edge
 
     for j in range(ny):
         for i in range(nx):
+            if skip is not None and skip((xs[i] + xs[i + 1]) / 2.0, (ys[j] + ys[j + 1]) / 2.0):
+                continue
             corners = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
             piece.add_face([ids[b][a] for a, b in corners], [normal(a, b) for a, b in corners])
     return piece

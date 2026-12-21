@@ -3,12 +3,14 @@
 //   npm run shoot                       dev server, default view
 //   npm run shoot -- --prod             production build (run `npm run build` first)
 //   npm run shoot -- --label phase0 --query "quality=high"
+//   npm run shoot -- --draft --views hero,game --query clay   the kit's cloud drafts (`npm run draft`)
 //
 // Writes PNGs and report.json to shots/<label>/ (git-ignored). Exits 1 if the console shows any
 // error or warning, or a request fails. Cloud-only: needs the pre-installed Playwright.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { collectInfo, collectProblems, launchChromium } from './lib/browser.mjs';
+import { draftModelsPlugin } from './lib/draft-models.mjs';
 import { ROOT, startServer } from './lib/vite-server.mjs';
 
 const VIEWPORTS = [
@@ -18,10 +20,12 @@ const VIEWPORTS = [
 const DRAW_CALL_BUDGET = 300;
 
 function parseArgs(argv) {
-  const args = { prod: false, label: 'latest', query: '', views: ['default'], settleMs: 1500 };
+  const args = { prod: false, draft: false, scale: 1, label: 'latest', query: '', views: ['default'], settleMs: 1500 };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--prod') args.prod = true;
+    else if (arg === '--draft') args.draft = true;
+    else if (arg === '--scale') args.scale = Number(argv[++i]);
     else if (arg === '--label') args.label = argv[++i];
     else if (arg === '--query') args.query = argv[++i];
     else if (arg === '--views') args.views = argv[++i].split(',');
@@ -35,14 +39,14 @@ const args = parseArgs(process.argv.slice(2));
 const outDir = join(ROOT, 'shots', args.label);
 mkdirSync(outDir, { recursive: true });
 
-const server = await startServer({ mode: args.prod ? 'preview' : 'dev' });
+const server = await startServer({ mode: args.prod ? 'preview' : 'dev', plugins: args.draft ? [draftModelsPlugin()] : [] });
 const browser = await launchChromium();
-const report = { mode: args.prod ? 'prod' : 'dev', url: server.url, shots: [], ok: true };
+const report = { mode: args.prod ? 'prod' : 'dev', draft: args.draft, url: server.url, shots: [], ok: true };
 
 try {
   for (const viewport of VIEWPORTS) {
     for (const view of args.views) {
-      const context = await browser.newContext({ viewport, deviceScaleFactor: 1 });
+      const context = await browser.newContext({ viewport, deviceScaleFactor: args.scale });
       const page = await context.newPage();
       const problems = collectProblems(page);
       const info = collectInfo(page);

@@ -9,10 +9,13 @@
  *   ?dev                     dev panel (dev server only, never in the production build)
  *   ?quality=low|medium|high|auto
  *   ?now=2026-12-24T23:55:00&speed=10   fake clock (see src/core/time.ts)
+ *   ?view=hero|right|front|game   review views of the hero pipeline asset (no UI overlay)
+ *   ?clay                    clay materials under studio light, for form reviews (src/world/clay.ts)
  */
 import './ui/fonts.css';
 import './ui/base.css';
 import {
+  Box3,
   DirectionalLight,
   FogExp2,
   HemisphereLight,
@@ -33,6 +36,7 @@ import { Input } from './core/input';
 import { Loop } from './core/loop';
 import { Renderer, type FrameStats } from './core/renderer';
 import { GameClock } from './core/time';
+import { applyClay, clayLights } from './world/clay';
 import { swatchColor } from './world/palette';
 import { registerPlaceholders } from './world/placeholders';
 
@@ -53,6 +57,26 @@ declare global {
 
 /** Phase 0 frames the small test asset; the city camera distance (CAMERA.defaultDistance) arrives in Phase 1. */
 const PHASE0_CAMERA_DISTANCE = 30;
+
+interface ReviewView {
+  /** Look-at point in three.js space (Blender x, z, -y). */
+  readonly target: readonly [number, number, number];
+  readonly yaw: number;
+  readonly pitch: number;
+  readonly distance: number;
+  readonly fov: number;
+}
+
+/** Review views of the hero brownstone (visual-quality pass). "game" uses the real game angles. */
+const REVIEW_VIEWS: Record<string, ReviewView> = {
+  // Fitted to the draft diorama (building, figure and display base) with a small margin.
+  hero: { target: [0.08, 5.22, 5.23], yaw: -32, pitch: 16, distance: 39.8, fov: 30 },
+  right: { target: [-0.6, 5.27, 4.9], yaw: 38, pitch: 22, distance: 42.3, fov: 30 },
+  front: { target: [-0.35, 5.6, 4.81], yaw: 0, pitch: 6, distance: 35.1, fov: 30 },
+  game: { target: [-0.19, 5.49, 3.98], yaw: CAMERA.yawDeg, pitch: CAMERA.pitchDeg, distance: 49.5, fov: CAMERA.fovDeg },
+  figure: { target: [-3.55, 1.0, 8.7], yaw: -28, pitch: 7, distance: 6.2, fov: 30 },
+  figureback: { target: [-3.55, 1.0, 8.7], yaw: -140, pitch: 10, distance: 6.2, fov: 30 },
+};
 
 function placeCamera(camera: PerspectiveCamera, target: Vector3, yawDeg: number, pitchDeg: number, distance: number): void {
   const yaw = MathUtils.degToRad(yawDeg);
@@ -77,6 +101,8 @@ function enableShadows(root: Object3D): void {
 
 async function boot(): Promise<void> {
   const params = new URLSearchParams(window.location.search);
+  const clay = params.has('clay');
+  const view = REVIEW_VIEWS[params.get('view') ?? ''];
   let qualitySetting: QualitySetting = parseQualitySetting(params.get('quality')) ?? 'auto';
 
   const canvas = document.querySelector<HTMLCanvasElement>('#scene');
@@ -95,34 +121,45 @@ async function boot(): Promise<void> {
   scene.background = swatchColor('midnight_navy');
   scene.fog = new FogExp2(swatchColor('midnight_navy'), 0.018);
 
-  const camera = new PerspectiveCamera(CAMERA.fovDeg, 1, 1, 600);
-  const target = new Vector3(0.8, 1.6, 0);
-  placeCamera(camera, target, CAMERA.yawDeg, CAMERA.pitchDeg, PHASE0_CAMERA_DISTANCE);
+  const camera = new PerspectiveCamera(view?.fov ?? CAMERA.fovDeg, 1, 0.5, 600);
+  const target = view ? new Vector3(...view.target) : new Vector3(0.8, 1.6, 0);
+  placeCamera(
+    camera,
+    target,
+    view?.yaw ?? CAMERA.yawDeg,
+    view?.pitch ?? CAMERA.pitchDeg,
+    view?.distance ?? PHASE0_CAMERA_DISTANCE,
+  );
   renderer.onResize((width, height) => {
     camera.aspect = width / Math.max(height, 1);
     camera.updateProjectionMatrix();
   });
 
-  // Moonlit sky fill: cool slate from above, deep navy bounce from below.
-  scene.add(new HemisphereLight(swatchColor('snow_shadow'), swatchColor('midnight_navy'), 0.38));
-  const moon = new DirectionalLight(swatchColor('snow_shadow'), 0.75);
-  moon.position.set(-14, 26, 18);
-  moon.target.position.copy(target);
-  moon.castShadow = true;
-  moon.shadow.mapSize.set(2048, 2048);
-  moon.shadow.camera.left = -14;
-  moon.shadow.camera.right = 14;
-  moon.shadow.camera.top = 14;
-  moon.shadow.camera.bottom = -14;
-  moon.shadow.camera.near = 1;
-  moon.shadow.camera.far = 80;
-  moon.shadow.bias = -0.0004;
-  moon.shadow.normalBias = 0.02;
-  scene.add(moon, moon.target);
+  let moon: DirectionalLight;
+  if (clay) {
+    moon = clayLights(scene);
+  } else {
+    // Moonlit sky fill: cool slate from above, deep navy bounce from below.
+    scene.add(new HemisphereLight(swatchColor('snow_shadow'), swatchColor('midnight_navy'), 0.38));
+    moon = new DirectionalLight(swatchColor('snow_shadow'), 0.75);
+    moon.position.set(-14, 26, 18);
+    moon.target.position.copy(target);
+    moon.castShadow = true;
+    moon.shadow.mapSize.set(2048, 2048);
+    moon.shadow.camera.left = -14;
+    moon.shadow.camera.right = 14;
+    moon.shadow.camera.top = 14;
+    moon.shadow.camera.bottom = -14;
+    moon.shadow.camera.near = 1;
+    moon.shadow.camera.far = 80;
+    moon.shadow.bias = -0.0004;
+    moon.shadow.normalBias = 0.02;
+    scene.add(moon, moon.target);
+  }
 
   const ground = new Mesh(
     new PlaneGeometry(400, 400),
-    new MeshStandardMaterial({ color: swatchColor('snow'), roughness: 0.95, metalness: 0 }),
+    new MeshStandardMaterial({ color: clay ? '#9d978f' : swatchColor('snow'), roughness: 0.95, metalness: 0 }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
@@ -139,7 +176,10 @@ async function boot(): Promise<void> {
   const testAsset = await assets.model('pipeline_test');
   sources[testAsset.name] = testAsset.source;
   enableShadows(testAsset.root);
+  if (clay) applyClay(testAsset.root);
   scene.add(testAsset.root);
+  // The ground sits under the model's display base, so the base's painted sides show.
+  ground.position.y = Math.min(0, new Box3().setFromObject(testAsset.root).min.y) - 0.002;
 
   // --- Temporary Phase 0 label ------------------------------------------------------------
   const tag = document.createElement('header');
@@ -154,7 +194,7 @@ async function boot(): Promise<void> {
       ? 'Phase 0 · Blender pipeline test asset loaded from GLB'
       : 'Phase 0 · in-code placeholder (waiting for the laptop Blender build)';
   tag.append(title, note);
-  ui.append(tag);
+  if (!view) ui.append(tag);
 
   // --- Quality ----------------------------------------------------------------------------
   const setQuality = (setting: QualitySetting): void => {

@@ -9,15 +9,11 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
+import { findPython } from './lib/python.mjs';
 import { ROOT } from './lib/vite-server.mjs';
 
-function findPython() {
-  for (const candidate of ['python3', 'python', 'py']) {
-    const probe = spawnSync(candidate, ['--version'], { encoding: 'utf8' });
-    if (probe.status === 0 && /Python 3\./.test(`${probe.stdout}${probe.stderr}`)) return candidate;
-  }
-  return null;
-}
+/** Blender's bundled Python may be older than the cloud's: the kit must parse as Python 3.11. */
+const BLENDER_PYTHON = [3, 11];
 
 function listPython(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -42,7 +38,15 @@ try {
     const name = relative(ROOT, file).split('\\').join('/');
     const result = spawnSync(
       python,
-      ['-c', 'import py_compile, sys; py_compile.compile(sys.argv[1], cfile=sys.argv[2], doraise=True)', file, join(cache, 'out.pyc')],
+      [
+        '-c',
+        'import ast, py_compile, sys; py_compile.compile(sys.argv[1], cfile=sys.argv[2], doraise=True); ' +
+          'ast.parse(open(sys.argv[1], encoding="utf-8").read(), sys.argv[1], feature_version=(int(sys.argv[3]), int(sys.argv[4])))',
+        file,
+        join(cache, 'out.pyc'),
+        String(BLENDER_PYTHON[0]),
+        String(BLENDER_PYTHON[1]),
+      ],
       { encoding: 'utf8' },
     );
     if (result.status === 0) console.log(`  ok    ${name}`);
@@ -54,5 +58,14 @@ try {
 } finally {
   rmSync(cache, { recursive: true, force: true });
 }
-console.log(`check:blender: ${files.length - failed}/${files.length} Blender scripts compile${failed ? '' : ' (syntax only; bpy is checked by the laptop build)'}`);
-process.exit(failed ? 1 : 0);
+console.log(`check:blender: ${files.length - failed}/${files.length} Blender scripts compile as Python ${BLENDER_PYTHON.join('.')}${failed ? '' : ' (syntax only; bpy is checked by the laptop build)'}`);
+
+// The geometry kit is plain Python, so the cloud can run its unit tests for real.
+const tests = spawnSync(python, ['-m', 'unittest', 'discover', '-s', join(ROOT, 'blender', 'kit', 'tests'), '-t', join(ROOT, 'blender')], {
+  encoding: 'utf8',
+  env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' },
+});
+const summary = `${tests.stderr}${tests.stdout}`.trim().split('\n').filter((line) => /^(Ran |OK|FAILED)/.test(line));
+console.log(`check:blender: kit unit tests: ${summary.join(', ') || 'no output'}`);
+if (tests.status !== 0) console.log(`${tests.stderr}${tests.stdout}`);
+process.exit(failed || tests.status !== 0 ? 1 : 0);

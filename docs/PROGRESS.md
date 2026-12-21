@@ -2,6 +2,73 @@
 
 Updated at the end of every work session. Newest entries first.
 
+## Status: 21 Dec 2026, Phase 0 visual-quality pass, Stage 1 (form)
+
+**Stage 1 (form, clay) is ready for review. Stopped for the user's approval before Stage 2 (colour).**
+
+The pass follows the approved plan in four stages: form, colour, texture, then light. Each stage ends with renders and a stop. Phase 1 still waits for the three Phase 0 conditions below.
+
+### Done in Stage 1
+- **Geometry kit `blender/kit/`:** pure Python with the standard library only, written for Python 3.11 (Blender's). It outputs final triangles with explicit corner normals, UVs, attributes and material slots, so the cloud draft and the later Blender build can be identical.
+  - `mesh.py` holds mesh data and the builder; `shapes.py` holds the shapes; `palette.py` builds the atlas; `glb.py` writes the cloud draft.
+  - The models are `brownstone.py`, `figure.py` and `plinth.py`, with `scene.py` putting them together.
+- **Hero brownstone** (21.5k triangles), an Italianate rowhouse:
+  - a rusticated basement with barred windows, and a stoop with iron railings and newels; the left newel's lantern holds `MK_bulb_000`
+  - the areaway fence; a panelled door with a transom, pilasters, a hood and a wreath
+  - recessed sash windows with sills on corbels; bracketed hoods on the parlour floor and keystone lintels above
+  - a bracketed cornice with scroll volutes, dentils and frieze panels
+  - a roof with parapets, chimneys, a hatch, a skylight and vents
+  - side walls with chimney breasts carried up as stacks, 4 small lot-line windows, downspouts and tie-rod stars
+  - soft snow on every ledge, drifts on the roof, and icicles
+- **Character** (3.8k triangles): toy-like proportions with a bobble hat, scarf, duffle coat, mittens and fur-cuffed boots. It keeps the same 6 parts, ids and pivots, with `_PART` and the probes on every vertex.
+- **Display base** (3.9k triangles): a painted plinth with pavement flags, a granite kerb, stone curbs at the side yards, snowy yards, and a road with tyre ruts and a plough bank. It is not a street corner.
+- **Layout source:** `blender/assets/pipeline_test.json` has a new `hero` section with the openings, seeds, figure parts, base and marker. The original keys are unchanged byte for byte, so the existing pipeline test and verifier are untouched.
+- **Cloud drafts:** `npm run draft` builds `.cache/draft/export/pipeline_test.glb` with the kit, then optimises it with the same `buildModels` as `npm run models`. `npm run shoot -- --draft` serves the drafts in place of `public/models`.
+  - Drafts are never committed or shipped.
+- **Review views in the app:** `?clay` shows clay materials under studio light. `?view=hero|right|front|game|figure|figureback` gives fixed cameras, fitted to the diorama with a small margin; `game` uses the real game angles. The ground now sits under the display base.
+- **Tests:** `npm run check:blender` compiles every Blender script as Python 3.11 and runs 22 kit unit tests:
+  - closed shells, volumes and normals
+  - window glass inside its declared rectangles, with the right seeds, outward normals and glass-texel UVs
+  - `_WINDOW` zero off the glass, and the `UVWindow` probe matching it
+  - the figure's part ids, pivots and regions, and its feet on the pavement
+  - the marker inside the lantern, and the base bounds
+  - no flipped or degenerate faces, and triangle budgets
+
+### Check results (21 Dec, cloud)
+- `npm run typecheck`: pass. `npm run build`: pass; check-dist OK, 0.96 MB.
+- `npm run check:blender`: 23/23 scripts compile as Python 3.11; 22/22 kit tests OK.
+- `npm run verify-models -- --self-test`: 85 passed, 0 failed. Unchanged checks, still green.
+- `npm run draft`: 29,208 triangles (Brownstone 21,478, Figure 3,838, DisplayBase 3,892). The GLB optimises from 1.34 MB to 252 kB.
+- `npm run shoot -- --draft --query clay`: 6 views at 1366×768 and 1920×1080. Every shot has 11 draw calls (shadow passes included) and 0 console problems.
+- **The kit tests found one real bug, now fixed:** snow ridges folded over on the inside of sharp bends at the cornice corners.
+
+### Stage 1 review notes (honest)
+- **Reads well:** the base, shaft and crown; the stoop and entrance; the cornice brackets; the snow on the ledges.
+- **Still blank:** the big side walls. The brick pattern in Stage 3 and the lit side windows in Stages 3 and 4 are meant to carry them.
+- **Empty sides in the hero frames:** the tall building leaves the sides of the 16:9 frame empty. Stage 4's navy backdrop, moon and snowfall are meant to fill that space.
+- **The character** is deliberately simple and toy-like. Its colours come in Stage 2.
+- **Over budget:** the brownstone is about 7% over the plan's ~20k target. That is fine for one hero building; a lighter far-zoom version is planned for Phase 2.
+
+### Next
+1. **The user:** reviews the Stage 1 clay renders and approves them or redirects.
+2. **Stage 2, colour:**
+   - append the new swatches to `blender/palette.json` (append-only)
+   - restrained colours, with one accent: the red coat against the green door
+3. **Then Stage 3 (texture, materials, windows and `_SHADE`) and Stage 4 (light, post-processing, snowfall and camera).** Each stage gets renders and a stop.
+4. **Then the switch-over** (not yet done; the old pipeline test is still the one that is verified):
+   - the Blender adapter (`blender/lib/meshkit.py`) copies kit meshes 1:1
+   - the verifier reads window rectangles from the hero JSON, including the side-wall windows
+   - the cloud-vs-laptop parity check
+   - **one laptop build:** exact commands will be given then
+
+### Known bugs and open questions
+- **No Blender preview of the new models yet.** It needs the adapter and the laptop build in step 4 above. Until then, the clay renders come from the browser.
+- **Remote Control:** the laptop's Snowlight-City folder was not listed for this session (21 Dec). Blender work stays on the laptop.
+- **Schedule:** far behind the spec's dates. Phase 1 was due 15 Dec and the release is 24 Dec. Raised with the user at this stop. The spec says to cut games before graphics, and to ask first.
+
+### Simplifications (temporary; each must be restored)
+None.
+
 ## Status: 13 Dec 2026, Phase 0 (setup)
 
 **The cloud part of Phase 0 is done. Waiting for the first laptop Blender round trip.**
@@ -112,6 +179,13 @@ Then open http://localhost:5173/?dev. The FPS panel is at the top left.
 - **Laptop:** Windows with Blender 5.3.1. It runs every Blender build and does the real FPS testing.
 
 ## Decisions log
+- **13 Dec, visual-quality pass (user):** one hero brownstone only, made exceptionally detailed; the two variants come in Phase 1. Add a lightweight pure-Python geometry kit with no dependencies, giving the same geometry in cloud drafts and Blender exports. No pipeline test is weakened.
+- **13 Dec, stage gates (user):** after each visual stage, show the rendered previews and stop for approval.
+- **21 Dec, side walls:** the plain party walls made the three-quarter views look empty, so they got:
+  - chimney breasts carried up as stacks, with downspouts and tie-rod stars
+  - 4 small lot-line windows, declared in the hero JSON with `"wall": "left"|"right"` and `"y"`
+  - **Consequence:** the verifier switch-over must check windows on the side walls too.
+- **21 Dec, review cameras:** fixed numbers in `src/main.ts`, fitted offline to the draft geometry. Stage 4 moves the presentation camera into the shared JSON, so Blender and the browser frame it the same way.
 - **13 Dec, hybrid workflow (user):** Blender runs only on the laptop. No Blender or `bpy` in the cloud. The laptop commits only the generated files: `blender/export/`, `blender/previews/` and `blender/build_log.txt`.
 - **13 Dec, toolchain (user):** Vite 7.3.8 + TypeScript 5.9.3, chosen for stability over Vite 8 or TypeScript 7. Exact pins and a committed lockfile; the laptop uses `npm ci`.
 - **13 Dec, branch safety (user):**

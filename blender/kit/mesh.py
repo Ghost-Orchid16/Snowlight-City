@@ -367,19 +367,21 @@ class Builder:
             self._stack.pop()
 
     @contextmanager
-    def using(self, swatch=None, slot=None, **attributes):
-        """Temporarily change swatch, slot and attribute values."""
-        saved = (self.swatch, self.slot, dict(self._attr))
+    def using(self, swatch=None, slot=None, uvs=None, **attributes):
+        """Temporarily change swatch, slot, attribute values and extra UV values ({layer: (u, v)})."""
+        saved = (self.swatch, self.slot, dict(self._attr), dict(self._uv))
         if swatch is not None:
             self.paint(swatch)
         if slot is not None:
             self.material(slot)
         for name, value in attributes.items():
             self.set(name, value)
+        for layer, value in (uvs or {}).items():
+            self.set_uv(layer, value)
         try:
             yield
         finally:
-            self.swatch, self.slot, self._attr = saved[0], saved[1], saved[2]
+            self.swatch, self.slot, self._attr, self._uv = saved
 
     # -- adding geometry ----------------------------------------------------------------------
 

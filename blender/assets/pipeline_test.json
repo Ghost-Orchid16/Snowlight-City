@@ -49,5 +49,44 @@
     "blockUvMap": "UVWindow",
     "figurePartId": "_PARTID",
     "figurePivot": "_PARTPIVOT"
+  },
+  "hero": {
+    "about": "Visual-quality pass: the hero brownstone, the character and the display base, modelled by the geometry kit (blender/kit). The layout below (openings, seeds, marker, parts) is the one source for the kit, the cloud checks and the browser. Blender space: metres, Z up, the facade faces -Y.",
+    "brownstone": {
+      "object": "Brownstone",
+      "facade": -5.0,
+      "recess": { "basement": 0.2, "parlour": 0.22, "upper": 0.2, "transom": 0.35, "side": 0.16 },
+      "windows": [
+        { "id": "basement_1", "kind": "basement", "x": 0.0, "width": 1.0, "z": [0.6, 1.55], "seed": 0.83 },
+        { "id": "basement_2", "kind": "basement", "x": 2.0, "width": 1.0, "z": [0.6, 1.55], "seed": 0.21 },
+        { "id": "parlour_1", "kind": "parlour", "x": 0.0, "width": 1.15, "z": [2.3, 4.95], "seed": 0.47 },
+        { "id": "parlour_2", "kind": "parlour", "x": 2.0, "width": 1.15, "z": [2.3, 4.95], "seed": 0.66 },
+        { "id": "transom", "kind": "transom", "x": -2.0, "width": 1.25, "z": [4.5, 4.95], "seed": 0.41 },
+        { "id": "second_1", "kind": "upper", "x": -2.0, "width": 1.05, "z": [6.15, 8.3], "seed": 0.09 },
+        { "id": "second_2", "kind": "upper", "x": 0.0, "width": 1.05, "z": [6.15, 8.3], "seed": 0.74 },
+        { "id": "second_3", "kind": "upper", "x": 2.0, "width": 1.05, "z": [6.15, 8.3], "seed": 0.35 },
+        { "id": "third_1", "kind": "upper", "x": -2.0, "width": 1.0, "z": [9.45, 11.25], "seed": 0.58 },
+        { "id": "third_2", "kind": "upper", "x": 0.0, "width": 1.0, "z": [9.45, 11.25], "seed": 0.14 },
+        { "id": "third_3", "kind": "upper", "x": 2.0, "width": 1.0, "z": [9.45, 11.25], "seed": 0.92 },
+        { "id": "side_left_2", "kind": "side", "wall": "left", "y": 2.0, "width": 0.75, "z": [6.5, 7.95], "seed": 0.27 },
+        { "id": "side_left_3", "kind": "side", "wall": "left", "y": 2.0, "width": 0.75, "z": [9.7, 11.1], "seed": 0.61 },
+        { "id": "side_right_2", "kind": "side", "wall": "right", "y": -1.2, "width": 0.75, "z": [6.5, 7.95], "seed": 0.79 },
+        { "id": "side_right_3", "kind": "side", "wall": "right", "y": -1.2, "width": 0.75, "z": [9.7, 11.1], "seed": 0.05 }
+      ]
+    },
+    "figure": {
+      "object": "Figure",
+      "offset": [-3.55, -8.7, 0.05],
+      "parts": [
+        { "id": 0, "name": "body", "pivot": [0.0, 0.0, 0.86] },
+        { "id": 1, "name": "head", "pivot": [0.0, 0.0, 1.43] },
+        { "id": 2, "name": "arm_l", "pivot": [-0.205, 0.0, 1.33] },
+        { "id": 3, "name": "arm_r", "pivot": [0.205, 0.0, 1.33] },
+        { "id": 4, "name": "leg_l", "pivot": [-0.085, 0.0, 0.86] },
+        { "id": 5, "name": "leg_r", "pivot": [0.085, 0.0, 0.86] }
+      ]
+    },
+    "base": { "object": "DisplayBase", "x": [-5.3, 4.6], "y": [-13.2, 5.6], "depth": 0.6 },
+    "markers": [{ "name": "MK_bulb_000", "type": "bulb", "location": [-2.84, -8.42, 1.62] }]
   }
 }
