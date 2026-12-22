@@ -30,7 +30,7 @@ This replaces the earlier visual-pass Stages 2 to 4 (colour, texture, light). Ph
 
 **How the catalogue is built**
 - **Code:** everything comes from the pure-Python geometry kit (`blender/kit`), listed in `blender/assets/catalogue.json`. The same code runs in the cloud (draft GLBs and browser renders) and in Blender on the laptop (`lib/kitmesh.py` copies meshes 1:1).
-- **Files:** one GLB per family (rowhouses, houses, shops, civic, towers, apartments, street, people). Each object keeps its own origin at its base centre, so the map can place it anywhere.
+- **Files:** one GLB per family (rowhouses, houses, shops, civic, towers, apartments, street, people, trees). Each object keeps its own origin at its base centre, so the map can place it anywhere.
 - **Variety:** buildings come from archetypes (rowhouse, painted townhouse, house, shop, cafe, restaurant, diner, bank, firehouse, church, library, cinema, deco tower, office tower, apartment, hotel), each with its own measurements, details and colours.
 - **Pipeline conventions:** windows carry `_WINDOW`, people carry `_PART` and its probes, lamps carry `MK_bulb_nnn` markers as children of their object.
 - **Kept as they are:** the Phase 0 pipeline test and every one of its checks.
@@ -48,6 +48,7 @@ The kit tests enforce triangle budgets per family:
 | apartments | 26k |
 | street | 2.5k |
 | people | 4.5k |
+| trees | 21k |
 
 - **City-wide limits:** SPEC 12 still holds (60 fps on Medium with integrated graphics, under about 300 draw calls, under about 15 MB initial download).
 - **Before the full city:** lighter far-zoom LODs and instancing come in Phase 2.

@@ -2,6 +2,46 @@
 
 Updated at the end of every work session. Newest entries first.
 
+## Status: 22 Dec 2026, look step 3 (fractal trees with snow)
+
+**Step 3 is ready for review. Stopped for the user's approval before step 4 (alpha masking).** Step 2 was approved on 22 Dec.
+
+### Done in step 3
+- **12 trees**, a new family `trees` in `blender/assets/catalogue.json`, each a separate asset (141k triangles in all, 1.84 MB optimised):
+
+  | Kind | Assets |
+  |---|---|
+  | street trees | one in an iron tree guard, one with warm lights wound round trunk and limbs, a plane tree, a staked sapling |
+  | park trees | an oak with wide limbs, a maple, a three-stemmed birch with white bark, a snowy shrub |
+  | firs | small, medium and tall, and a garden fir with coloured lights and a star |
+
+- **How they grow (`blender/kit/trees.py`):** one rule, applied again and again. Every branch splits into two or more thinner, shorter ones, 5 or 6 levels deep from trunk to twig. Each species has its own numbers (angles, lengths, crookedness, how far it reaches for light), and a seed picks the individual tree.
+- **Snow:** it lies along the upper side of every branch, thicker where the branch is flatter and gone where it stands up, with a cushion where thick limbs part and a drift at the foot. Fir boughs carry a quilt of snow with needles showing at the edge.
+- **`src/world/surfaces.ts`:** bark, birch and needle patterns, and snow blown onto one side of thick trunks.
+- **`blender/palette.json`:** 7 appended swatches (3 barks, 3 fir greens, kerb granite). UVs do not move.
+- **Review options:** `yaw=` and `pitch=` turn the catalogue views (`yaw=45&pitch=55` is the game's angle), and the studio has a sky backdrop.
+- **Tools:** `npm run draft -- --only trees`; `npm run shoot -- --sizes 1920x1080 --jobs 4`.
+
+### Found and fixed on the way: holes in the earlier models
+- **New check, `npm run check:gaps`:** the game draws only the front of each face, so a missing face shows as a hole. The check draws every model from 24 sides and fails on any hole.
+- **What it found:** 63 of the 84 earlier models had at least one, mostly behind parapets and copings, round shopfronts, porches and signs, and inside the people's collars. All are closed.
+- **Upside-down snow:** two roof edges and the chimney shoulders of the hero brownstone and the snow over four pediment doors were built upside down. The snow helper now always puts it on top, and a kit test checks every model.
+- **Blank pavements:** the pavement modules were covered with snow edge to edge. They are rebuilt: paving with snowy joints, a granite kerb in long stones, a shovelled bank along the kerb, a drift at the wall, a heap at the corner. Any two modules join up.
+
+### Check results (22 Dec, cloud)
+- `npm run typecheck`, `npm run build` (check-dist OK) and `npm run check:blender` (50/50 compile; 39/39 kit tests, 10 of them new) pass.
+- `npm run check:gaps`: 96 models from 24 sides, 0 holes. 10 are open on purpose: 8 trees (snow on a branch has no underside), the wall lantern (hangs on a wall) and the display base (stands under its building).
+- `npm run verify-models -- --self-test`: 85 passed, 0 failed.
+- `npm run shoot` in dev and `--prod`, and the tree and catalogue views with `--draft`: console clean.
+- FPS is still unmeasured (software WebGL).
+
+### Honest notes
+- **The big trees are heavy:** 14k to 20k triangles each. That is fine up close, but the map needs lighter versions for the far zoom. Step 4's cut-out twigs are the natural way to make them.
+- **At night the trees look dim**, because the night view still has the plain placeholder light. Steps 6 to 12 bring the moon shadow, glow and lit bulbs.
+
+### Simplifications (temporary; each must be restored)
+None.
+
 ## Status: 22 Dec 2026, look step 2 (displacement mapping: surface relief)
 
 **Step 2 is ready for review. Stopped for the user's approval before step 3 (fractal trees).** Step 1 (baseline) was approved on 22 Dec.
@@ -274,6 +314,8 @@ Then open http://localhost:5173/?dev. The FPS panel is at the top left.
 - **Laptop:** Windows with Blender 5.3.1. It runs every Blender build and does the real FPS testing.
 
 ## Decisions log
+- **22 Dec, trees are real geometry:** every twig and its snow is modelled, so trees cast true branching shadows. Lighter far-zoom versions come with step 4 (cut-out cards).
+- **22 Dec, a gap check for every model:** `npm run check:gaps` is part of "done" from now on. A hole of up to 16 of 400 x 400 pixels is allowed, for slivers where two rounded pieces meet.
 - **22 Dec, cloud scripts only (user):** models are made by the kit's scripts in the cloud and reviewed in browser renders; no laptop builds. Blender stays off the cloud. The Phase 1 condition "first laptop round trip passes verify-models" falls away with this; the kit-built GLBs become the shipped assets when the map starts.
 - **22 Dec, step 2 surfaces:** relief is procedural in the shader per swatch (a palette-aligned properties texture), not baked textures. Bricks are drawn 1.5x real size so they read at miniature scale; wood houses use new `siding_*` swatches.
 - **22 Dec, direction (user):** before Phase 1, build 50 more buildings (houses, tall buildings, banks, cafes, restaurants) in the hero's detailed style with bright colours, and make street lights, pavement, roads, buildings, lights and people separate assets for the map later. Show the Blender prototype first, then go through 12 look steps in order. This replaces visual-pass Stages 2 to 4. Phase 1 is not started.

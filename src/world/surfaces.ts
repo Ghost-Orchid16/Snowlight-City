@@ -1,6 +1,6 @@
 /**
  * Surface relief (look step 2): procedural bricks, stone blocks, clapboard siding, shingles, slate,
- * planks and grain, drawn in the shader from code (no image files), per palette swatch.
+ * planks, bark, needles and grain, drawn in the shader from code (no image files), per palette swatch.
  *
  * - `blender/palette.json` "surfaces" says which pattern, relief depth, scale and roughness each
  *   swatch gets. They are packed into a 16x16 texture aligned with the palette atlas, so the same UV
@@ -10,10 +10,11 @@
  * - The relief bends the normal (bump), darkens joints and grooves (cavity), and on Medium and High
  *   shifts the pattern with the view (parallax: steep parallax on High), so walls read as built from
  *   units with depth. It fades out where the pattern gets too small on screen, so it never shimmers.
- * - Snow gets soft wind-blown undulations the same way.
+ * - Snow gets soft wind-blown undulations the same way, and bark has snow blown onto one side.
  */
 import { DataTexture, NearestFilter, RGBAFormat, UnsignedByteType, type Material, type Mesh, type Object3D } from 'three';
 import paletteJson from '../../blender/palette.json';
+import { swatchColor } from './palette';
 
 interface SurfaceEntry {
   readonly pattern: string;
@@ -29,7 +30,7 @@ let propsTexture: DataTexture | null = null;
 const patched = new Set<Material>();
 let level = 1;
 
-/** The 16x16 surface-properties texture: R pattern x 32, G scale, B relief, A roughness. */
+/** The 16x16 surface-properties texture: R pattern x 16, G scale, B relief, A roughness. */
 export function surfacePropsTexture(): DataTexture {
   if (propsTexture) return propsTexture;
   const size = paletteJson.size;
@@ -40,7 +41,7 @@ export function surfacePropsTexture(): DataTexture {
     const pattern = entry ? Math.max(0, PATTERNS.indexOf(entry.pattern)) : 0;
     const scale = entry?.scale ?? 1;
     const o = 4 * ((Math.floor(index / size)) * size + (index % size)); // data row 0 = atlas top row (flipY off)
-    data[o] = pattern * 32;
+    data[o] = pattern * 16;
     data[o + 1] = Math.round(((scale - 0.5) / 1.5) * 255);
     data[o + 2] = Math.round((entry?.relief ?? 0) * 255);
     data[o + 3] = Math.round((entry?.roughness ?? DEFAULT_ROUGHNESS) * 255);
@@ -109,6 +110,35 @@ vec3 surfPerturbNormal( vec3 surfPos, vec3 surfNorm, vec2 dHdxy, float faceDir )
 
 const PALETTE_PARS = /* glsl */ `
 uniform sampler2D surfaceProps;
+uniform vec3 surfSnow;
+// Where the wind came from, in the model's space: front left, a little from above.
+const vec3 SURF_WIND = vec3( -0.812, 0.287, 0.507 );
+
+float surfNoise3( vec3 p ) {
+  float k = floor( p.y );
+  vec2 shift = vec2( 37.0, 17.0 );
+  return mix( surfNoise( p.xz + shift * k ), surfNoise( p.xz + shift * ( k + 1.0 ) ), smoothstep( 0.0, 1.0, fract( p.y ) ) );
+}
+
+// Bark and needles follow the tree round, so they use the position in space, not a flat pattern.
+float surfTree( int pattern, vec3 p, float footprint ) {
+  if ( pattern == 9 ) { // birch: smooth white bark with thin dark dashes in clusters, and a few dark scars
+    float close = 1.0 - smoothstep( 0.012, 0.03, footprint ); // the dashes go first with distance, the scars stay
+    float dash = surfNoise3( vec3( p.x * 13.0, p.y * 52.0, p.z * 13.0 ) );
+    float cluster = surfNoise3( vec3( p.x * 1.5, p.y * 3.1, p.z * 1.5 ) );
+    float scar = surfNoise3( vec3( p.x * 6.0, p.y * 7.0, p.z * 6.0 ) ) + ( surfNoise3( p * 27.0 ) - 0.5 ) * 0.3;
+    return 1.0 - max( 0.8 * close * smoothstep( 0.56, 0.7, dash + ( cluster - 0.5 ) * 0.5 ), smoothstep( 0.7, 0.78, scar ) );
+  }
+  if ( pattern == 10 ) { // needles: fine strokes running outward from the trunk
+    float around = atan( p.z, p.x );
+    float along = length( p.xz ) * 7.0 + p.y * 9.0;
+    float stroke = surfNoise( vec2( around * 38.0, along ) ) * 0.6 + surfNoise( vec2( around * 91.0, along * 2.3 ) ) * 0.4;
+    return smoothstep( 0.22, 0.7, stroke );
+  }
+  float ridge = surfNoise3( vec3( p.x * 30.0, p.y * 4.5, p.z * 30.0 ) );
+  float fine = surfNoise3( vec3( p.x * 71.0, p.y * 13.0, p.z * 71.0 ) );
+  return smoothstep( 0.18, 0.62, ridge * 0.75 + fine * 0.25 );
+}
 
 float surfHeight( int pattern, vec2 p ) {
   if ( pattern == 1 ) { // running-bond brick, 215 x 65 mm with 10 mm joints
@@ -156,6 +186,9 @@ float surfFeature( int pattern ) { // smallest feature in metres: the relief fad
   if ( pattern == 4 ) return 0.2;
   if ( pattern == 5 ) return 0.25;
   if ( pattern == 6 ) return 0.15;
+  if ( pattern == 8 ) return 0.05;
+  if ( pattern == 9 ) return 0.2;
+  if ( pattern == 10 ) return 0.035;
   return 0.03;
 }
 
@@ -166,6 +199,9 @@ float surfDepthOf( int pattern ) { // relief depth in metres at relief = 1
   if ( pattern == 4 ) return 0.022;
   if ( pattern == 5 ) return 0.016;
   if ( pattern == 6 ) return 0.008;
+  if ( pattern == 8 ) return 0.012;
+  if ( pattern == 9 ) return 0.003;
+  if ( pattern == 10 ) return 0.008;
   return 0.0025;
 }
 `;
@@ -177,7 +213,7 @@ float surfDepth = 0.0;
 float surfFade = 0.0;
 #if SURF_RELIEF > 0
 {
-  int pattern = int( floor( surfProps.r * 255.0 / 32.0 + 0.5 ) );
+  int pattern = int( floor( surfProps.r * 255.0 / 16.0 + 0.5 ) );
   float scale = mix( 0.5, 2.0, surfProps.g );
   vec3 n = normalize( vSurfNormal );
   float ay = abs( n.y );
@@ -197,12 +233,13 @@ float surfFade = 0.0;
   // courses and drop the vertical joints.
   float curvature = length( fwidth( n ) ) / max( length( fwidth( vSurfPos ) ), 1e-4 );
   if ( curvature > 0.6 ) uv.x = 0.31;
+  if ( pattern >= 8 ) footprint = length( fwidth( vSurfPos ) ); // trees use the position in space
   if ( pattern > 0 ) {
     float feature = surfFeature( pattern ) * scale;
     surfFade = ( 1.0 - smoothstep( feature * 0.1, feature * 0.32, footprint ) ) * surfProps.b;
     surfDepth = surfDepthOf( pattern ) * surfProps.b * scale;
     #if SURF_STEPS > 0
-    if ( surfFade > 0.02 ) {
+    if ( surfFade > 0.02 && pattern < 8 ) {
       vec3 V = normalize( vSurfView );
       float vn = max( dot( V, n ), 0.3 );
       vec2 dir = - vec2( dot( V, T ), dot( V, B ) ) / vn * surfDepth * 2.5 * surfFade / scale;
@@ -217,8 +254,19 @@ float surfFade = 0.0;
       uv += off;
     }
     #endif
-    surfH = surfHeight( pattern, uv );
-    diffuseColor.rgb *= mix( 1.0, 0.66 + 0.34 * surfH, surfFade );
+    surfH = pattern < 8 ? surfHeight( pattern, uv ) : surfTree( pattern, vSurfPos, footprint );
+    float cavity = pattern == 9 ? 0.2 : ( pattern >= 8 ? 0.5 : 0.66 ); // how dark the deepest parts get
+    diffuseColor.rgb *= mix( 1.0, mix( cavity, 1.0, surfH ), surfFade );
+    if ( pattern == 8 ) { // snow blown in patches onto one side of trunks and thick limbs
+      float ragged = surfNoise3( vSurfPos * vec3( 8.0, 5.0, 8.0 ) ) * 0.55 + surfNoise3( vSurfPos * vec3( 31.0, 21.0, 31.0 ) ) * 0.45;
+      float held = 0.9 * dot( n, SURF_WIND ) + ( ragged - 0.5 ) * 2.4;
+      float near = ( 1.0 - smoothstep( 0.015, 0.05, footprint ) ) * ( 1.0 - smoothstep( 10.0, 17.0, curvature ) );
+      float blown = smoothstep( 0.86, 0.94, held ) * near;
+      diffuseColor.rgb *= 1.0 - 0.35 * near * smoothstep( 0.68, 0.87, held );
+      diffuseColor.rgb = mix( diffuseColor.rgb, surfSnow, blown );
+      surfH = mix( surfH, 1.0 + 0.012 / max( surfDepth, 1e-4 ), blown );
+      surfFade = max( surfFade, near * surfProps.b );
+    }
   }
 }
 #endif
@@ -260,7 +308,7 @@ function patch(material: Material, kind: 'palette' | 'snow'): void {
   patched.add(material);
   const props = surfacePropsTexture();
   material.defines = { ...(material.defines ?? {}), ...defines() };
-  material.customProgramCacheKey = () => `snowlight-surfaces-1-${kind}`;
+  material.customProgramCacheKey = () => `snowlight-surfaces-3-${kind}`;
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${VERTEX_PARS}`)
@@ -268,6 +316,7 @@ function patch(material: Material, kind: 'palette' | 'snow'): void {
     let fragment = shader.fragmentShader.replace('#include <common>', `#include <common>\n${FRAGMENT_PARS}${kind === 'palette' ? PALETTE_PARS : SNOW_PARS}`);
     if (kind === 'palette') {
       shader.uniforms.surfaceProps = { value: props };
+      shader.uniforms.surfSnow = { value: swatchColor('snow') };
       fragment = fragment
         .replace('#include <map_fragment>', `#include <map_fragment>\n${PALETTE_MAP}`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = surfProps.a;');

@@ -6,6 +6,7 @@
 import {
   Color,
   DirectionalLight,
+  Fog,
   HemisphereLight,
   type Material,
   type Mesh,
@@ -17,6 +18,9 @@ import {
 const CLAY = new Color('#c8beb1');
 const SNOW = new Color('#f3f5f8');
 const GLASS = '0.10, 0.115, 0.14';
+const STUDIO_BACKDROP = '#78828f';
+/** The studio floor, before light. */
+export const STUDIO_FLOOR = '#8b9099';
 
 function clayMaterial(color: Color, name: string): MeshStandardMaterial {
   const material = new MeshStandardMaterial({ color, roughness: 0.86, metalness: 0 });
@@ -47,9 +51,14 @@ export function applyClay(root: Object3D): void {
   });
 }
 
+/** Fade the studio floor into the backdrop behind the subject, so there is no horizon line. */
+export function studioBackdrop(scene: Scene, distance: number): void {
+  scene.fog = new Fog(new Color(STUDIO_BACKDROP), distance * 1.15, distance * 3.2);
+}
+
 /** Neutral studio light for clay: a soft key from the front left, sky fill and a cool rim. */
 export function clayLights(scene: Scene): DirectionalLight {
-  scene.background = new Color('#8d949e');
+  scene.background = new Color(STUDIO_BACKDROP);
   scene.fog = null;
   scene.add(new HemisphereLight(new Color('#e8edf3'), new Color('#6f675e'), 1.15));
   const key = new DirectionalLight(new Color('#fff6ea'), 2.1);

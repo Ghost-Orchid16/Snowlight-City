@@ -1366,6 +1366,128 @@
         "hair": "hair_black",
         "trousers": "jeans_blue"
       }
+    },
+    {
+      "id": "tree_street",
+      "family": "trees",
+      "archetype": "tree",
+      "seed": 0.1374,
+      "species": "street",
+      "guard": true,
+      "bark": "bark_brown"
+    },
+    {
+      "id": "tree_street_lights",
+      "family": "trees",
+      "archetype": "tree",
+      "seed": 0.1785,
+      "species": "street",
+      "scale": 1.05,
+      "guard": true,
+      "bark": "bark_brown",
+      "lights": [
+        "bulb_warm"
+      ]
+    },
+    {
+      "id": "tree_plane",
+      "family": "trees",
+      "archetype": "tree",
+      "seed": 0.1748,
+      "species": "plane",
+      "guard": true,
+      "bark": "bark_grey"
+    },
+    {
+      "id": "tree_sapling",
+      "family": "trees",
+      "archetype": "tree",
+      "seed": 0.418,
+      "species": "sapling",
+      "stake": true,
+      "bark": "bark_brown"
+    },
+    {
+      "id": "tree_oak",
+      "family": "trees",
+      "archetype": "tree",
+      "seed": 0.1985,
+      "species": "oak",
+      "bark": "bark_dark"
+    },
+    {
+      "id": "tree_maple",
+      "family": "trees",
+      "archetype": "tree",
+      "seed": 0.14,
+      "species": "maple",
+      "bark": "bark_grey"
+    },
+    {
+      "id": "tree_birch",
+      "family": "trees",
+      "archetype": "tree",
+      "seed": 0.2185,
+      "species": "birch",
+      "scale": 0.9,
+      "stems": 3,
+      "bark": "birch_white",
+      "twig": "bark_dark",
+      "thin": 0.027
+    },
+    {
+      "id": "shrub_snowy",
+      "family": "trees",
+      "archetype": "shrub",
+      "seed": 0.815,
+      "bark": "bark_brown"
+    },
+    {
+      "id": "fir_garden_lights",
+      "family": "trees",
+      "archetype": "fir",
+      "seed": 0.187,
+      "height": 2.2,
+      "radius": 0.85,
+      "tiers": 8,
+      "boughs": 7,
+      "lights": [
+        "bulb_red",
+        "bulb_gold",
+        "bulb_green",
+        "bulb_blue"
+      ],
+      "star": true
+    },
+    {
+      "id": "fir_small",
+      "family": "trees",
+      "archetype": "fir",
+      "seed": 0.123,
+      "height": 2.7,
+      "radius": 1.0,
+      "tiers": 8,
+      "boughs": 7
+    },
+    {
+      "id": "fir_medium",
+      "family": "trees",
+      "archetype": "fir",
+      "seed": 0.246,
+      "height": 4.9,
+      "radius": 1.6,
+      "tiers": 11,
+      "boughs": 8
+    },
+    {
+      "id": "fir_tall",
+      "family": "trees",
+      "archetype": "fir",
+      "seed": 0.369,
+      "height": 8.2,
+      "radius": 2.25,
+      "tiers": 15,
+      "boughs": 9
     }
   ]
 }

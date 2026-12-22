@@ -1,6 +1,7 @@
 // Cloud drafts of the geometry kit's models, without Blender.
 //
 //   npm run draft
+//   npm run draft -- --only trees,street   rebuild only these families (the other drafts stay)
 //
 // Runs blender/draft.py with Python 3 (the same kit code Blender runs on the laptop), which writes
 // .cache/draft/export/*.glb, then optimises them exactly like `npm run models` into
@@ -20,7 +21,7 @@ if (!python) {
   console.error('draft: Python 3 was not found.');
   process.exit(1);
 }
-const result = spawnSync(python, [join(ROOT, 'blender', 'draft.py'), '--out', exportDir], { stdio: 'inherit' });
+const result = spawnSync(python, [join(ROOT, 'blender', 'draft.py'), '--out', exportDir, ...process.argv.slice(2)], { stdio: 'inherit' });
 if (result.status !== 0) process.exit(result.status ?? 1);
 
 console.log(`draft: ${repoRelative(exportDir)}/*.glb -> ${repoRelative(modelsDir)}/`);

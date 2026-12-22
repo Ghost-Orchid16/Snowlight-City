@@ -27,11 +27,12 @@ A snowy American city at night, seen like a tilt-shift miniature diorama, with 8
 | `src/dev/devPanel.ts` | the `?dev` panel (dev builds only; `check-dist` fails the build if it leaks) |
 | `blender/` | Blender scripts (`build_all.py`, `lib/`, `assets/`), the pure-Python geometry kit (`kit/`, also run in the cloud by `npm run draft`), `palette.json`, and the laptop's generated files |
 | `public/models/` | optimised GLBs and `manifest.json`, written by `npm run models` |
-| `scripts/` | Node tooling: `shoot`, `models`, `verify-models`, `check:blender`, `check-dist`, `fonts` |
-| `tests/pipeline/` | browser page used by `verify-models` (not part of the game build) |
+| `scripts/` | Node tooling: `draft`, `shoot`, `models`, `verify-models`, `check:blender`, `check:gaps`, `check-dist`, `fonts` |
+| `tests/pipeline/`, `tests/gaps/` | browser pages used by `verify-models` and `check:gaps` (not part of the game build) |
 
 ## Two machines (the hybrid workflow)
 
+- **Since 22 Dec 2026 (user):** models are built in the cloud by the pure-Python kit and reviewed in browser renders. There are no laptop builds; the laptop steps below only matter if the user asks for one. The commands are in `blender/README.md`.
 - **Cloud (Claude):** the TypeScript and three.js app, docs, the Blender *scripts*, Playwright screenshots, and the model tools.
   - **Never install Blender, `bpy` or any Blender dependency in the cloud.**
   - Cloud WebGL is software-only (SwiftShader), so screenshots, console output and draw calls are valid there, but FPS is not.
@@ -93,7 +94,8 @@ A snowy American city at night, seen like a tilt-shift miniature diorama, with 8
 
 ## Checkpoints
 
-- **Phase 1 needs all of these first:**
+- **Before Phase 1 (user, 22 Dec):** the 12 look steps in `docs/PLAN.md`, one at a time. Show renders after each, then **STOP** for approval.
+- **Phase 1 needs all of these first** (no. 2 was dropped on 22 Dec, with the laptop builds):
   1. The Phase 0 checks pass.
   2. The first laptop round trip passes `npm run verify-models` on the real `pipeline_test.glb`.
   3. The user approves.
@@ -102,7 +104,7 @@ A snowy American city at night, seen like a tilt-shift miniature diorama, with 8
 ## Definition of done (every phase)
 
 1. `npm run typecheck` and `npm run build` pass with zero errors.
-2. `npm run verify-models` passes on every committed GLB. `npm run check:blender` passes.
+2. `npm run verify-models` passes on every committed GLB. `npm run check:blender` passes, and `npm run check:gaps` finds no see-through holes (`npm run draft` first).
 3. `npm run shoot` (and `-- --prod`) produces screenshots at 1366×768 and 1920×1080. **Look at them critically** against SPEC §2.
 4. The console has no errors or warnings. Check draw calls in the busiest view, and FPS on the laptop.
 5. Update `docs/PROGRESS.md`, then commit and push to the development branch.

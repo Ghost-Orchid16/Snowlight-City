@@ -111,7 +111,11 @@ def streetlight_cobra(spec, palette):
 # -- pavement and road ---------------------------------------------------------------------------
 
 def _kerb(k, x0, x1, y):
-    k.put(cube((x0, y - 0.15, ROAD - 0.02), (x1, y + 0.15, 0.0), 0.025, ("-z",)), "granite")
+    """A granite kerb along x, 0.3 m wide, laid in long stones with tight joints."""
+    n = max(1, int(round((x1 - x0) / 1.3)))
+    for i in range(n):
+        a, b = x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n
+        k.put(cube((a, y - 0.15, ROAD - 0.02), (b, y + 0.15, 0.0), 0.02, ("-z",)), "granite_kerb")
 
 
 def _heap(t):
@@ -257,7 +261,7 @@ def pavement_corner(spec, palette):
     def bend(radius, steps=8):
         return [(cx + radius * math.cos(a), cy + radius * math.sin(a)) for a in [math.pi + (math.pi / 2) * i / steps for i in range(steps + 1)]]
 
-    outline = [(h, h), (-h, h)] + bend(R) + [(h, -h)]
+    outline = [(h, h), (-h + 0.15, h)] + bend(R - 0.15) + [(h, -h + 0.15)]  # to the middle of the kerb, which hides its edge
     flat_up = lambda z: ((0.0, 0.0, z), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
     k.put(shapes.prism(outline, -ROAD - 0.02, flat_up(ROAD), centered=False, caps=(False, False)), "concrete")
     k.snow(shapes.prism(outline, 0.002, flat_up(-0.014), centered=False, caps=(False, True), skip_edges=range(len(outline))))
@@ -272,12 +276,12 @@ def pavement_corner(spec, palette):
     for (ax, ay), (bx, by) in zip(stones[:-1], stones[1:]):
         length = math.hypot(bx - ax, by - ay)
         with k.b.at(m_translate(((ax + bx) / 2.0, (ay + by) / 2.0, 0.0)), m_rotate("z", math.degrees(math.atan2(by - ay, bx - ax)))):
-            k.put(cube((-length / 2.0 - 0.016, -0.15, ROAD - 0.02), (length / 2.0 + 0.016, 0.15, 0.0), 0.02, ("-z",)), "granite")
+            k.put(cube((-length / 2.0 - 0.016, -0.15, ROAD - 0.02), (length / 2.0 + 0.016, 0.15, 0.0), 0.02, ("-z",)), "granite_kerb")
     _kerb(k, -h + R, h, -h + 0.15)
     with k.b.at(m_rotate("z", -90.0)):
         _kerb(k, -h, h - R, -h + 0.15)
     # The heap at the bend, and the banks of the two streets running out before the crossings.
-    _bank(k, -1.1, 1.1, -0.02, 1.16, 0.44, _mound, A.seed, fade=(True, True), step=0.14, rows=9, bend=(cx, cy, R))
+    _bank(k, -1.1, 1.1, 0.05, 1.16, 0.44, _mound, A.seed, fade=(True, True), step=0.14, rows=9, bend=(cx, cy, R))
     _bank(k, h - 0.95, h, -h + 0.05, -h + 0.85, 0.24, _heap, A.seed + 1, fade=(True, False))
     with k.b.at(m_rotate("z", -90.0)):
         _bank(k, -h, -h + 0.95, -h + 0.05, -h + 0.85, 0.24, _heap, A.seed + 2, fade=(False, True))

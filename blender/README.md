@@ -1,7 +1,41 @@
 # Blender assets
 
 Every 3D asset in Snowlight City is built by the Python scripts in this folder. Nothing is modelled by hand.
-The scripts run **only on the laptop**, with Blender 5.3.1. The cloud session writes them but cannot run Blender.
+
+**Since 22 Dec 2026 the models are built in the cloud, not on the laptop** (the user's decision). The geometry kit (`kit/`, plain Python, no Blender) makes them, and the browser renders them for review. The laptop steps further down still describe the Blender build, but nothing depends on it any more. Blender itself runs only on the laptop, never in the cloud.
+
+## In the cloud: build, check, look
+
+```bash
+npm run draft                          # build every family into .cache/draft/ (never committed)
+npm run draft -- --only trees,street   # or only some
+npm run check:blender                  # every script compiles, and the kit's tests pass
+npm run check:gaps                     # no model has a see-through hole
+npm run shoot -- --draft --views cat-trees-0,cat-trees-1-0-d --query "yaw=45&pitch=55"
+```
+
+- **Views:** `cat-<family>-<page>` is a lineup of 6, `cat-<family>-<page>-<item>` one asset, and `-d` after that a close-up. `cat-all-0` shows all 50 buildings.
+- **Query options:** `yaw=` and `pitch=` turn the view (45 and 55 are the game's angles), `night` uses the night light, `quality=high` the best surfaces, `flat` no surface relief, `clay` no colour.
+- **`shoot` options:** `--sizes 1920x1080`, `--scale 2` (sharp pictures for people), `--jobs 4`, `--label name`. Pictures go to `shots/<label>/`.
+- **A hole found?** `npm run check:gaps -- --only shops --show diner_holly@13,32,3` saves that view to `shots/gaps/` with the hole in red.
+
+### Adding an asset to the catalogue
+
+1. Add an entry to `assets/catalogue.json`: an `id`, a `family`, an `archetype`, a `seed` between 0 and 1, and that archetype's options.
+2. A new archetype is a function `f(spec, palette)` in a kit module that returns a mesh (or a mesh and its markers). List it in `ARCHETYPES` in `kit/catalogue.py`.
+3. Run the four commands above and look at the pictures.
+
+### Trees (`kit/trees.py`)
+
+- `grow(species, seed)` makes the skeleton by one repeated rule: a branch splits into two or more thinner, shorter ones. `SPECIES` holds the numbers for each kind.
+- `tree`, `fir` and `shrub` are the archetypes. Options for `tree`: `species`, `scale`, `stems`, `bark`, `twig`, `guard`, `stake`, `lights`. For `fir`: `height`, `radius`, `tiers`, `boughs`, `lights`, `star`.
+- Another seed gives another tree of the same kind.
+
+### Rules that keep models whole
+
+- The game draws front faces only. A face left out because "it is hidden" must really be hidden from every side.
+- Snow along an edge (`snow_ridge`) is open underneath, so it must rest on something at least as wide.
+- Close the ends of anything that stops short of a wall.
 
 ## Who owns what
 
@@ -68,14 +102,14 @@ The script refuses to run inside the Blender window, because it clears the scene
 
 ## The asset catalogue (22 Dec)
 
-`build_all.py` now builds the 8 catalogue families after the pipeline test: rowhouses, houses, shops, civic, towers, apartments, street and people.
+`build_all.py` now builds the 9 catalogue families after the pipeline test: rowhouses, houses, shops, civic, towers, apartments, street, people and trees.
 - **Source:** the geometry kit (`blender/kit`, pure Python, the same code the cloud uses for its drafts), driven by `assets/catalogue.json`.
 - **Copying into Blender:** `lib/kitmesh.py` copies each mesh 1:1, with the same triangles, normals, UVs, `_WINDOW` and `_PART` attributes, and markers.
 - **Output:**
   - `export/<family>.glb`, one object per asset, each at its own origin
   - `previews/<family>.png`, a lineup of the family
 - **The commands do not change** (see "Every build" above).
-- **Time:** expect the build to take several minutes; it renders 8 more previews.
+- **Time:** expect the build to take several minutes; it renders 9 more previews.
 - **One family only:** add `--only rowhouses` to the Blender command (see "Running Blender directly").
 
 ## In the cloud, after "assets pushed"

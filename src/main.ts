@@ -12,7 +12,8 @@
  *   ?view=hero|right|front|game   review views of the hero pipeline asset (no UI overlay)
  *   ?clay                    clay materials under studio light, for form reviews (src/world/clay.ts)
  *   ?view=cat-<family>-<n>   the asset catalogue: page n of a family GLB in a row (src/world/catalogue.ts);
- *                            cat-<family>-<n>-<i> frames item i of that page close up
+ *                            cat-<family>-<n>-<i> frames item i of that page close up; add yaw= and pitch=
+ *                            to look from another angle (yaw=45&pitch=55 is the game camera)
  *   ?studio                  studio light on a review view (colours and surfaces read true)
  *   ?flat                    no surface relief (compare with look step 2)
  */
@@ -41,7 +42,7 @@ import { Loop } from './core/loop';
 import { Renderer, type FrameStats } from './core/renderer';
 import { GameClock } from './core/time';
 import { OVERVIEW_ROWS, detailBox, fitCamera, labelItems, layoutRow, layoutRows, parseCatalogueView } from './world/catalogue';
-import { applyClay, clayLights } from './world/clay';
+import { applyClay, clayLights, STUDIO_FLOOR, studioBackdrop } from './world/clay';
 import { applySurfaces, setSurfaceLevel } from './world/surfaces';
 import { swatchColor } from './world/palette';
 import { registerPlaceholders } from './world/placeholders';
@@ -168,7 +169,7 @@ async function boot(): Promise<void> {
 
   const ground = new Mesh(
     new PlaneGeometry(400, 400),
-    new MeshStandardMaterial({ color: studio ? '#a29d95' : swatchColor('snow'), roughness: 0.95, metalness: 0 }),
+    new MeshStandardMaterial({ color: studio ? STUDIO_FLOOR : swatchColor('snow'), roughness: 0.95, metalness: 0 }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
@@ -214,10 +215,13 @@ async function boot(): Promise<void> {
     camera.fov = 26;
     camera.updateProjectionMatrix();
     const closeUp = catalogue.item !== undefined;
+    const angle = (name: string, fallback: number): number => (params.has(name) ? Number(params.get(name)) : fallback);
     if (catalogue.detail) {
-      fitCamera(camera, items.map((item) => detailBox(item.box)), -30, 7, 0.0);
+      fitCamera(camera, items.map((item) => detailBox(item.box)), angle('yaw', -30), angle('pitch', 7), 0.0);
     } else {
-      fitCamera(camera, items.map((item) => item.box), overview ? -28 : closeUp ? -32 : -24, overview ? 24 : closeUp ? 12 : 16, overview ? 0.03 : 0.06);
+      const yaw = angle('yaw', overview ? -28 : closeUp ? -32 : -24);
+      const pitch = angle('pitch', overview ? 24 : closeUp ? 12 : 16);
+      fitCamera(camera, items.map((item) => item.box), yaw, pitch, overview ? 0.03 : 0.06);
       if (!overview) labelItems(ui, camera, items, window.innerWidth, window.innerHeight);
     }
   } else {
@@ -225,6 +229,7 @@ async function boot(): Promise<void> {
     // The ground sits under the model's display base, so the base's painted sides show.
     ground.position.y = Math.min(0, new Box3().setFromObject(testAsset.root).min.y) - 0.002;
   }
+  if (studio) studioBackdrop(scene, camera.position.distanceTo(moon.target.position));
 
   // --- Temporary Phase 0 label ------------------------------------------------------------
   const tag = document.createElement('header');

@@ -113,7 +113,14 @@
     { "name": "siding_mint", "hex": "#9FD3BE" },
     { "name": "siding_teal", "hex": "#2E7D7A" },
     { "name": "siding_coral", "hex": "#E0735A" },
-    { "name": "brick_butter", "hex": "#D9B96A" }
+    { "name": "brick_butter", "hex": "#D9B96A" },
+    { "name": "bark_grey", "hex": "#6B6259" },
+    { "name": "bark_dark", "hex": "#33281F" },
+    { "name": "birch_white", "hex": "#E0DFD8" },
+    { "name": "fir_green", "hex": "#2F7A55" },
+    { "name": "fir_light", "hex": "#4C9A68" },
+    { "name": "fir_core", "hex": "#1E4A39" },
+    { "name": "granite_kerb", "hex": "#85878C" }
   ],
   "surfaces": {
     "about": "Surface relief per swatch (look step 2), read by the browser shader (src/world/surfaces.ts): a procedural pattern, relief depth (0..1), pattern scale (1 = real size) and roughness. Swatches not listed are smooth. Adding or changing entries here never moves a UV.",
@@ -125,7 +132,10 @@
       "shingle",
       "slate",
       "planks",
-      "grain"
+      "grain",
+      "bark",
+      "birch",
+      "needles"
     ],
     "swatches": {
       "brick_red": {
@@ -188,6 +198,11 @@
         "pattern": "stone",
         "relief": 0.8,
         "roughness": 0.88
+      },
+      "granite_kerb": {
+        "pattern": "grain",
+        "relief": 0.7,
+        "roughness": 0.85
       },
       "sandstone": {
         "pattern": "stone",
@@ -441,6 +456,51 @@
         "pattern": "none",
         "relief": 0.0,
         "roughness": 0.12
+      },
+      "bark_brown": {
+        "pattern": "bark",
+        "relief": 1.0,
+        "roughness": 0.95
+      },
+      "bark_grey": {
+        "pattern": "bark",
+        "relief": 1.0,
+        "roughness": 0.95
+      },
+      "bark_dark": {
+        "pattern": "bark",
+        "relief": 1.0,
+        "roughness": 0.95
+      },
+      "birch_white": {
+        "pattern": "birch",
+        "relief": 1.0,
+        "roughness": 0.8
+      },
+      "fir_green": {
+        "pattern": "needles",
+        "relief": 1.0,
+        "roughness": 0.9
+      },
+      "fir_light": {
+        "pattern": "needles",
+        "relief": 1.0,
+        "roughness": 0.9
+      },
+      "fir_core": {
+        "pattern": "needles",
+        "relief": 1.0,
+        "roughness": 0.9
+      },
+      "pine_green": {
+        "pattern": "none",
+        "relief": 0.0,
+        "roughness": 0.9
+      },
+      "garland_green": {
+        "pattern": "none",
+        "relief": 0.0,
+        "roughness": 0.9
       }
     }
   }
