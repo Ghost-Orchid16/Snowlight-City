@@ -2,6 +2,59 @@
 
 Approved by the user on 13 Dec 2026 (the final hybrid version). Kept here so later sessions can follow it. `docs/SPEC.md` still wins on any conflict, and `docs/PROGRESS.md` records later decisions.
 
+## Direction from 22 Dec 2026 (user): an asset catalogue first, then 12 look steps
+
+This replaces the earlier visual-pass Stages 2 to 4 (colour, texture, light). Phase 1 waits until the user says so.
+
+**What the user asked for**
+- **50 more buildings** in the same detailed miniature style as the hero brownstone, with bright colour combinations:
+  - house types, tall buildings, banks, cafes and restaurants
+- **Separate assets**, to be placed on the map later: street lights, pavement, roads, buildings, lights and people.
+- **The prototype from Blender first**, before Phase 1.
+- **Then 12 look steps, in this order**, each one shown with renders and then a stop for approval:
+
+| # | Step | Browser (three.js) | Blender preview |
+|---|---|---|---|
+| 1 | Baseline: the first draft | The catalogue in palette colours under studio light | Lineup renders of each family |
+| 2 | Displacement mapping | Procedural relief per material (brick and mortar, stone blocks, siding, shingles, snow) as normal and parallax mapping; real displacement only on dense meshes such as snow | The same patterns driving Bump/Displacement nodes |
+| 3 | Fractal trees | Recursive branching trees from the kit (trunk, limbs, branches, twigs; seeded) with snow along the upper side of the branches; street trees, park trees, small firs | Same meshes |
+| 4 | Alpha masking | Cut-out cards for fine twigs, distant railings and fences, curtains and blinds, snowflake sprites (`alphaTest` with alpha-to-coverage) | Alpha-clip materials |
+| 5 | Procedural textures | Paints, brick, stone, wood, snow (blue shadows, sparkle), asphalt and slush, all generated in shaders from code (no downloaded images) | Node versions of the same rules |
+| 6 | Soft shadows | One moon shadow that follows the camera, soft-filtered | Soft sun lamp |
+| 7 | Ambient occlusion | AO baked per vertex by the kit (`_SHADE`: reveals, cornices, crevices), plus SSAO on High | Cycles AO |
+| 8 | Planar reflection | One reflective surface at a time (frozen pond or river, icy road patches), three's `Reflector` from the three package itself, on Medium and High | Glossy surfaces |
+| 9 | Flow map | A half-frozen river with flow-map water and drifting ice floes; mist drifting along it | Same, as a still |
+| 10 | Particles | Snowfall in 2 or 3 parallax layers (GPU points), low mist, spray (snow blown off roofs in gusts) | Preview-only flakes |
+| 11 | Volumetric lighting | Soft light cones under lamps with lit snowflakes, window light shafts, moon glow (additive cones, god rays on High) | Volume scatter |
+| 12 | Emissive and bloom | Windows (warm, varied, some dark, a few TV flickers), lamps, signs and Christmas bulbs glow, with selective bloom and tone mapping that keeps the snow white | Emission and glare |
+
+**How the catalogue is built**
+- **Code:** everything comes from the pure-Python geometry kit (`blender/kit`), listed in `blender/assets/catalogue.json`. The same code runs in the cloud (draft GLBs and browser renders) and in Blender on the laptop (`lib/kitmesh.py` copies meshes 1:1).
+- **Files:** one GLB per family (rowhouses, houses, shops, civic, towers, apartments, street, people). Each object keeps its own origin at its base centre, so the map can place it anywhere.
+- **Variety:** buildings come from archetypes (rowhouse, painted townhouse, house, shop, cafe, restaurant, diner, bank, firehouse, church, library, cinema, deco tower, office tower, apartment, hotel), each with its own measurements, details and colours.
+- **Pipeline conventions:** windows carry `_WINDOW`, people carry `_PART` and its probes, lamps carry `MK_bulb_nnn` markers as children of their object.
+- **Kept as they are:** the Phase 0 pipeline test and every one of its checks.
+
+**Budgets**
+
+The kit tests enforce triangle budgets per family:
+
+| Family | Budget per asset |
+|---|---|
+| houses | 16k |
+| rowhouses | 13k |
+| shops | 14k |
+| civic and towers | 20k |
+| apartments | 26k |
+| street | 2.5k |
+| people | 4.5k |
+
+- **City-wide limits:** SPEC 12 still holds (60 fps on Medium with integrated graphics, under about 300 draw calls, under about 15 MB initial download).
+- **Before the full city:** lighter far-zoom LODs and instancing come in Phase 2.
+- **Every look effect gets a quality gate:** Low, Medium or High. FPS is measured on the laptop.
+
+**Schedule:** this work comes before Phase 1, so the 24 Dec release is out. Which games to cut, if any, is the user's call. The spec's order is Ice Skating first, then Sleigh Delivery.
+
 ## Context
 The repo `Ghost-Orchid16/Snowlight-City` holds only `README.md`. The user's master spec asks for a snowy miniature-diorama city built in Three.js, with Blender-scripted assets. Phase 0 sets up the project and proves the asset pipeline. Phase 1 builds one intersection at full visual quality, and then I **stop at the hard checkpoint for the user's approval**.
 

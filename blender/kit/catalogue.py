@@ -1,0 +1,91 @@
+"""The asset catalogue: every building, street piece and person listed in
+blender/assets/catalogue.json, built by its archetype and grouped into families (one GLB each).
+
+The same code runs in the cloud (python3 blender/draft.py writes draft GLBs) and in Blender on the
+laptop (blender/assets/catalogue_family.py copies the meshes 1:1 and exports them), so both agree.
+"""
+
+import json
+import os
+
+from . import civic, houses, people, rowhouses, shops, street, towers
+
+CATALOGUE_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "catalogue.json")
+
+ARCHETYPES = {
+    "rowhouse": rowhouses.rowhouse,
+    "painted": rowhouses.painted,
+    "house": houses.house,
+    "shop": shops.shop,
+    "cafe": shops.cafe,
+    "restaurant": shops.restaurant,
+    "diner": shops.diner,
+    "bank": civic.bank,
+    "firehouse": civic.firehouse,
+    "church": civic.church,
+    "library": civic.library,
+    "cinema": civic.cinema,
+    "deco_tower": towers.deco_tower,
+    "office_tower": towers.office_tower,
+    "apartment": towers.apartment,
+    "hotel": towers.hotel,
+    "streetlight_classic": street.streetlight_classic,
+    "streetlight_twin": street.streetlight_twin,
+    "streetlight_cobra": street.streetlight_cobra,
+    "pavement_straight": street.pavement_straight,
+    "pavement_corner": street.pavement_corner,
+    "road": street.road,
+    "hydrant": street.hydrant,
+    "mailbox": street.mailbox,
+    "bench": street.bench,
+    "traffic_light": street.traffic_light,
+    "stop_sign": street.stop_sign,
+    "street_sign": street.street_sign,
+    "trash_can": street.trash_can,
+    "snowman": street.snowman,
+    "garland_span": street.garland_span,
+    "string_lights_span": street.string_lights_span,
+    "wall_lantern": street.wall_lantern,
+    "person": people.person,
+}
+
+
+def load(path=CATALOGUE_PATH):
+    with open(path, "r", encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def families(catalogue):
+    """Family names in catalogue order."""
+    seen = []
+    for entry in catalogue["assets"]:
+        if entry["family"] not in seen:
+            seen.append(entry["family"])
+    return seen
+
+
+def build_asset(entry, palette):
+    """(mesh, markers) for one catalogue entry. Archetypes return a mesh, or (mesh, markers)."""
+    maker = ARCHETYPES[entry["archetype"]]
+    result = maker(entry, palette)
+    if isinstance(result, tuple):
+        return result
+    return result, []
+
+
+def build_family(catalogue, family, palette):
+    """All meshes of a family, and their markers (children of their object, numbered per family)."""
+    meshes, markers = [], []
+    counters = {}
+    for entry in catalogue["assets"]:
+        if entry["family"] != family:
+            continue
+        mesh, local = build_asset(entry, palette)
+        meshes.append(mesh)
+        for marker in local:
+            kind = marker["type"]
+            n = counters.get(kind, 0)
+            counters[kind] = n + 1
+            markers.append({"name": "MK_%s_%03d" % (kind, n), "location": tuple(marker["location"]),
+                            "extras": {"marker": kind}, "parent": mesh.name})
+    return meshes, markers

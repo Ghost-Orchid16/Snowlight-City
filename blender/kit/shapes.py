@@ -689,11 +689,12 @@ def snow_ridge(path, outs, back, front, thickness, droop=0.0, seed=1, noise=0.2,
     return loft(rings, closed=False, caps=tuple(caps))
 
 
-def snow_sill(x0, x1, y_back, y_front, z, thickness, droop=0.03, seed=1, noise=0.2, ends=(True, True)):
+def snow_sill(x0, x1, y_back, y_front, z, thickness, droop=0.03, seed=1, noise=0.2, ends=(True, True), sides=6, step=None):
     """snow_ridge() on a rectangular ledge running along X whose front edge faces -Y."""
     mid = (y_back + y_front) / 2.0
     half = abs(y_back - y_front) / 2.0
-    return snow_ridge([(x0, mid, z), (x1, mid, z)], (0.0, -1.0, 0.0), half, half, thickness, droop, seed, noise, ends=ends)
+    return snow_ridge([(x0, mid, z), (x1, mid, z)], (0.0, -1.0, 0.0), half, half, thickness, droop, seed, noise, ends=ends,
+                      sides=sides, step=step)
 
 
 def snow_field(x0, x1, y0, y1, z, thickness, cell=0.35, seed=3, noise=0.22, edges=None, drift=0.35, edge_width=None, shape=None, scale=0.9, skip=None):

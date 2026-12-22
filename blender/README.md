@@ -66,6 +66,18 @@ From the repository folder:
 
 The script refuses to run inside the Blender window, because it clears the scene.
 
+## The asset catalogue (22 Dec)
+
+`build_all.py` now builds the 8 catalogue families after the pipeline test: rowhouses, houses, shops, civic, towers, apartments, street and people.
+- **Source:** the geometry kit (`blender/kit`, pure Python, the same code the cloud uses for its drafts), driven by `assets/catalogue.json`.
+- **Copying into Blender:** `lib/kitmesh.py` copies each mesh 1:1, with the same triangles, normals, UVs, `_WINDOW` and `_PART` attributes, and markers.
+- **Output:**
+  - `export/<family>.glb`, one object per asset, each at its own origin
+  - `previews/<family>.png`, a lineup of the family
+- **The commands do not change** (see "Every build" above).
+- **Time:** expect the build to take several minutes; it renders 8 more previews.
+- **One family only:** add `--only rowhouses` to the Blender command (see "Running Blender directly").
+
 ## In the cloud, after "assets pushed"
 
 ```bash

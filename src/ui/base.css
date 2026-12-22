@@ -100,3 +100,19 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Asset catalogue name tags (review view only). */
+.catalogue-label {
+  position: absolute;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.15rem 0.55rem;
+  font: 600 0.78rem/1.3 'Nunito', sans-serif;
+  letter-spacing: 0.02em;
+  color: #2b2620;
+  background: #f4efe6;
+  border: 1px solid #c9bfae;
+  border-radius: 3px;
+  white-space: nowrap;
+  pointer-events: none;
+}

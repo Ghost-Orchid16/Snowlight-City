@@ -11,6 +11,7 @@
  *   ?now=2026-12-24T23:55:00&speed=10   fake clock (see src/core/time.ts)
  *   ?view=hero|right|front|game   review views of the hero pipeline asset (no UI overlay)
  *   ?clay                    clay materials under studio light, for form reviews (src/world/clay.ts)
+ *   ?view=cat-<family>-<n>   the asset catalogue: page n of a family GLB in a row (src/world/catalogue.ts)
  */
 import './ui/fonts.css';
 import './ui/base.css';
@@ -36,6 +37,7 @@ import { Input } from './core/input';
 import { Loop } from './core/loop';
 import { Renderer, type FrameStats } from './core/renderer';
 import { GameClock } from './core/time';
+import { OVERVIEW_ROWS, fitCamera, labelItems, layoutRow, layoutRows, parseCatalogueView } from './world/catalogue';
 import { applyClay, clayLights } from './world/clay';
 import { swatchColor } from './world/palette';
 import { registerPlaceholders } from './world/placeholders';
@@ -103,6 +105,8 @@ async function boot(): Promise<void> {
   const params = new URLSearchParams(window.location.search);
   const clay = params.has('clay');
   const view = REVIEW_VIEWS[params.get('view') ?? ''];
+  const catalogue = parseCatalogueView(params.get('view'));
+  const studio = clay || (catalogue !== null && !params.has('night'));
   let qualitySetting: QualitySetting = parseQualitySetting(params.get('quality')) ?? 'auto';
 
   const canvas = document.querySelector<HTMLCanvasElement>('#scene');
@@ -136,7 +140,7 @@ async function boot(): Promise<void> {
   });
 
   let moon: DirectionalLight;
-  if (clay) {
+  if (studio) {
     moon = clayLights(scene);
   } else {
     // Moonlit sky fill: cool slate from above, deep navy bounce from below.
@@ -159,7 +163,7 @@ async function boot(): Promise<void> {
 
   const ground = new Mesh(
     new PlaneGeometry(400, 400),
-    new MeshStandardMaterial({ color: clay ? '#9d978f' : swatchColor('snow'), roughness: 0.95, metalness: 0 }),
+    new MeshStandardMaterial({ color: studio ? '#a29d95' : swatchColor('snow'), roughness: 0.95, metalness: 0 }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
@@ -173,13 +177,42 @@ async function boot(): Promise<void> {
   } catch (error) {
     console.error('[boot] Could not read the model manifest; every model will use its placeholder.', error);
   }
-  const testAsset = await assets.model('pipeline_test');
+  const overview = catalogue?.family === 'all';
+  const testAsset = await assets.model(catalogue && !overview ? catalogue.family : overview ? OVERVIEW_ROWS[0] : 'pipeline_test');
   sources[testAsset.name] = testAsset.source;
   enableShadows(testAsset.root);
   if (clay) applyClay(testAsset.root);
-  scene.add(testAsset.root);
-  // The ground sits under the model's display base, so the base's painted sides show.
-  ground.position.y = Math.min(0, new Box3().setFromObject(testAsset.root).min.y) - 0.002;
+  if (catalogue) {
+    // A shelf of separate assets: one page of a family in a row (or every building family in rows).
+    const roots = [testAsset.root];
+    if (overview) {
+      for (const family of OVERVIEW_ROWS.slice(1)) {
+        const model = await assets.model(family);
+        sources[model.name] = model.source;
+        enableShadows(model.root);
+        roots.push(model.root);
+      }
+    }
+    const { group, items } = overview ? layoutRows(roots) : layoutRow(testAsset.root, catalogue.page);
+    scene.add(group);
+    const bounds = new Box3().setFromObject(group);
+    ground.position.y = Math.min(0, bounds.min.y) - 0.002; // road modules sit below pavement level
+    const size = bounds.getSize(new Vector3());
+    const reach = Math.max(size.x, size.z) / 2 + 8;
+    moon.target.position.copy(bounds.getCenter(new Vector3()));
+    moon.position.copy(moon.target.position).add(new Vector3(-22, 30, 26).normalize().multiplyScalar(reach * 2.5));
+    Object.assign(moon.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, far: reach * 6 });
+    moon.shadow.camera.updateProjectionMatrix();
+    camera.aspect = window.innerWidth / Math.max(window.innerHeight, 1);
+    camera.fov = 26;
+    camera.updateProjectionMatrix();
+    fitCamera(camera, items.map((item) => item.box), overview ? -28 : -24, overview ? 24 : 16, overview ? 0.03 : 0.06);
+    if (!overview) labelItems(ui, camera, items, window.innerWidth, window.innerHeight);
+  } else {
+    scene.add(testAsset.root);
+    // The ground sits under the model's display base, so the base's painted sides show.
+    ground.position.y = Math.min(0, new Box3().setFromObject(testAsset.root).min.y) - 0.002;
+  }
 
   // --- Temporary Phase 0 label ------------------------------------------------------------
   const tag = document.createElement('header');
@@ -194,7 +227,7 @@ async function boot(): Promise<void> {
       ? 'Phase 0 · Blender pipeline test asset loaded from GLB'
       : 'Phase 0 · in-code placeholder (waiting for the laptop Blender build)';
   tag.append(title, note);
-  if (!view) ui.append(tag);
+  if (!view && !catalogue) ui.append(tag);
 
   // --- Quality ----------------------------------------------------------------------------
   const setQuality = (setting: QualitySetting): void => {

@@ -2,6 +2,59 @@
 
 Updated at the end of every work session. Newest entries first.
 
+## Status: 22 Dec 2026, asset catalogue, look step 1 (baseline)
+
+**Step 1 (baseline) is ready: 50 buildings, 21 street pieces and 10 people, each a separate asset, in bright palette colours. Stopped for the user's approval before step 2 (displacement mapping).**
+
+The user's direction of 22 Dec (`docs/PLAN.md`): an asset catalogue before Phase 1, then 12 look steps, one at a time. Stage 1 (form) counts as approved, because the user asked for more buildings "in the same realistic way".
+
+### Done in step 1
+- **50 buildings** in `blender/assets/catalogue.json`, built by the kit, 535k triangles in all:
+
+  | Family | Count | What |
+  |---|---|---|
+  | rowhouses | 11 | brick, brownstone, painted, limestone with a bay, brick with a fire escape, a Federal house with dormers; 5 painted Victorian townhouses (teal, coral, butter, sage, sky), flat-topped or gable-fronted |
+  | houses | 7 | colonial, Cape Cod with dormers, farmhouse with a porch, bungalow, folk Victorian, an L-shaped cross-gable and a cottage, each with a snowy yard, a shovelled path, a picket fence, a wreath and Christmas lights |
+  | shops | 14 | Maple St Bakery, Evergreen Toys, Pine & Page Books, Corner Pharmacy (blade sign), Flowers, Corner Deli, Barber Shop (striped pole), Hardware, Pizzeria, three cafes with tables, parasols and string lights, a trattoria with arched windows and a canopy, and Holly's Diner (a stainless railcar) |
+  | civic | 6 | two banks (temple front with pediment; six columns with an attic), a firehouse with a hose tower, a stone church with a steeple and rose window, a domed public library, the Starlight cinema with a bulb-lit marquee |
+  | towers | 6 | three Art Deco setback towers with spires; three offices (glass curtain wall, glass on a stone podium, ribbon windows) |
+  | apartments | 6 | four brick apartment blocks with fire escapes, water towers and entrance canopies; two hotels with marquees, blade signs, flags and rooftop letters |
+
+- **21 street pieces:**
+  - lamps: classic acorn lamp (plain, with a wreath, with a banner), twin lantern, cobra-head; each with an `MK_bulb` marker
+  - pavement: straight and corner modules (granite kerb, flags, shovelled snow)
+  - roads: straight with a double yellow line, crosswalk, intersection (no snow: the browser's snow-depth system adds it)
+  - furniture: hydrant, mailbox, bench, traffic light with a street name, stop sign, corner street sign, trash can, snowman
+  - lights: a garland span with bows and bulbs, a string-light span, a wall lantern
+- **10 people:** 7 adults and 3 children. Each has a coat, hat (bobble, beanie, flat cap or earmuffs), scarf and mittens, in different skin and hair tones; two hold cocoa and one carries a shopping bag. They are built by the same code as the pipeline-test figure, with the same 6 pivoted parts.
+- **Palette:** 63 new swatches, appended only: paints, bricks and stones, roofs and metals, awnings, bulbs, people, street colours.
+- **New kit modules:** `parts.py` (facade parts), `roofs.py`, `building.py` (massing and facades), `letters.py` (block letters for signs), and one module per family. `catalogue.py` groups the assets into families.
+- **Cloud drafts:** `npm run draft` writes one GLB per family.
+- **Review views:** `?view=cat-<family>-<page>` shows a lineup with name tags; `?view=cat-all-0` shows all 50 buildings in rows.
+- **Laptop build:** `blender/lib/kitmesh.py` copies kit meshes into Blender 1:1. One module per family in `blender/assets/` exports `<family>.glb` and renders a lineup preview. `build_all.py` builds them after the pipeline test.
+
+### Check results (22 Dec, cloud)
+- `npm run check:blender`: 46/46 scripts compile as Python 3.11; 29/29 kit tests pass, 7 of them new catalogue tests:
+  - unique ids and 50 buildings
+  - triangle budgets and origins
+  - no flipped or degenerate faces on any of the 81 assets (the first run found 3 assets with problems; all are fixed)
+  - window glass, seeds and probes
+  - the people's parts and pivots
+  - lamp markers inside their lamps
+  - markers parented in the family GLB
+- `npm run draft`: 8 family GLBs, 5.9 MB after optimisation in total. Biggest: apartments 1.36 MB, shops 1.24 MB.
+- **Shots:** `npm run shoot -- --draft` (catalogue pages and the overview, at both sizes): console clean. The 50-building overview is 201 draw calls with shadows. That view is for review only, not a city view.
+- `npm run typecheck`, `npm run build` and `npm run verify-models -- --self-test` were re-run before the commit (see the commit).
+
+### Not done yet, and honest notes
+- **Blender has not run any of this.** The adapter and family scripts compile but are untested until the laptop build. That build is the "prototype from Blender" the user asked to see; commands are in `blender/README.md`.
+- **The baseline is deliberately plain:** flat palette colours, studio light, no texture, no glow. Steps 2 to 12 add those.
+- **Not on any map yet:** the buildings are separate assets. Placing them is Phase 1 and Phase 2 work, as asked.
+- **The verifier still only knows the Phase 0 pipeline test in detail.** Catalogue GLBs get its general checks (validator, meshopt, float positions, attributes) when they arrive from the laptop.
+
+### Simplifications (temporary; each must be restored)
+None.
+
 ## Status: 21 Dec 2026, Phase 0 visual-quality pass, Stage 1 (form)
 
 **Stage 1 (form, clay) is ready for review. Stopped for the user's approval before Stage 2 (colour).**
@@ -179,6 +232,9 @@ Then open http://localhost:5173/?dev. The FPS panel is at the top left.
 - **Laptop:** Windows with Blender 5.3.1. It runs every Blender build and does the real FPS testing.
 
 ## Decisions log
+- **22 Dec, direction (user):** before Phase 1, build 50 more buildings (houses, tall buildings, banks, cafes, restaurants) in the hero's detailed style with bright colours, and make street lights, pavement, roads, buildings, lights and people separate assets for the map later. Show the Blender prototype first, then go through 12 look steps in order. This replaces visual-pass Stages 2 to 4. Phase 1 is not started.
+- **22 Dec, how the 50 are made:** 16 archetypes in the kit, each with its own measurements, details and colour scheme per entry, rather than 50 one-off scripts. This keeps them consistent, testable and identical in cloud drafts and Blender.
+- **22 Dec, roads:** road modules carry no snow geometry; the snow-depth system (SPEC 6) draws and clears it in the browser.
 - **13 Dec, visual-quality pass (user):** one hero brownstone only, made exceptionally detailed; the two variants come in Phase 1. Add a lightweight pure-Python geometry kit with no dependencies, giving the same geometry in cloud drafts and Blender exports. No pipeline test is weakened.
 - **13 Dec, stage gates (user):** after each visual stage, show the rendered previews and stop for approval.
 - **21 Dec, side walls:** the plain party walls made the three-quarter views look empty, so they got:

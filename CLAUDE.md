@@ -25,7 +25,7 @@ A snowy American city at night, seen like a tilt-shift miniature diorama, with 8
 | `src/core/` | renderer, loop, input, time (`?now=`, speed), events, assets (GLB loader with placeholder fallback) |
 | `src/world/`, `src/ui/`, `src/games/<id>/` | city, interface, one folder per mini-game (each lazy-loaded) |
 | `src/dev/devPanel.ts` | the `?dev` panel (dev builds only; `check-dist` fails the build if it leaks) |
-| `blender/` | Blender scripts (`build_all.py`, `lib/`, `assets/`), `palette.json`, and the laptop's generated files |
+| `blender/` | Blender scripts (`build_all.py`, `lib/`, `assets/`), the pure-Python geometry kit (`kit/`, also run in the cloud by `npm run draft`), `palette.json`, and the laptop's generated files |
 | `public/models/` | optimised GLBs and `manifest.json`, written by `npm run models` |
 | `scripts/` | Node tooling: `shoot`, `models`, `verify-models`, `check:blender`, `check-dist`, `fonts` |
 | `tests/pipeline/` | browser page used by `verify-models` (not part of the game build) |

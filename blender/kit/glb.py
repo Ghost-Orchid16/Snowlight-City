@@ -145,7 +145,9 @@ def _primitives(writer, mesh, material_index):
 def write_glb(path, meshes, palette, materials, markers=()):
     """Write meshes (kit Mesh objects, one node each) and marker empties into one GLB file.
 
-    markers: dicts {"name": "MK_bulb_000", "location": (x, y, z) Blender space, "extras": {...}}.
+    markers: dicts {"name": "MK_bulb_000", "location": (x, y, z) Blender space, "extras": {...}}, with an
+    optional "parent" (a mesh name): the marker then becomes a child of that object's node, at the same
+    location (objects keep identity transforms, so the location stays in the object's own space).
     Returns per-object stats for logs.
     """
     writer = _Writer()
@@ -157,17 +159,26 @@ def write_glb(path, meshes, palette, materials, markers=()):
                 used.append(name)
     material_index = _material_entries(writer, used, palette, materials)
     stats = []
+    node_of = {}
     for mesh in meshes:
         writer.gltf["meshes"].append({"name": mesh.name, "primitives": _primitives(writer, mesh, material_index)})
         writer.gltf["nodes"].append({"name": mesh.name, "mesh": len(writer.gltf["meshes"]) - 1})
         writer.gltf["scenes"][0]["nodes"].append(len(writer.gltf["nodes"]) - 1)
+        node_of[mesh.name] = len(writer.gltf["nodes"]) - 1
         stats.append({"name": mesh.name, "triangles": mesh.triangle_count(), "bounds": mesh.bounds(), "area": mesh.surface_area()})
     for marker in markers:
         node = {"name": marker["name"], "translation": list(to_gltf(marker["location"]))}
         if marker.get("extras"):
             node["extras"] = marker["extras"]
         writer.gltf["nodes"].append(node)
-        writer.gltf["scenes"][0]["nodes"].append(len(writer.gltf["nodes"]) - 1)
+        index = len(writer.gltf["nodes"]) - 1
+        parent = marker.get("parent")
+        if parent:
+            if parent not in node_of:
+                raise ValueError("marker %s: no object named %s" % (marker["name"], parent))
+            writer.gltf["nodes"][node_of[parent]].setdefault("children", []).append(index)
+        else:
+            writer.gltf["scenes"][0]["nodes"].append(index)
     data = writer.glb()
     with open(path, "wb") as handle:
         handle.write(data)
