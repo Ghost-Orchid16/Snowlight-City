@@ -2,6 +2,48 @@
 
 Updated at the end of every work session. Newest entries first.
 
+## Status: 22 Dec 2026, look step 2 (displacement mapping: surface relief)
+
+**Step 2 is ready for review. Stopped for the user's approval before step 3 (fractal trees).** Step 1 (baseline) was approved on 22 Dec.
+
+### The user's decision on 22 Dec: scripts in the cloud, not the laptop
+- **What the user said:** "do blender in scripts like u did not from my computer".
+- **What it means here:** models come from the geometry kit's scripts in the cloud, with renders from the browser. Blender is still not installed in the cloud, per the standing rule.
+- **The laptop round trip is no longer a gate.** The Blender scripts stay in the repo, unused unless the user wants a laptop build. They have never run.
+- **Shipping models:** the kit-built models are the real assets. Moving them from `.cache/draft` into `public/models` is due when the map work starts.
+
+### Done in step 2
+- **`src/world/surfaces.ts`:** procedural surface relief in the browser shader, generated from code with no image files.
+
+  | Pattern | Detail |
+  |---|---|
+  | brick | running bond, slightly enlarged for the miniature style |
+  | stone | dressed blocks in courses |
+  | siding | clapboard boards lapping |
+  | shingle, slate | staggered rows laid up the roof slope |
+  | planks | vertical boards |
+  | grain | concrete, asphalt and paint |
+  | snow | soft wind undulations |
+
+- **How the shader works:**
+  - patterns sit in each model's own space: along walls, up roof slopes, or from above on flat surfaces
+  - the relief bends the normals, darkens joints and grooves, and shifts with the view
+  - parallax: 1 step on Medium, an 8-step steep parallax on High
+  - the relief fades out where the pattern gets too small on screen (no shimmer)
+  - curved surfaces such as columns keep courses but drop vertical joints
+  - per-swatch roughness is read from the same table
+- **`blender/palette.json`:** a new `surfaces` table (pattern, relief, scale, roughness per swatch) and 10 appended swatches (`siding_*`, `brick_butter`), so wood houses get siding while painted trim stays smooth. UVs do not move.
+- **Quality:** `relief` per preset: Low off, Medium 1, High 2.
+- **New URL options:** `?flat` turns the relief off for comparison; `?studio` lights a review view; `?view=cat-<family>-<page>-<item>-d` gives close-up detail shots.
+
+### Check results (22 Dec, cloud)
+- `npm run typecheck`, `npm run build` (check-dist OK) and `npm run check:blender` (46/46 compile; 29/29 kit tests OK) pass.
+- `npm run shoot -- --draft --query quality=high`: overview, family pages, 9 detail close-ups and the hero at both sizes. Console clean.
+- FPS of the 8-step parallax cannot be measured in the cloud. High is the only preset that uses it.
+
+### Simplifications (temporary; each must be restored)
+None.
+
 ## Status: 22 Dec 2026, asset catalogue, look step 1 (baseline)
 
 **Step 1 (baseline) is ready: 50 buildings, 21 street pieces and 10 people, each a separate asset, in bright palette colours. Stopped for the user's approval before step 2 (displacement mapping).**
@@ -232,6 +274,8 @@ Then open http://localhost:5173/?dev. The FPS panel is at the top left.
 - **Laptop:** Windows with Blender 5.3.1. It runs every Blender build and does the real FPS testing.
 
 ## Decisions log
+- **22 Dec, cloud scripts only (user):** models are made by the kit's scripts in the cloud and reviewed in browser renders; no laptop builds. Blender stays off the cloud. The Phase 1 condition "first laptop round trip passes verify-models" falls away with this; the kit-built GLBs become the shipped assets when the map starts.
+- **22 Dec, step 2 surfaces:** relief is procedural in the shader per swatch (a palette-aligned properties texture), not baked textures. Bricks are drawn 1.5x real size so they read at miniature scale; wood houses use new `siding_*` swatches.
 - **22 Dec, direction (user):** before Phase 1, build 50 more buildings (houses, tall buildings, banks, cafes, restaurants) in the hero's detailed style with bright colours, and make street lights, pavement, roads, buildings, lights and people separate assets for the map later. Show the Blender prototype first, then go through 12 look steps in order. This replaces visual-pass Stages 2 to 4. Phase 1 is not started.
 - **22 Dec, how the 50 are made:** 16 archetypes in the kit, each with its own measurements, details and colour scheme per entry, rather than 50 one-off scripts. This keeps them consistent, testable and identical in cloud drafts and Blender.
 - **22 Dec, roads:** road modules carry no snow geometry; the snow-depth system (SPEC 6) draws and clears it in the browser.

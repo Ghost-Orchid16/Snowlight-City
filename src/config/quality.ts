@@ -17,6 +17,8 @@ export interface QualityPreset {
   readonly bloom: boolean;
   readonly tiltShift: boolean;
   readonly ambientOcclusion: boolean;
+  /** Procedural surface relief (src/world/surfaces.ts): 0 off, 1 bump + simple parallax, 2 steep parallax. */
+  readonly relief: 0 | 1 | 2;
   /** Falling snowflakes across all parallax layers. */
   readonly snowflakes: number;
   /** Resolution of the snow-depth mask render target. */
@@ -34,6 +36,7 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     bloom: true,
     tiltShift: false,
     ambientOcclusion: false,
+    relief: 0,
     snowflakes: 1500,
     snowMaskSize: 512,
     maxCars: 24,
@@ -47,6 +50,7 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     bloom: true,
     tiltShift: true,
     ambientOcclusion: false,
+    relief: 1,
     snowflakes: 4000,
     snowMaskSize: 1024,
     maxCars: 40,
@@ -60,6 +64,7 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     bloom: true,
     tiltShift: true,
     ambientOcclusion: true,
+    relief: 2,
     snowflakes: 7000,
     snowMaskSize: 2048,
     maxCars: 50,

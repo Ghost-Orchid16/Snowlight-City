@@ -18,6 +18,10 @@ const ROW_GAP = 7;
 export interface CatalogueView {
   readonly family: string;
   readonly page: number;
+  /** One item of the page, framed close up. */
+  readonly item?: number;
+  /** Frame only the lower front of that item (walls, entrance and surfaces up close). */
+  readonly detail?: boolean;
 }
 
 export interface CatalogueItem {
@@ -27,15 +31,18 @@ export interface CatalogueItem {
 }
 
 export function parseCatalogueView(view: string | null): CatalogueView | null {
-  const match = /^cat-([a-z_]+)-(\d+)$/.exec(view ?? '');
-  return match ? { family: match[1], page: Number(match[2]) } : null;
+  const match = /^cat-([a-z_]+)-(\d+)(?:-(\d+)(-d)?)?$/.exec(view ?? '');
+  if (!match) return null;
+  if (match[3] === undefined) return { family: match[1], page: Number(match[2]) };
+  return { family: match[1], page: Number(match[2]), item: Number(match[3]), detail: match[4] !== undefined };
 }
 
 /** Stand a page of a family's objects in a row along x, fronts (+z) on one line. */
-export function layoutRow(root: Object3D, page: number, all = false): { group: Group; items: CatalogueItem[] } {
+export function layoutRow(root: Object3D, page: number, all = false, item?: number): { group: Group; items: CatalogueItem[] } {
   const group = new Group();
   group.name = 'CatalogueRow';
-  const objects = all ? [...root.children] : [...root.children].slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  let objects = all ? [...root.children] : [...root.children].slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  if (item !== undefined) objects = objects.slice(item, item + 1);
   let x = 0;
   const items: CatalogueItem[] = [];
   for (const object of objects) {
@@ -116,6 +123,15 @@ export function fitCamera(camera: PerspectiveCamera, boxes: Box3[], yawDeg: numb
   camera.lookAt(target);
   camera.updateMatrixWorld();
   return target;
+}
+
+/** The lower front of a box: the walls and entrance a person sees from the pavement. */
+export function detailBox(box: Box3): Box3 {
+  const size = box.getSize(new Vector3());
+  const height = Math.min(size.y * 0.42, 6.5);
+  const width = Math.min(size.x * 0.62, 7.5);
+  const cx = (box.min.x + box.max.x) / 2;
+  return new Box3(new Vector3(cx - width / 2, box.min.y, box.max.z - 3.0), new Vector3(cx + width / 2, box.min.y + height, box.max.z));
 }
 
 /** Small name labels under each object (HTML, placed once: review cameras do not move). */

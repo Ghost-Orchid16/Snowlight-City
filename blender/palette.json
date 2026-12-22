@@ -103,6 +103,345 @@
     { "name": "concrete_light", "hex": "#A7ABB2" },
     { "name": "bark_brown", "hex": "#4A3A2E" },
     { "name": "mailbox_blue", "hex": "#2B4F8C" },
-    { "name": "sign_green", "hex": "#2E6B45" }
-  ]
+    { "name": "sign_green", "hex": "#2E6B45" },
+    { "name": "siding_white", "hex": "#F4F1EA" },
+    { "name": "siding_sky", "hex": "#7FB2D9" },
+    { "name": "siding_butter", "hex": "#F2D27A" },
+    { "name": "siding_sage", "hex": "#8FA77A" },
+    { "name": "siding_barn", "hex": "#9E2B25" },
+    { "name": "siding_navy", "hex": "#2C3E66" },
+    { "name": "siding_mint", "hex": "#9FD3BE" },
+    { "name": "siding_teal", "hex": "#2E7D7A" },
+    { "name": "siding_coral", "hex": "#E0735A" },
+    { "name": "brick_butter", "hex": "#D9B96A" }
+  ],
+  "surfaces": {
+    "about": "Surface relief per swatch (look step 2), read by the browser shader (src/world/surfaces.ts): a procedural pattern, relief depth (0..1), pattern scale (1 = real size) and roughness. Swatches not listed are smooth. Adding or changing entries here never moves a UV.",
+    "patterns": [
+      "none",
+      "brick",
+      "stone",
+      "siding",
+      "shingle",
+      "slate",
+      "planks",
+      "grain"
+    ],
+    "swatches": {
+      "brick_red": {
+        "pattern": "brick",
+        "relief": 1.0,
+        "scale": 1.5,
+        "roughness": 0.92
+      },
+      "brick_orange": {
+        "pattern": "brick",
+        "relief": 1.0,
+        "scale": 1.5,
+        "roughness": 0.92
+      },
+      "brick_buff": {
+        "pattern": "brick",
+        "relief": 1.0,
+        "scale": 1.5,
+        "roughness": 0.92
+      },
+      "brick_brown": {
+        "pattern": "brick",
+        "relief": 1.0,
+        "scale": 1.5,
+        "roughness": 0.92
+      },
+      "brick_cream": {
+        "pattern": "brick",
+        "relief": 1.0,
+        "scale": 1.5,
+        "roughness": 0.92
+      },
+      "brick_butter": {
+        "pattern": "brick",
+        "relief": 1.0,
+        "scale": 1.5,
+        "roughness": 0.92
+      },
+      "brownstone": {
+        "pattern": "stone",
+        "relief": 0.8,
+        "roughness": 0.88
+      },
+      "brownstone_dark": {
+        "pattern": "stone",
+        "relief": 0.8,
+        "roughness": 0.88
+      },
+      "limestone": {
+        "pattern": "stone",
+        "relief": 0.8,
+        "roughness": 0.88
+      },
+      "limestone_dark": {
+        "pattern": "stone",
+        "relief": 0.8,
+        "roughness": 0.88
+      },
+      "granite": {
+        "pattern": "stone",
+        "relief": 0.8,
+        "roughness": 0.88
+      },
+      "sandstone": {
+        "pattern": "stone",
+        "relief": 0.8,
+        "roughness": 0.88
+      },
+      "siding_white": {
+        "pattern": "siding",
+        "relief": 0.9,
+        "roughness": 0.75
+      },
+      "siding_sky": {
+        "pattern": "siding",
+        "relief": 0.9,
+        "roughness": 0.75
+      },
+      "siding_butter": {
+        "pattern": "siding",
+        "relief": 0.9,
+        "roughness": 0.75
+      },
+      "siding_sage": {
+        "pattern": "siding",
+        "relief": 0.9,
+        "roughness": 0.75
+      },
+      "siding_barn": {
+        "pattern": "siding",
+        "relief": 0.9,
+        "roughness": 0.75
+      },
+      "siding_navy": {
+        "pattern": "siding",
+        "relief": 0.9,
+        "roughness": 0.75
+      },
+      "siding_mint": {
+        "pattern": "siding",
+        "relief": 0.9,
+        "roughness": 0.75
+      },
+      "siding_teal": {
+        "pattern": "siding",
+        "relief": 0.9,
+        "roughness": 0.75
+      },
+      "siding_coral": {
+        "pattern": "siding",
+        "relief": 0.9,
+        "roughness": 0.75
+      },
+      "shingle_grey": {
+        "pattern": "shingle",
+        "relief": 1.0,
+        "roughness": 0.9
+      },
+      "shingle_green": {
+        "pattern": "shingle",
+        "relief": 1.0,
+        "roughness": 0.9
+      },
+      "shingle_red": {
+        "pattern": "shingle",
+        "relief": 1.0,
+        "roughness": 0.9
+      },
+      "shingle_brown": {
+        "pattern": "shingle",
+        "relief": 1.0,
+        "roughness": 0.9
+      },
+      "roof_slate": {
+        "pattern": "slate",
+        "relief": 0.8,
+        "roughness": 0.7
+      },
+      "wood_brown": {
+        "pattern": "planks",
+        "relief": 0.7,
+        "roughness": 0.8
+      },
+      "concrete": {
+        "pattern": "grain",
+        "relief": 0.6,
+        "roughness": 0.95
+      },
+      "concrete_light": {
+        "pattern": "grain",
+        "relief": 0.6,
+        "roughness": 0.95
+      },
+      "asphalt": {
+        "pattern": "grain",
+        "relief": 0.6,
+        "roughness": 0.95
+      },
+      "tar_black": {
+        "pattern": "grain",
+        "relief": 0.6,
+        "roughness": 0.95
+      },
+      "terracotta": {
+        "pattern": "grain",
+        "relief": 0.6,
+        "roughness": 0.95
+      },
+      "paint_teal": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_mint": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_sky": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_butter": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_mustard": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_coral": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_tomato": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_sage": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_peach": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_navy": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_ochre": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_barn": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_slate_blue": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_olive": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_plum": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_white": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "wood_white": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "trim_cream": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "iron_black": {
+        "pattern": "none",
+        "relief": 0.0,
+        "roughness": 0.35
+      },
+      "steel": {
+        "pattern": "none",
+        "relief": 0.0,
+        "roughness": 0.35
+      },
+      "chrome": {
+        "pattern": "none",
+        "relief": 0.0,
+        "roughness": 0.35
+      },
+      "bronze": {
+        "pattern": "none",
+        "relief": 0.0,
+        "roughness": 0.35
+      },
+      "copper": {
+        "pattern": "none",
+        "relief": 0.0,
+        "roughness": 0.35
+      },
+      "gold_trim": {
+        "pattern": "none",
+        "relief": 0.0,
+        "roughness": 0.35
+      },
+      "lamp_gold": {
+        "pattern": "none",
+        "relief": 0.0,
+        "roughness": 0.35
+      },
+      "window_glass": {
+        "pattern": "none",
+        "relief": 0.0,
+        "roughness": 0.12
+      }
+    }
+  }
 }

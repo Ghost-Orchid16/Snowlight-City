@@ -11,7 +11,10 @@
  *   ?now=2026-12-24T23:55:00&speed=10   fake clock (see src/core/time.ts)
  *   ?view=hero|right|front|game   review views of the hero pipeline asset (no UI overlay)
  *   ?clay                    clay materials under studio light, for form reviews (src/world/clay.ts)
- *   ?view=cat-<family>-<n>   the asset catalogue: page n of a family GLB in a row (src/world/catalogue.ts)
+ *   ?view=cat-<family>-<n>   the asset catalogue: page n of a family GLB in a row (src/world/catalogue.ts);
+ *                            cat-<family>-<n>-<i> frames item i of that page close up
+ *   ?studio                  studio light on a review view (colours and surfaces read true)
+ *   ?flat                    no surface relief (compare with look step 2)
  */
 import './ui/fonts.css';
 import './ui/base.css';
@@ -37,8 +40,9 @@ import { Input } from './core/input';
 import { Loop } from './core/loop';
 import { Renderer, type FrameStats } from './core/renderer';
 import { GameClock } from './core/time';
-import { OVERVIEW_ROWS, fitCamera, labelItems, layoutRow, layoutRows, parseCatalogueView } from './world/catalogue';
+import { OVERVIEW_ROWS, detailBox, fitCamera, labelItems, layoutRow, layoutRows, parseCatalogueView } from './world/catalogue';
 import { applyClay, clayLights } from './world/clay';
+import { applySurfaces, setSurfaceLevel } from './world/surfaces';
 import { swatchColor } from './world/palette';
 import { registerPlaceholders } from './world/placeholders';
 
@@ -106,7 +110,8 @@ async function boot(): Promise<void> {
   const clay = params.has('clay');
   const view = REVIEW_VIEWS[params.get('view') ?? ''];
   const catalogue = parseCatalogueView(params.get('view'));
-  const studio = clay || (catalogue !== null && !params.has('night'));
+  const studio = clay || params.has('studio') || (catalogue !== null && !params.has('night'));
+  const surfaces = !clay && !params.has('flat');
   let qualitySetting: QualitySetting = parseQualitySetting(params.get('quality')) ?? 'auto';
 
   const canvas = document.querySelector<HTMLCanvasElement>('#scene');
@@ -182,6 +187,7 @@ async function boot(): Promise<void> {
   sources[testAsset.name] = testAsset.source;
   enableShadows(testAsset.root);
   if (clay) applyClay(testAsset.root);
+  if (surfaces) applySurfaces(testAsset.root);
   if (catalogue) {
     // A shelf of separate assets: one page of a family in a row (or every building family in rows).
     const roots = [testAsset.root];
@@ -190,10 +196,11 @@ async function boot(): Promise<void> {
         const model = await assets.model(family);
         sources[model.name] = model.source;
         enableShadows(model.root);
+        if (surfaces) applySurfaces(model.root);
         roots.push(model.root);
       }
     }
-    const { group, items } = overview ? layoutRows(roots) : layoutRow(testAsset.root, catalogue.page);
+    const { group, items } = overview ? layoutRows(roots) : layoutRow(testAsset.root, catalogue.page, false, catalogue.item);
     scene.add(group);
     const bounds = new Box3().setFromObject(group);
     ground.position.y = Math.min(0, bounds.min.y) - 0.002; // road modules sit below pavement level
@@ -206,8 +213,13 @@ async function boot(): Promise<void> {
     camera.aspect = window.innerWidth / Math.max(window.innerHeight, 1);
     camera.fov = 26;
     camera.updateProjectionMatrix();
-    fitCamera(camera, items.map((item) => item.box), overview ? -28 : -24, overview ? 24 : 16, overview ? 0.03 : 0.06);
-    if (!overview) labelItems(ui, camera, items, window.innerWidth, window.innerHeight);
+    const closeUp = catalogue.item !== undefined;
+    if (catalogue.detail) {
+      fitCamera(camera, items.map((item) => detailBox(item.box)), -30, 7, 0.0);
+    } else {
+      fitCamera(camera, items.map((item) => item.box), overview ? -28 : closeUp ? -32 : -24, overview ? 24 : closeUp ? 12 : 16, overview ? 0.03 : 0.06);
+      if (!overview) labelItems(ui, camera, items, window.innerWidth, window.innerHeight);
+    }
   } else {
     scene.add(testAsset.root);
     // The ground sits under the model's display base, so the base's painted sides show.
@@ -235,6 +247,7 @@ async function boot(): Promise<void> {
     const preset = resolveQuality(setting);
     renderer.applyPreset(preset);
     moon.castShadow = preset.shadows;
+    setSurfaceLevel(preset.relief);
     events.emit('quality:changed', { setting, level: preset.level });
   };
   setQuality(qualitySetting);

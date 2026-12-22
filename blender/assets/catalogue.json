@@ -52,7 +52,7 @@
       "cornice": "bracketed",
       "boxes": true,
       "colours": {
-        "wall": "paint_butter",
+        "wall": "brick_butter",
         "stone": "paint_white",
         "base": "limestone_dark",
         "door": "paint_navy",
@@ -134,7 +134,7 @@
       "d": 12.0,
       "floors": 2,
       "colours": {
-        "wall": "paint_teal",
+        "wall": "siding_teal",
         "trim": "paint_white",
         "accent": "paint_mustard",
         "base": "brownstone_dark"
@@ -150,7 +150,7 @@
       "floors": 2,
       "roof": "gable",
       "colours": {
-        "wall": "paint_coral",
+        "wall": "siding_coral",
         "trim": "paint_white",
         "accent": "paint_navy",
         "base": "granite",
@@ -166,7 +166,7 @@
       "d": 12.0,
       "floors": 3,
       "colours": {
-        "wall": "paint_butter",
+        "wall": "siding_butter",
         "trim": "paint_white",
         "accent": "paint_teal",
         "base": "brick_brown"
@@ -182,7 +182,7 @@
       "floors": 2,
       "roof": "gable",
       "colours": {
-        "wall": "paint_sage",
+        "wall": "siding_sage",
         "trim": "trim_cream",
         "accent": "paint_plum",
         "base": "brownstone_dark",
@@ -198,7 +198,7 @@
       "d": 12.0,
       "floors": 2,
       "colours": {
-        "wall": "paint_sky",
+        "wall": "siding_sky",
         "trim": "paint_white",
         "accent": "paint_coral",
         "base": "granite"
@@ -220,7 +220,7 @@
         "bulb_warm"
       ],
       "colours": {
-        "wall": "paint_white",
+        "wall": "siding_white",
         "trim": "paint_white",
         "base": "brick_brown",
         "door": "door_red",
@@ -249,7 +249,7 @@
         "bulb_blue"
       ],
       "colours": {
-        "wall": "paint_sky",
+        "wall": "siding_sky",
         "trim": "paint_white",
         "base": "granite",
         "door": "paint_tomato",
@@ -278,7 +278,7 @@
       ],
       "bars": "2/2",
       "colours": {
-        "wall": "paint_butter",
+        "wall": "siding_butter",
         "trim": "paint_white",
         "base": "granite",
         "door": "paint_teal",
@@ -305,7 +305,7 @@
       "bars": "2/2",
       "glazed_door": true,
       "colours": {
-        "wall": "paint_sage",
+        "wall": "siding_sage",
         "trim": "trim_cream",
         "base": "brick_brown",
         "door": "wood_brown",
@@ -333,7 +333,7 @@
       ],
       "bars": "2/2",
       "colours": {
-        "wall": "paint_barn",
+        "wall": "siding_barn",
         "trim": "paint_white",
         "base": "granite",
         "door": "paint_white",
@@ -359,7 +359,7 @@
         "bulb_warm"
       ],
       "colours": {
-        "wall": "paint_navy",
+        "wall": "siding_navy",
         "trim": "paint_white",
         "base": "brick_brown",
         "door": "door_red",
@@ -388,7 +388,7 @@
       ],
       "boxes": true,
       "colours": {
-        "wall": "paint_mint",
+        "wall": "siding_mint",
         "trim": "paint_white",
         "base": "granite",
         "door": "paint_coral",
