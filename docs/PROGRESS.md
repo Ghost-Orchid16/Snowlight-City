@@ -314,6 +314,7 @@ Then open http://localhost:5173/?dev. The FPS panel is at the top left.
 - **Laptop:** Windows with Blender 5.3.1. It runs every Blender build and does the real FPS testing.
 
 ## Decisions log
+- **22 Dec, first merge (user):** the user merged pull request 1 into `main` on GitHub, so `main` holds everything up to step 2. Step 3 is on the development branch only and needs a new pull request, which Claude opens only when asked.
 - **22 Dec, trees are real geometry:** every twig and its snow is modelled, so trees cast true branching shadows. Lighter far-zoom versions come with step 4 (cut-out cards).
 - **22 Dec, a gap check for every model:** `npm run check:gaps` is part of "done" from now on. A hole of up to 16 of 400 x 400 pixels is allowed, for slivers where two rounded pieces meet.
 - **22 Dec, cloud scripts only (user):** models are made by the kit's scripts in the cloud and reviewed in browser renders; no laptop builds. Blender stays off the cloud. The Phase 1 condition "first laptop round trip passes verify-models" falls away with this; the kit-built GLBs become the shipped assets when the map starts.
