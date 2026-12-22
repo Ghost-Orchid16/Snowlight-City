@@ -215,12 +215,13 @@ class Brownstone:
                 self.b.add(cube((x0, F - 0.12, 0.0), (x1, F, COURSES[0]), 0.03, ("+y", "-z")))
             self.b.add(cube((-HALF - 0.08, F, 0.0), (-HALF, BACK, COURSES[0]), 0.03, ("-y", "-z", "+x")))
             self.b.add(cube((HALF, F, 0.0), (HALF + 0.08, BACK, COURSES[0]), 0.03, ("-y", "-z", "-x")))
-        # Banded rustication: deep V-joints between proud courses, cut around the windows.
+        # Banded rustication: deep V-joints between proud courses, cut around the windows. What runs out
+        # to a front corner needs a back, because the corner of the wall behind it is cut off.
         with self.b.using(swatch=STONE):
             for z0, z1 in zip(COURSES[:-1], COURSES[1:]):
                 cuts = [(w["x0"], w["x1"]) for w in windows if z0 < w["z1"] and z1 > w["z0"]]
                 for x0, x1 in _split([(-HALF, STOOP[0]), (STOOP[1], HALF)], cuts):
-                    self.b.add(cube((x0, F - BAND, z0 + 0.012), (x1, F, z1 - 0.012), 0.035, ("+y",)))
+                    self.b.add(cube((x0, F - BAND, z0 + 0.012), (x1, F, z1 - 0.012), 0.035, () if x0 <= -HALF or x1 >= HALF else ("+y",)))
         for w in windows:
             x0, x1, z0, z1 = w["x0"], w["x1"], w["z0"], w["z1"]
             depth = self.recess["basement"]
@@ -237,7 +238,7 @@ class Brownstone:
         # Belt course at the parlour floor, interrupted by the stoop.
         belt = [(0.0, 0.0), (0.09, 0.0), (0.12, 0.04), (0.14, 0.1), (0.14, 0.17), (0.11, 0.2), (0.11, 0.23), (0.0, 0.23)]
         for x0, x1 in ((-HALF, STOOP[0]), (STOOP[1], HALF)):
-            self.put(shapes.sweep(belt, [(x0, F, BELT), (x1, F, BELT)], (0.0, -1.0, 0.0), skip_edges=(7,)), STONE)
+            self.put(shapes.sweep(belt, [(x0, F, BELT), (x1, F, BELT)], (0.0, -1.0, 0.0)), STONE)
             self.snow(shapes.snow_sill(x0 + 0.02, x1 - 0.02, F, F - 0.12, BELT + 0.23, 0.035, droop=0.015, seed=7, ends=(x0 > -HALF, True)))
         # Base course snow (a thin line along the pavement edge).
         for x0, x1 in ((-HALF - 0.08, STOOP[0]), (STOOP[1], HALF + 0.08)):
@@ -366,9 +367,9 @@ class Brownstone:
         lift = COPING / math.cos(math.atan(slope))
         for xa, xc in ((xs0, in0), (in1, xs1)):
             mid = (xa + xc) / 2.0
-            self.put(shapes.prism(cheek, CHEEK, ((mid, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0)), skip_edges=(0, 1)), STONE)
+            self.put(shapes.prism(cheek, CHEEK, ((mid, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0)), skip_edges=(0, 1, 2, 3)), STONE)
             path = [(mid, CHEEK_FRONT - 0.03, CHEEK_LOW - 0.03 * slope), (mid, LANDING, CHEEK_HIGH), (mid, F, CHEEK_HIGH)]
-            self.put(shapes.sweep(coping, path, (1.0, 0.0, 0.0), skip_edges=(0,), caps=(True, False)), STONE)
+            self.put(shapes.sweep(coping, path, (1.0, 0.0, 0.0), caps=(True, False)), STONE)
             snow_path = [(mid, CHEEK_FRONT - 0.02, CHEEK_LOW + lift - 0.03), (mid, LANDING, CHEEK_HIGH + COPING - 0.01), (mid, F - 0.02, CHEEK_HIGH + COPING - 0.01)]
             self.snow(shapes.snow_ridge(snow_path, (1.0, 0.0, 0.0), 0.13, 0.13, 0.05, seed=int(mid * 100) + 400, ends=(True, False)))
         top = lambda y: (CHEEK_LOW + (y - CHEEK_FRONT) * slope + lift) if y < LANDING else CHEEK_HIGH + COPING
@@ -514,7 +515,7 @@ class Brownstone:
             for s in (-1.0, 1.0):
                 xa, xb = (-HALF - 0.05, -INNER + 0.05) if s < 0 else (INNER - 0.05, HALF + 0.05)
                 self.b.add(cube((xa, F, PARAPET), (xb, BACK + 0.05, PARAPET + 0.08), 0.02, ("-z",)))
-            self.b.add(cube((-INNER + 0.05, 4.7, PARAPET), (INNER - 0.05, BACK + 0.05, PARAPET + 0.08), 0.02, ("-z", "-x", "+x")))
+            self.b.add(cube((-INNER + 0.01, 4.7, PARAPET), (INNER - 0.01, BACK + 0.05, PARAPET + 0.08), 0.02, ("-z", "-x", "+x")))
         for s in (-1.0, 1.0):
             x = s * (HALF - 0.12)
             stops = [cy for side, cy in BREASTS if side == s]
@@ -522,7 +523,7 @@ class Brownstone:
             for k, (ya, yb) in enumerate(runs):
                 ends = (ya < F + 0.1, yb > BACK - 0.1)
                 self.snow(shapes.snow_ridge([(x, ya, PARAPET + 0.08), (x, yb, PARAPET + 0.08)], (s, 0.0, 0.0), 0.17, 0.19, 0.06, droop=0.02, seed=131 + int(s) + 7 * k, ends=ends))
-        self.snow(shapes.snow_ridge([(-INNER + 0.05, 4.87, PARAPET + 0.08), (INNER - 0.05, 4.87, PARAPET + 0.08)], (0.0, 1.0, 0.0), 0.17, 0.19, 0.06, droop=0.02, seed=137, ends=(False, False)))
+        self.snow(shapes.snow_ridge([(-HALF + 0.02, 4.87, PARAPET + 0.08), (HALF - 0.02, 4.87, PARAPET + 0.08)], (0.0, 1.0, 0.0), 0.17, 0.19, 0.06, droop=0.02, seed=137))
         # Roof snow blanket: drifted against the parapets and round everything standing on the roof.
         stacks = [self.stack_box(side, cy) for side, cy in BREASTS] + [(cx - 0.35, cx + 0.35, cy - 0.5, cy + 0.5) for cx, cy in STACKS]
         blocks = stacks + [(0.7, 1.7, 2.3, 3.4), (-1.4, -0.3, 0.3, 1.5)]  # + the hatch and the skylight
@@ -536,7 +537,7 @@ class Brownstone:
             h = cell / 2.0 + 0.02
             return any(a + h < x < c - h and e + h < y < f - h for a, c, e, f in blocks)
 
-        self.snow(shapes.snow_field(-INNER, INNER, -4.75, 4.75, ROOF, 0.24, cell=cell, seed=141, noise=0.3, scale=1.3, shape=drifts, skip=buried,
+        self.snow(shapes.snow_field(-INNER, INNER, -4.75, 4.75, ROOF, 0.21, cell=cell, seed=141, noise=0.3, scale=1.3, shape=drifts, skip=buried,
                                     edges={"-x": "wall", "+x": "wall", "+y": "wall", "-y": "soft"}))
         for x0, x1, y0, y1 in stacks:
             self.chimney(x0, x1, y0, y1, 0.0 if x0 < -HALF or x1 > HALF else ROOF - 0.05)
@@ -574,9 +575,9 @@ class Brownstone:
             self.b.add(cube((x0 - 0.1, y0 - 0.1, z1 + 0.1), (x1 + 0.1, y1 + 0.1, z1 + 0.2), 0.02))
         self.put(cube((x0 - 0.12, y0 - 0.12, z1 + 0.2), (x1 + 0.12, y1 + 0.12, z1 + 0.27), 0.02), STONE_DARK)
         cap = z1 + 0.27
-        pot = [(0.11, 0.0), (0.125, 0.06), (0.1, 0.3), (0.118, 0.34), (0.118, 0.4), (0.085, 0.4), (0.085, 0.3)]
+        pot = [(0.11, 0.0), (0.125, 0.06), (0.1, 0.3), (0.118, 0.34), (0.118, 0.4), (0.085, 0.4), (0.085, 0.3), (0.0, 0.3)]
         for dy in (-0.22, 0.22):
-            self.put(shapes.lathe(pot, 10, (cx, cy + dy, cap - 0.02), caps=(None, "flat")), "brick_red")
+            self.put(shapes.lathe(pot, 10, (cx, cy + dy, cap - 0.02)), "brick_red")
         self.snow(shapes.snow_field(x0 - 0.11, x1 + 0.11, y0 - 0.11, y1 + 0.11, cap, 0.09, cell=0.2, seed=int(cy * 10) + 170))
         if z0 == 0.0:
             # The breast's shoulders: a stone weathering where it steps in under the stack's corbels.

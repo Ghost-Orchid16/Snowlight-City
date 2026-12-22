@@ -59,6 +59,8 @@ def house(spec, palette):
             if f == 0 and abs(xc - door_x) < 1.0:
                 continue
             front.append((xc - 0.5, xc + 0.5, fz + 0.8, fz + 2.3))
+    if spec.get("wing"):  # no windows where the wing stands
+        front = [r for r in front if r[1] < x1 - 3.8 - 0.1]
     door_rect = (door_x - 0.5, door_x + 0.5, fb, fb + 2.15)
     for rect in front + [door_rect]:
         main.hole("front", *rect)
@@ -73,7 +75,6 @@ def house(spec, palette):
         wbase = B.block(wx0, wx1, y0 - 2.2, y0, 0.0, fb, found, sides=("front", "right", "left"))
         for f, fz in enumerate(floors_z):
             wing.hole("front", (wx0 + wx1) / 2.0 - 0.6, (wx0 + wx1) / 2.0 + 0.6, fz + 0.8, fz + 2.3)
-        front = [r for r in front if r[1] < wx0 - 0.1]
         B.walls(wbase)
         B.walls(wing)
     B.walls(base)
@@ -179,7 +180,7 @@ def house(spec, palette):
         return False
 
     k.snow(shapes.snow_field(lx0, lx1, yard_front + 0.12, y0 - 0.02, 0.0, 0.2, cell=0.5, seed=B.iseed + 17, noise=0.35,
-                             scale=1.3, shape=yard_shape, skip=yard_skip, edges={"-y": "wall", "+y": "wall"}))
+                             scale=1.3, shape=yard_shape, skip=yard_skip, edges={"+y": "wall"}))
     flags = int((y0 - porch_d - yard_front) / 0.65)
     for i in range(flags):
         yf = yard_front + 0.2 + i * 0.65

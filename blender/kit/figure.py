@@ -95,7 +95,7 @@ class Figure:
             (1.41, 0.07, 0.065, 2.0, 1.0),
         ]
         rings = [_superellipse(0.0, 0.0, z, rx, ry, 16, power, front) for z, rx, ry, power, front in levels]
-        self.add(shapes.loft(rings, caps=("flat", None), sharp_rings=(1,)), self.c["coat"], 0)
+        self.add(shapes.loft(rings, caps=("flat", "flat"), sharp_rings=(1,)), self.c["coat"], 0)
         # Toggles down the front, a placket and two pocket flaps.
         for z, y in ((0.72, -0.188), (0.9, -0.17), (1.08, -0.178)):
             self.add(shapes.tube([(-0.035, y, z), (0.035, y, z)], 0.014, segments=6), self.c["knit"], 0)
@@ -115,6 +115,7 @@ class Figure:
         rx, ry, rz = 0.136, 0.13, 0.152
         cz = 1.6
         self.add(shapes.ellipsoid((0.0, 0.0, cz), (rx, ry, rz), 16, 10), self.c["skin"], 1)
+        self.add(shapes.cylinder((0.0, 0.0, 1.405), 0.056, 0.095, segments=8, caps=(None, None)), self.c["skin"], 1)  # neck
 
         def surface_y(x, z):
             return -ry * math.sqrt(max(0.0, 1.0 - (x / rx) ** 2 - ((z - cz) / rz) ** 2))
@@ -130,7 +131,8 @@ class Figure:
         rib = lambda i, a: 1.0 + 0.04 * (1 if i % 2 else -1)
         if self.hat in ("bobble", "beanie"):
             # Knitted hat: a folded, ribbed band, a soft slouchy crown and (bobble) a lumpy pompom.
-            band = [shapes.ring((0.0, 0.0, 0.0), 0.148, 0.142, 24, z, radius_fn=rib) for z in (1.66, 1.69, 1.718)]
+            band = [shapes.ring((0.0, 0.0, 0.0), 0.148 - f, 0.142 - f, 24, z, radius_fn=rib)
+                    for z, f in ((1.664, 0.016), (1.66, 0.0), (1.718, 0.0), (1.722, 0.018))]
             self.add(shapes.loft(band), self.c["knit"], 1)
             crown = [(0.142, 1.716), (0.14, 1.75), (0.126, 1.79), (0.096, 1.822), (0.05, 1.842), (0.0, 1.846)]
             self.add(shapes.lathe(crown, 16, (0.0, 0.006, 0.0)), self.c["hat"], 1)
@@ -156,7 +158,7 @@ class Figure:
             # The sleeve hangs close to the coat, bends a little at the elbow and brings the hand forward.
             sleeve = [(s * 0.195, 0.0, 1.29), (s * 0.236, 0.0, 1.19), (s * 0.255, 0.008, 1.07), (s * 0.25, -0.03, 0.96), (s * 0.238, -0.072, 0.88)]
             self.add(shapes.tube(sleeve, 0.07, segments=10, radii=[0.07, 0.068, 0.063, 0.06, 0.058], caps=(None, None)), self.c["coat"], part_id)
-            self.add(shapes.ellipsoid((s * 0.195, 0.0, 1.29), (0.07, 0.07, 0.066), 10, 7), self.c["coat"], part_id)  # rounded shoulder
+            self.add(shapes.ellipsoid((s * 0.195, 0.0, 1.29), (0.075, 0.075, 0.071), 10, 7), self.c["coat"], part_id)  # rounded shoulder
             cuff = lambda i, j: 1.0 + 0.1 * shapes.noise2(31 + part_id, i * 1.2, j)
             self.add(shapes.torus((s * 0.238, -0.074, 0.878), 0.056, 0.022, segments=12, sides=6, bump=cuff), self.c["knit"], part_id)
             self.add(shapes.ellipsoid((s * 0.235, -0.088, 0.81), (0.047, 0.045, 0.068), 10, 7), self.c["mittens"], part_id)

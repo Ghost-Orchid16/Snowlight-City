@@ -32,11 +32,21 @@ def _buried(blocks, cell):
     return skip
 
 
+def snow_ring(k, x0, x1, y0, y1, z, width, seed):
+    """Snow right round a ledge or a parapet top `width` wide; the rectangle is its outer edge."""
+    t = width / 2.0
+    xm, ya, xr, yb, xl = (x0 + x1) / 2.0, y0 + t, x1 - t, y1 - t, x0 + t
+    path = [(xm, ya, z), (xr, ya, z), (xr, yb, z), (xl, yb, z), (xl, ya, z), (xm, ya, z)]
+    outs = [(0.0, -1.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (-1.0, 0.0, 0.0), (0.0, -1.0, 0.0)]
+    k.snow(shapes.snow_ridge(path, outs, t + 0.03, t + 0.05, 0.06, droop=0.02, seed=seed, ends=(False, False)))
+
+
 def flat_roof(k, x0, x1, y0, y1, z_roof, z_parapet, *, wall, coping="limestone", thick=0.25, blocks=(), seed=1,
               snow_t=0.22, cell=None, coping_snow=True, sides="fblr", coping_sides=None):
     """A roof deck at z_roof inside parapets rising to z_parapet (the outer walls must reach z_parapet).
     blocks: footprints of things standing on the roof. sides: which parapets exist (f, b, l, r);
-    coping_sides: which of them get a coping (default: all; a cornice already caps the front)."""
+    coping_sides: which of them get a coping (default: all). The others get a plain flat top, since a
+    cornice (with its snow) already caps them on the outside."""
     coping_sides = sides if coping_sides is None else coping_sides
     if cell is None:  # finer on small roofs, coarser on big ones
         cell = max(0.35, min(0.8, math.sqrt((x1 - x0) * (y1 - y0)) / 22.0))
@@ -62,6 +72,11 @@ def flat_roof(k, x0, x1, y0, y1, z_roof, z_parapet, *, wall, coping="limestone",
             k.b.add(cube((x0 - o, iy0, z_parapet), (ix0 + 0.02, iy1, z_parapet + 0.08), 0.015, ("-z", "-y", "+y")))
         if "r" in coping_sides:
             k.b.add(cube((ix1 - 0.02, iy0, z_parapet), (x1 + o, iy1, z_parapet + 0.08), 0.015, ("-z", "-y", "+y")))
+        strips = {"f": (x0, x1, y0, iy0), "b": (x0, x1, iy1, y1), "l": (x0, ix0, iy0, iy1), "r": (ix1, x1, iy0, iy1)}
+        for side in sides:
+            if side not in coping_sides:
+                a, b, c, e = strips[side]
+                k.b.add(shapes.quad((a, c, z_parapet), (b, c, z_parapet), (b, e, z_parapet), (a, e, z_parapet)))
     k.put(shapes.quad((ix0, iy0, z_roof), (ix1, iy0, z_roof), (ix1, iy1, z_roof), (ix0, iy1, z_roof)), "tar_black")
     zc = z_parapet + 0.08
     if coping_snow and coping_sides != "fblr":
@@ -72,10 +87,7 @@ def flat_roof(k, x0, x1, y0, y1, z_roof, z_parapet, *, wall, coping="limestone",
             (ax, ay), (bx, by), out = runs[side]
             k.snow(shapes.snow_ridge([(ax, ay, zc), (bx, by, zc)], out, t / 2.0 + 0.03, t / 2.0 + 0.05, 0.06, droop=0.02, seed=seed + 3 + i))
     if coping_snow and coping_sides == "fblr":
-        xm, ym, xr, yb, xl = (x0 + x1) / 2.0, y0 + t / 2.0, x1 - t / 2.0, y1 - t / 2.0, x0 + t / 2.0
-        path = [(xm, ym, zc), (xr, ym, zc), (xr, yb, zc), (xl, yb, zc), (xl, ym, zc), (xm, ym, zc)]
-        outs = [(0.0, -1.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (-1.0, 0.0, 0.0), (0.0, -1.0, 0.0)]
-        k.snow(shapes.snow_ridge(path, outs, t / 2.0 + 0.03, t / 2.0 + 0.05, 0.06, droop=0.02, seed=seed + 3, ends=(False, False)))
+        snow_ring(k, x0, x1, y0, y1, zc, t, seed + 3)
     edges = {"-x": "wall", "+x": "wall", "-y": "wall", "+y": "wall"}
     k.snow(shapes.snow_field(ix0, ix1, iy0, iy1, z_roof, snow_t, cell=cell, seed=seed, noise=0.3, scale=1.3,
                              shape=_drift_shape(list(blocks)), skip=_buried(list(blocks), cell), edges=edges))
@@ -124,7 +136,7 @@ def gable_roof(k, x0, x1, y0, y1, z_eave, pitch, *, swatch="shingle_grey", wall=
     for s, turn in ((-1.0, 0.0), (1.0, 180.0)):
         with k.b.at(m_translate((xc, yc, z_ridge + tv)), m_rotate("z", turn), m_rotate("x", pitch)):
             k.snow(shapes.snow_field(-hw + 0.03, hw - 0.03, -length + 0.02, 0.0, 0.0, 0.16, cell=0.55, seed=seed + int(s * 5) + 9,
-                                     noise=0.35, scale=1.2, edges={"-x": "soft", "+x": "soft", "-y": "soft", "+y": "open"},
+                                     noise=0.35, scale=1.2, edges={"-x": "soft", "+x": "soft", "-y": "soft", "+y": "soft"},
                                      edge_width=0.12))
             lip = [(-hw + 0.08, -length + 0.06, 0.0), (hw - 0.08, -length + 0.06, 0.0)]
             k.snow(shapes.snow_ridge(lip, (0.0, -1.0, 0.0), 0.1, 0.12, 0.12, droop=0.08, seed=seed + 31 + int(s), noise=0.4, step=0.5, sides=5))
@@ -135,7 +147,7 @@ def gable_roof(k, x0, x1, y0, y1, z_eave, pitch, *, swatch="shingle_grey", wall=
                 xs = (x0, x1) if s < 0 else (-x1, -x0)
                 k.icicles(xs[0] + 0.1, xs[1] - 0.1, -0.02, z_e - 0.1, int((x1 - x0) / 0.8), 0.32, seed + 40 + int(s))
     k.snow(shapes.snow_ridge([(xa + 0.05, yc, z_ridge + tv + 0.06), (xb - 0.05, yc, z_ridge + tv + 0.06)], (0.0, -1.0, 0.0),
-                             0.16, 0.16, 0.08, droop=0.0, seed=seed + 51, noise=0.3, step=0.35))
+                             0.2, 0.2, 0.1, droop=0.0, seed=seed + 51, noise=0.3, step=0.35))
     if lights:
         y_e = yc - (half + overhang)
         z_e = z_eave - overhang * tan - 0.1
@@ -153,11 +165,11 @@ def chimney(k, x, y, w, d, z0, z1, *, swatch="brick_red", cap="limestone", pots=
         k.b.add(cube((xa - 0.05, ya - 0.05, z1), (xb + 0.05, yb + 0.05, z1 + 0.1), 0.015, ("-z",)))
     k.put(cube((xa - 0.09, ya - 0.09, z1 + 0.1), (xb + 0.09, yb + 0.09, z1 + 0.17), 0.015), cap)
     top = z1 + 0.17
-    pot = [(0.1, 0.0), (0.115, 0.06), (0.09, 0.28), (0.108, 0.32), (0.108, 0.38), (0.078, 0.38), (0.078, 0.28)]
+    pot = [(0.1, 0.0), (0.115, 0.06), (0.09, 0.28), (0.108, 0.32), (0.108, 0.38), (0.078, 0.38), (0.078, 0.28), (0.0, 0.28)]
     for i in range(pots):
         t = (i + 0.5) / pots
         px, py = (xa + (xb - xa) * t, y) if w >= d else (x, ya + (yb - ya) * t)
-        k.put(shapes.lathe(pot, 8, (px, py, top - 0.02), caps=(None, "flat")), "terracotta")
+        k.put(shapes.lathe(pot, 8, (px, py, top - 0.02)), "terracotta")
     k.snow(shapes.snow_field(xa - 0.08, xb + 0.08, ya - 0.08, yb + 0.08, top, 0.08, cell=0.2, seed=seed))
     return (xa, xb, ya, yb)
 

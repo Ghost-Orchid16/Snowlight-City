@@ -1,6 +1,6 @@
 """Tests for the asset catalogue (blender/assets/catalogue.json): every building, street piece and
-person builds; origins, budgets and face orientation; window glass and seeds; people's six pivoted
-parts; lamp markers; one GLB per family with markers parented to their objects. Standard library only.
+person builds; origins, budgets and face orientation; snow the right way up; window glass and seeds;
+people's six pivoted parts; paving that shows and joins up; lamp markers; one GLB per family with markers parented to their objects. Standard library only.
 
     python3 -m unittest discover -s blender/kit/tests -t blender
 """
@@ -16,6 +16,7 @@ from kit.glb import to_gltf, write_glb
 from kit.mesh import v_cross, v_dot, v_len, v_norm, v_sub
 from kit.palette import Palette
 from kit.scene import MATERIALS
+from kit.tests.checks import lies_upside_down, snow_pieces
 
 PALETTE = Palette()
 CATALOGUE = catalogue.load()
@@ -24,11 +25,26 @@ for _entry in CATALOGUE["assets"]:
     BUILT[_entry["id"]] = (_entry,) + catalogue.build_asset(_entry, PALETTE)
 BUILDING_FAMILIES = ("rowhouses", "houses", "shops", "civic", "towers", "apartments")
 BUDGETS = {"rowhouses": 13000, "houses": 16000, "shops": 14000, "civic": 20000, "towers": 20000, "apartments": 26000,
-           "street": 2500, "people": 4500}
+           "street": 2500, "people": 4500, "trees": 21000}
 
 
 def by_family(*families):
     return [BUILT[e["id"]] for e in CATALOGUE["assets"] if e["family"] in families]
+
+
+def top_swatch(mesh, x, y):
+    """The colour seen from straight above at (x, y)."""
+    best = (-1e9, None)
+    for t, tri in enumerate(mesh.triangles):
+        (ax, ay, az), (bx, by, bz), (cx, cy, cz) = (mesh.positions[i] for i in tri)
+        area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+        if abs(area) < 1e-12:
+            continue
+        u = ((bx - x) * (cy - y) - (by - y) * (cx - x)) / area
+        v = ((cx - x) * (ay - y) - (cy - y) * (ax - x)) / area
+        if u >= 0.0 and v >= 0.0 and u + v <= 1.0:
+            best = max(best, (u * az + v * bz + (1.0 - u - v) * cz, mesh.tri_swatch[t]))
+    return best[1]
 
 
 class TestCatalogue(unittest.TestCase):
@@ -62,6 +78,32 @@ class TestCatalogue(unittest.TestCase):
                 n = v_norm(n)
                 for k in range(3):
                     self.assertGreaterEqual(v_dot(n, mesh.normals[3 * t + k]), 0.0, "%s: flipped corner (%s)" % (entry["id"], mesh.tri_swatch[t]))
+
+    def test_snow_is_the_right_way_up(self):
+        for entry, mesh, markers in BUILT.values():
+            for piece in snow_pieces(mesh):
+                self.assertFalse(lies_upside_down(mesh, piece), "%s: snow upside down near %s" % (
+                    entry["id"], tuple(round(v, 2) for v in mesh.positions[mesh.triangles[piece[0]][0]])))
+
+    def test_paving_shows_and_joins_up(self):
+        for name in ("pavement_straight", "pavement_corner"):
+            mesh = BUILT[name][1]
+            (x0, y0, _), (x1, y1, _) = mesh.bounds()
+            spots = [top_swatch(mesh, x0 + (x1 - x0) * i / 11.0, y0 + (y1 - y0) * j / 11.0) for i in range(1, 11) for j in range(1, 11)]
+            self.assertGreater(spots.count("concrete_light"), 45, "%s: the shovelled part shows its paving" % name)
+            self.assertGreater(spots.count("snow"), 12, "%s: and snow is piled at its edges" % name)
+        # The snow has the same section wherever two modules can meet.
+        entry = dict(BUILT["pavement_straight"][0])
+        ends = []
+        for seed in (0.14, 0.77):
+            mesh, _ = catalogue.build_asset(dict(entry, seed=seed), PALETTE)
+            half = entry["length"] / 2.0
+            for x in (-half, half):
+                ends.append(sorted({(round(p[1], 4), round(p[2], 4)) for t, tri in enumerate(mesh.triangles) if mesh.tri_swatch[t] == "snow"
+                                    for p in (mesh.positions[i] for i in tri) if abs(p[0] - x) < 1e-6}))
+        self.assertGreater(len(ends[0]), 8)
+        for other in ends[1:]:
+            self.assertEqual(other, ends[0])
 
     def test_window_glass(self):
         glass_rect = PALETTE.texel_rect("window_glass", 0.0)

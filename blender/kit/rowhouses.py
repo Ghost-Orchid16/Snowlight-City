@@ -125,7 +125,8 @@ def rowhouse(spec, palette):
                 parts.window(k, a, c, z0, z1, B.window_seed(), recess=0.2, bars=spec.get("bars", "2/2"), sash_swatch=sash,
                              reveal=stone if spec.get("stone_reveals", True) else wall, sill_swatch=stone,
                              lintel=style, lintel_swatch=stone, sill_kind="corbel" if f == 0 else "plain",
-                             icicles=(i + f) % 2 == 0, shutters=B.colours.get("shutters"), box=spec.get("boxes", False) and f == 1)
+                             icicles=(i + f) % 2 == 0, shutters=B.colours.get("shutters"), box=spec.get("boxes", False) and f == 1,
+                             shutter_w=min((c - a) / 2.0, w / 6.0 - (c - a) / 2.0 - 0.13))  # not past the party wall
         if stoop:
             xd = bays[door_bay]
             parts.stoop(k, xd - 0.78, xd + 0.78, base_h, swatch=stone if base_c == stone else base_c, rail=IRON, seed=B.iseed)
@@ -225,7 +226,7 @@ def painted(spec, palette):
         with B.facade(main, "front"):
             half, peak = 1.55, 0.85
             tri = [(-half, 0.0), (half, 0.0), (0.0, peak)]
-            k.put(shapes.prism(tri, 0.24, ((0.0, -0.24, z_top + 0.39), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, 1.0, 0.0)), centered=False, caps=(True, False)), trim)
+            k.put(shapes.prism(tri, 0.24, ((0.0, -0.24, z_top + 0.39), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, 1.0, 0.0)), centered=False), trim)
             with B.b.at(m_translate((0.0, -0.24, z_top + 0.66)), m_rotate("x", 90.0)):  # a roundel facing -y
                 k.put(shapes.lathe([(0.0, 0.0), (0.2, 0.0), (0.2, 0.04), (0.0, 0.05)], 12), accent)
             for s in (-1.0, 1.0):

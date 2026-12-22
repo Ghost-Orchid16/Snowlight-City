@@ -17,6 +17,7 @@
     "verify-models": "node scripts/verify-models.mjs",
     "shoot": "node scripts/shoot.mjs",
     "fonts": "node scripts/copy-fonts.mjs",
+    "check:gaps": "node scripts/check-gaps.mjs",
     "check:blender": "node scripts/check-blender-scripts.mjs"
   },
   "dependencies": {

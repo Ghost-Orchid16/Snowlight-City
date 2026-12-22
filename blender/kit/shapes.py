@@ -627,12 +627,16 @@ def snow_ridge(path, outs, back, front, thickness, droop=0.0, seed=1, noise=0.2,
     path: points along the ledge centre line at the ledge top. outs: the 'front' direction per
     segment (snow overhangs and droops on that side). back/front: half widths behind and in front of
     the path. Thickness varies gently along the length; the ends round off. Open underneath.
+    The path may run either way along the ledge: the snow always comes out on top.
     """
     if not isinstance(outs[0], (tuple, list)):
         outs = [outs]
     if ups is not None and not isinstance(ups[0], (tuple, list)):
         ups = [ups]
     frames = _segment_frames(path, outs, ups)
+    if ups is None and frames[0][2][2] < 0.0:
+        path, outs, ends = path[::-1], outs[::-1], ends[::-1]
+        frames = _segment_frames(path, outs, ups)
     if step is None:  # finer on small ledges, coarser on long runs
         step = min(0.35, max(0.1, 2.2 * (back + front)))
     # Sample positions along the path (with the segment index for the frame).

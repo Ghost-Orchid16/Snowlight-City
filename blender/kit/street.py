@@ -40,7 +40,7 @@ class Asset:
 # -- lamp posts ----------------------------------------------------------------------------------
 
 def _post_base(k, swatch=IRON):
-    base = [(0.21, 0.0), (0.21, 0.08), (0.17, 0.14), (0.15, 0.42), (0.12, 0.5), (0.1, 0.62), (0.085, 0.68)]
+    base = [(0.21, 0.0), (0.21, 0.08), (0.17, 0.14), (0.15, 0.42), (0.12, 0.5), (0.1, 0.62), (0.085, 0.68), (0.06, 0.68)]
     k.put(shapes.lathe(base, 8, (0.0, 0.0, 0.0), phase=math.radians(22.5), caps=(None, None)), swatch)
     k.snow(shapes.lathe([(0.23, 0.1), (0.17, 0.17), (0.12, 0.19)], 8, (0.0, 0.0, 0.0), phase=math.radians(22.5), caps=(None, None)))
 
@@ -110,56 +110,178 @@ def streetlight_cobra(spec, palette):
 
 # -- pavement and road ---------------------------------------------------------------------------
 
-def _kerb(k, x0, x1, y, seed):
+def _kerb(k, x0, x1, y):
     k.put(cube((x0, y - 0.15, ROAD - 0.02), (x1, y + 0.15, 0.0), 0.025, ("-z",)), "granite")
 
 
+def _heap(t):
+    """Cross-section of a shovelled bank: steeper on the side it was thrown from."""
+    return math.sin(math.pi * t ** 0.8) ** 0.75 if 0.0 < t < 1.0 else 0.0
+
+
+def _mound(t):
+    """Cross-section of a rounded heap."""
+    return 0.5 - 0.5 * math.cos(2.0 * math.pi * t ** 0.85)
+
+
+def _drift(t):
+    """Cross-section of a drift against a wall at t = 1."""
+    return t * t * (3.0 - 2.0 * t)
+
+
+SUNK = 0.025  # snow dips this far under the paving at its edges, so it ends in a smooth line
+
+
+def _bank(k, x0, x1, y0, y1, height, section, seed, fade=(False, False), step=0.17, rows=6, bend=None):
+    """A bank of shovelled snow along x over the strip (y0, y1), lying on z = 0. At its ends every bank
+    has the same plain section, so modules of any seed join up, and the ends are closed, so any module
+    can also be the last one. fade: which ends (x0, x1) run out to nothing instead.
+    bend: (cx, cy, radius) wraps it round a kerb: y is then the distance in from the kerb and x runs
+    along the bend, counted from its middle."""
+    cols = max(3, int(round((x1 - x0) / step)))
+    xs = [x0 + (x1 - x0) * i / cols for i in range(cols + 1)]
+    ys = [y0 + (y1 - y0) * j / rows for j in range(rows + 1)]
+    run = 0.5 * (x1 - x0) if all(fade) else 0.95 * (x1 - x0)
+
+    def ramp(d, over):
+        t = max(0.0, min(1.0, d / over))
+        return t * t * (3.0 - 2.0 * t)
+
+    def z(x, y):
+        lumps = 0.42 * shapes.noise2(seed, x / 0.55, y / 0.4) + 0.2 * shapes.noise2(seed + 5, x / 0.2, y / 0.2)
+        level = 1.0
+        for d, fades in ((x - x0, fade[0]), (x1 - x, fade[1])):
+            if fades:
+                level *= ramp(d, run)
+            else:
+                lumps *= ramp(d, 0.5)
+        return (height + SUNK) * level * section((y - y0) / (y1 - y0)) * (1.0 + lumps) - SUNK
+
+    def place(x, y, zz):
+        if bend is None:
+            return (x, y, zz)
+        a = 1.25 * math.pi + x / bend[2]
+        return (bend[0] + (bend[2] - y) * math.cos(a), bend[1] + (bend[2] - y) * math.sin(a), zz)
+
+    def turn(x, n):
+        if bend is None:
+            return n
+        a = 1.25 * math.pi + x / bend[2]
+        return (-n[0] * math.sin(a) - n[1] * math.cos(a), n[0] * math.cos(a) - n[1] * math.sin(a), n[2])
+
+    grid = [[z(x, y) for x in xs] for y in ys]
+    piece = shapes.Piece()
+    ids = [[piece.add_point(place(xs[i], ys[j], grid[j][i])) for i in range(cols + 1)] for j in range(rows + 1)]
+
+    def normal(i, j):
+        i0, i1, j0, j1 = max(0, i - 1), min(cols, i + 1), max(0, j - 1), min(rows, j + 1)
+        slope_x = (grid[j][i1] - grid[j][i0]) / (xs[i1] - xs[i0])
+        slope_y = (grid[j1][i] - grid[j0][i]) / (ys[j1] - ys[j0])
+        return turn(xs[i], shapes.v_norm((-slope_x, -slope_y, 1.0)))
+
+    for j in range(rows):
+        for i in range(cols):
+            corners = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
+            if max(grid[q][p] for p, q in corners) > 0.0:
+                piece.add_face([ids[q][p] for p, q in corners], [normal(p, q) for p, q in corners])
+    foot = [piece.add_point((x, y1, -SUNK)) for x in xs] if grid[rows][0] > 0.0 else None
+    if foot:  # it leans on a wall: close its back, for where there is none
+        for i in range(cols):
+            shapes._emit(piece, [foot[i], foot[i + 1], ids[rows][i + 1], ids[rows][i]], [(0.0, 1.0, 0.0)] * 4, (0.0, 1.0, 0.0))
+    for i, out, fades in ((0, (-1.0, 0.0, 0.0), fade[0]), (cols, (1.0, 0.0, 0.0), fade[1])):
+        if not fades:  # close the end: a fan from one foot of the section
+            rim = [ids[j][i] for j in range(rows + 1)] + ([foot[i]] if foot else [])
+            for p, q in zip(rim[1:-1], rim[2:]):
+                shapes._emit(piece, [rim[0], p, q], [out] * 3, out)
+    k.snow(piece)
+
+
+def _spill(k, spots, seed):
+    """Low spills at the foot of a bank and patches the shovel missed: (x, y, size)."""
+    n = 14
+    for m, (x, y, size) in enumerate(spots):
+        phase = [6.28 * parts.rand(seed + 7 * m, i) for i in range(3)]
+        piece = shapes.Piece()
+        rings = [[], []]
+        for i in range(n):
+            a = 2.0 * math.pi * i / n
+            r = size * (1.0 + 0.2 * math.sin(2.0 * a + phase[0]) + 0.16 * math.sin(3.0 * a + phase[1]) + 0.09 * math.sin(5.0 * a + phase[2]))
+            for ring, share, z in ((rings[0], 1.0, -0.006), (rings[1], 0.72, 0.012)):
+                ring.append(piece.add_point((x + share * r * math.cos(a), y + 0.55 * share * r * math.sin(a), z)))
+        top = piece.add_point((x, y, 0.018))
+        for i in range(n):
+            j = (i + 1) % n
+            tilt = [(0.12 * math.cos(2.0 * math.pi * q / n), 0.12 * math.sin(2.0 * math.pi * q / n), 0.985) for q in (i, j)]
+            piece.add_face([rings[0][i], rings[0][j], rings[1][j], rings[1][i]], [tilt[0], tilt[1], tilt[1], tilt[0]])
+            piece.add_face([rings[1][i], rings[1][j], top], [tilt[0], tilt[1], (0.0, 0.0, 1.0)])
+        k.snow(piece)
+
+
+FLAG = 1.65  # paving stones are this deep: two rows of them from the kerb to the buildings
+JOINT = 0.012  # half a joint; snow stays in the joints when the paving is shovelled
+
+
 def pavement_straight(spec, palette):
+    """Paving along x between a granite kerb and the buildings, shovelled: snow is left in the joints
+    and in a few patches, piled along the kerb, and drifted against the buildings."""
     A = Asset(spec, palette)
     k = A.k
     L, D = spec.get("length", 4.0), spec.get("depth", 3.6)
     x0, x1, y0, y1 = -L / 2.0, L / 2.0, -D / 2.0, D / 2.0
-    k.put(cube((x0, y0 + 0.3, ROAD), (x1, y1, -0.02), 0.0, ("-z", "-x", "+x")), "concrete")
-    cols, rows = 2, 2
+    ya = y0 + 0.3
+    k.put(cube((x0, ya, ROAD), (x1, y1, -0.02), 0.0, ("-z", "+z", "-y")), "concrete")
+    k.snow(shapes.quad((x0, ya, -0.012), (x1, ya, -0.012), (x1, y1, -0.012), (x0, y1, -0.012)))
+    cols = max(1, int(round(L / (0.8 * FLAG))))
+    rows = max(1, int(round((D - 0.3) / FLAG)))
     for i in range(cols):
         for j in range(rows):
-            a = x0 + L * i / cols
-            c = y0 + 0.3 + (D - 0.3) * j / rows
-            k.put(cube((a + 0.008, c + 0.008, -0.03), (a + L / cols - 0.008, c + (D - 0.3) / rows - 0.008, 0.0), 0.01, ("-z",)), "concrete_light")
-    _kerb(k, x0, x1, y0 + 0.15, A.seed)
-
-    def shovelled(x, y):
-        t = (y - y0) / D
-        return 0.12 + 0.88 * (math.exp(-((t - 0.1) / 0.1) ** 2) + math.exp(-((t - 0.97) / 0.06) ** 2))
-
-    k.snow(shapes.snow_field(x0, x1, y0 + 0.02, y1, 0.0, 0.16, cell=0.35, seed=A.seed, noise=0.4, shape=shovelled,
-                             edges={"-x": "open", "+x": "open", "-y": "soft", "+y": "open"}, edge_width=0.15))
+            a, c = x0 + L * i / cols, ya + (D - 0.3) * j / rows
+            k.put(cube((a + JOINT, c + JOINT, -0.04), (a + L / cols - JOINT, c + (D - 0.3) / rows - JOINT, 0.0), 0.008, ("-z",)), "concrete_light")
+    _kerb(k, x0, x1, y0 + 0.15)
+    _bank(k, x0, x1, y0 + 0.05, y0 + 0.85, 0.24, _heap, A.seed)
+    _bank(k, x0, x1, y1 - 0.34, y1, 0.11, _drift, A.seed + 3, step=0.25, rows=3)
+    _spill(k, [(x0 + 0.85, y0 + 0.86, 0.36), (x0 + 2.75, y0 + 0.88, 0.28), (x0 + 1.9, y1 - 0.33, 0.24)], A.seed + 7)
     return A.finish()
 
 
 def pavement_corner(spec, palette):
+    """The same paving round a street corner: the kerb curves, snow is heaped at the bend and both ways
+    across the road are clear. It joins straight modules at +x and +y."""
     A = Asset(spec, palette)
     k = A.k
     S = spec.get("size", 3.6)
     R = 1.6
     h = S / 2.0
     cx, cy = -h + R, -h + R
-    arc_pts = [(cx + R * math.cos(a), cy + R * math.sin(a)) for a in [math.pi + (math.pi / 2) * i / 8 for i in range(9)]]
-    outline = [(h, h), (-h, h)] + arc_pts + [(h, -h)]
-    frame = ((0.0, 0.0, ROAD), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
-    k.put(shapes.prism(outline, -ROAD, frame, centered=False, caps=(False, True)), "concrete_light")
-    # Kerb stones round the arc and along both straight edges.
-    for (ax, ay), (bx, by) in zip(arc_pts[:-1], arc_pts[1:]):
-        mx, my = (ax + bx) / 2.0, (ay + by) / 2.0
-        ang = math.degrees(math.atan2(by - ay, bx - ax))
+
+    def bend(radius, steps=8):
+        return [(cx + radius * math.cos(a), cy + radius * math.sin(a)) for a in [math.pi + (math.pi / 2) * i / steps for i in range(steps + 1)]]
+
+    outline = [(h, h), (-h, h)] + bend(R) + [(h, -h)]
+    flat_up = lambda z: ((0.0, 0.0, z), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+    k.put(shapes.prism(outline, -ROAD - 0.02, flat_up(ROAD), centered=False, caps=(False, False)), "concrete")
+    k.snow(shapes.prism(outline, 0.002, flat_up(-0.014), centered=False, caps=(False, True), skip_edges=range(len(outline))))
+    # Four flags; the one at the bend is rounded to follow the kerb.
+    a0, m, b1 = -h + 0.3, -h + 0.3 + FLAG, h
+    for (p, q), (r, s) in (((m, b1), (a0, m)), ((a0, m), (m, b1)), ((m, b1), (m, b1))):
+        k.put(cube((p + JOINT, r + JOINT, -0.04), (q - JOINT, s - JOINT, 0.0), 0.008, ("-z",)), "concrete_light")
+    rounded = [(m - JOINT, m - JOINT), (a0 + JOINT, m - JOINT)] + bend(R - 0.3 - JOINT) + [(m - JOINT, a0 + JOINT)]
+    k.put(shapes.prism(rounded, 0.04, flat_up(-0.04), centered=False, caps=(False, True)), "concrete_light")
+    # Kerb stones round the bend and along both straight edges.
+    stones = bend(R - 0.15)
+    for (ax, ay), (bx, by) in zip(stones[:-1], stones[1:]):
         length = math.hypot(bx - ax, by - ay)
-        with k.b.at(m_translate((mx, my, 0.0)), m_rotate("z", ang)):
-            k.put(cube((-length / 2.0 - 0.01, -0.15, ROAD - 0.02), (length / 2.0 + 0.01, 0.15, 0.0), 0.02, ("-z",)), "granite")
-    k.put(cube((-h + R, -h, ROAD - 0.02), (h, -h + 0.3, 0.0), 0.02, ("-z",)), "granite")
-    k.put(cube((-h, -h + R, ROAD - 0.02), (-h + 0.3, h, 0.0), 0.02, ("-z",)), "granite")
-    k.snow(shapes.snow_field(-h + 0.3, h, -h + 0.3, h, 0.0, 0.1, cell=0.35, seed=A.seed, noise=0.45,
-                             shape=lambda x, y: 1.0 if math.hypot(x - cx, y - cy) < R - 0.15 or (x > cx or y > cy) else 0.0,
-                             skip=lambda x, y: x < cx and y < cy and math.hypot(x - cx, y - cy) > R - 0.2))
+        with k.b.at(m_translate(((ax + bx) / 2.0, (ay + by) / 2.0, 0.0)), m_rotate("z", math.degrees(math.atan2(by - ay, bx - ax)))):
+            k.put(cube((-length / 2.0 - 0.016, -0.15, ROAD - 0.02), (length / 2.0 + 0.016, 0.15, 0.0), 0.02, ("-z",)), "granite")
+    _kerb(k, -h + R, h, -h + 0.15)
+    with k.b.at(m_rotate("z", -90.0)):
+        _kerb(k, -h, h - R, -h + 0.15)
+    # The heap at the bend, and the banks of the two streets running out before the crossings.
+    _bank(k, -1.1, 1.1, -0.02, 1.16, 0.44, _mound, A.seed, fade=(True, True), step=0.14, rows=9, bend=(cx, cy, R))
+    _bank(k, h - 0.95, h, -h + 0.05, -h + 0.85, 0.24, _heap, A.seed + 1, fade=(True, False))
+    with k.b.at(m_rotate("z", -90.0)):
+        _bank(k, -h, -h + 0.95, -h + 0.05, -h + 0.85, 0.24, _heap, A.seed + 2, fade=(False, True))
+    _spill(k, [(cx - 0.2, cy - 0.05, 0.3), (0.95, 0.8, 0.24)], A.seed + 7)
     return A.finish()
 
 
@@ -326,7 +448,7 @@ def snowman(spec, palette):
         k.put(shapes.tube([(s * 0.55, 0.0, 1.2), (s * 0.66, 0.02, 1.16)], 0.012, segments=4), "bark_brown")
     k.put(shapes.cylinder((0.0, 0.0, 1.6), 0.21, 0.03, segments=12), IRON)
     k.put(shapes.cylinder((0.0, 0.0, 1.63), 0.14, 0.24, segments=12), IRON)
-    k.put(shapes.cylinder((0.0, 0.0, 1.66), 0.145, 0.05, segments=12, caps=(None, None)), "awning_red")
+    k.put(shapes.cylinder((0.0, 0.0, 1.655), 0.146, 0.05, segments=12), "awning_red")
     k.snow(shapes.ellipsoid((0.0, 0.0, 1.88), (0.12, 0.12, 0.03), 8, 3))
     return A.finish()
 

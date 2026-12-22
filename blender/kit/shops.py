@@ -261,6 +261,7 @@ def diner(spec, palette):
             body.hole(side, *rect)
             rects.append((side, rect))
     B.walls(skirt_b)
+    k.put(shapes.quad((x0 - 0.05, y0 - 0.05, base_h), (x1 + 0.05, y0 - 0.05, base_h), (x1 + 0.05, y1 + 0.05, base_h), (x0 - 0.05, y1 + 0.05, base_h)), "chrome")
     B.walls(body)
     for side in ("front", "right", "back", "left"):
         u0, u1 = body.span(side)

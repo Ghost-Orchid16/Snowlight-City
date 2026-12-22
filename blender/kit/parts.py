@@ -169,9 +169,10 @@ def sill(k, x0, x1, z_top, proj, thick, swatch, snow=True, seed=1, corbels=False
 
 def window(k, x0, x1, z0, z1, seed, *, recess=0.18, bars="2/2", sash_swatch="wood_white", reveal="brick_red",
            sill_swatch="limestone", lintel="flat", lintel_swatch="limestone", shutters=None, snow=True,
-           icicles=False, box=False, sill_kind="plain"):
+           icicles=False, box=False, sill_kind="plain", shutter_w=None):
     """A recessed window: reveals, sash and glass, a sill and a lintel (flat, keystone, hood, cap or
-    none), optional shutters and a window box. The wall needs a hole at (x0, x1, z0, z1)."""
+    none), optional shutters (each half the window wide, or shutter_w) and a window box. The wall needs
+    a hole at (x0, x1, z0, z1)."""
     k.put(shapes.reveal(x0, x1, z0, z1, recess, WALL_FRAME, "lrtb"), reveal)
     sash(k, x0, x1, z0, z1, recess, seed, bars, sash_swatch)
     iseed = int(seed * 997)
@@ -215,11 +216,27 @@ def window(k, x0, x1, z0, z1, seed, *, recess=0.18, bars="2/2", sash_swatch="woo
             k.b.add(cube((x0 - 0.09, -0.03, z0), (x0, 0.0, z1 + 0.06), 0.0, ("+y", "-z")))
             k.b.add(cube((x1, -0.03, z0), (x1 + 0.09, 0.0, z1 + 0.06), 0.0, ("+y", "-z")))
     if shutters:
-        sw = w * 0.5
+        sw = shutter_w if shutter_w is not None else w * 0.5
         for a, c in ((x0 - 0.1 - sw, x0 - 0.1), (x1 + 0.1, x1 + 0.1 + sw)):
             k.put(cube((a, -0.04, z0 + 0.02), (c, 0.0, z1 - 0.02), 0.0, ("+y",)), shutters)
     if box:
         window_box(k, x0 - 0.05, x1 + 0.05, z0 - 0.08, iseed)
+
+
+def glazed_grid(k, x0, x1, z0, z1, columns, rows, y, seed, frame, bar=0.07, deep=0.08):
+    """Lit panes edge to edge at depth y behind a grid of glazing bars, so nothing shows between them.
+    seed(): the next window seed. The bars run round the outside too."""
+    xs = [x0 + (x1 - x0) * i / columns for i in range(columns + 1)]
+    zs = [z0 + (z1 - z0) * j / rows for j in range(rows + 1)]
+    for za, zb in zip(zs[:-1], zs[1:]):
+        for xa, xb in zip(xs[:-1], xs[1:]):
+            k.glass(xa, xb, za, zb, y, seed())
+    h = bar / 2.0
+    with k.b.using(swatch=frame):
+        for x in xs:
+            k.b.add(cube((max(x0, x - h), y - deep, z0), (min(x1, x + h), y, z1), 0.0, ("+y", "-z", "+z")))
+        for z in zs:
+            k.b.add(cube((x0, y - deep + 0.01, max(z0, z - h)), (x1, y, min(z1, z + h)), 0.0, ("+y", "-x", "+x")))
 
 
 def window_box(k, x0, x1, z_top, seed):
@@ -495,7 +512,7 @@ def bay_window(k, xc, front_w, depth, z0, z1, floors, seed, *, wall, trim="wood_
                        reveal=trim, sill_swatch=trim, lintel="cap", lintel_swatch=trim, snow=snow)
                 count += 1
             # Corner posts.
-            k.put(cube((-0.05, -0.04, z0), (0.07, 0.0, z1), 0.0, ("+y",)), trim)
+            k.put(cube((-0.05, -0.04, z0), (0.07, 0.0, z1), 0.0), trim)
     outline = [(xc - half - depth, 0.0), (xc - half, -depth), (xc + half, -depth), (xc + half + depth, 0.0)]
     if base_swatch:
         k.put(shapes.prism(outline, 0.12, ((0.0, 0.0, z0 - 0.12), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), centered=False, skip_edges=(3,)), base_swatch)
@@ -587,6 +604,12 @@ def porch(k, x0, x1, depth, floor_z, roof_z, seed, *, columns=None, deck="wood_w
             for p, q in ((a + 0.07, sx0), (sx1, c - 0.07)) if a < sx0 < c else ((a + 0.07, c - 0.07),):
                 if q - p > 0.2:
                     spans.append((p, q))
+        for xe in sorted({e for p, q in spans for e in (p, q) if e in (sx0, sx1)}):  # newels where the steps go down
+            y = -depth + 0.13
+            k.put(cube((xe - 0.05, y - 0.05, floor_z), (xe + 0.05, y + 0.05, floor_z + 0.98), 0.01, ("-z",)), post)
+            k.put(shapes.pyramid((xe, y, floor_z + 0.98), 0.13, 0.07), post)
+            if snow:
+                k.snow(shapes.ellipsoid((xe, y, floor_z + 1.03), (0.045, 0.045, 0.03), 6, 3))
         for p, q in spans:
             y = -depth + 0.13
             with k.b.using(swatch=post):

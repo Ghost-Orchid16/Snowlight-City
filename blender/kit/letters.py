@@ -82,8 +82,9 @@ def text_width(text, height):
     return (len(text) * ADVANCE - 1) * pixel
 
 
-def text_pieces(text, x_centre, z_base, height, depth=0.04, y_face=0.0):
-    """Pieces for `text` centred on x_centre, letters `height` tall standing out `depth` from y_face."""
+def text_pieces(text, x_centre, z_base, height, depth=0.04, y_face=0.0, back=False):
+    """Pieces for `text` centred on x_centre, letters `height` tall standing out `depth` from y_face.
+    back: also draw their backs, for letters that stand free instead of on a board."""
     pixel = height / 7.0
     x = x_centre - text_width(text, height) / 2.0
     pieces = []
@@ -92,6 +93,6 @@ def text_pieces(text, x_centre, z_base, height, depth=0.04, y_face=0.0):
         for r0, r1, c0, c1 in _rectangles(rows):
             lo = (x + c0 * pixel, y_face - depth, z_base + (6 - r1) * pixel)
             hi = (x + (c1 + 1) * pixel, y_face, z_base + (7 - r0) * pixel)
-            pieces.append(cube(lo, hi, 0.0, ("+y",)))
+            pieces.append(cube(lo, hi, 0.0, () if back else ("+y",)))
         x += ADVANCE * pixel
     return pieces
