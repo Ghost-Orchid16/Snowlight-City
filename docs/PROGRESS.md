@@ -1,0 +1,321 @@
+# Progress
+
+Updated at the end of every work session. Newest entries first.
+
+## Status: 22 Dec 2026, look step 2 (displacement mapping: surface relief)
+
+**Step 2 is ready for review. Stopped for the user's approval before step 3 (fractal trees).** Step 1 (baseline) was approved on 22 Dec.
+
+### The user's decision on 22 Dec: scripts in the cloud, not the laptop
+- **What the user said:** "do blender in scripts like u did not from my computer".
+- **What it means here:** models come from the geometry kit's scripts in the cloud, with renders from the browser. Blender is still not installed in the cloud, per the standing rule.
+- **The laptop round trip is no longer a gate.** The Blender scripts stay in the repo, unused unless the user wants a laptop build. They have never run.
+- **Shipping models:** the kit-built models are the real assets. Moving them from `.cache/draft` into `public/models` is due when the map work starts.
+
+### Done in step 2
+- **`src/world/surfaces.ts`:** procedural surface relief in the browser shader, generated from code with no image files.
+
+  | Pattern | Detail |
+  |---|---|
+  | brick | running bond, slightly enlarged for the miniature style |
+  | stone | dressed blocks in courses |
+  | siding | clapboard boards lapping |
+  | shingle, slate | staggered rows laid up the roof slope |
+  | planks | vertical boards |
+  | grain | concrete, asphalt and paint |
+  | snow | soft wind undulations |
+
+- **How the shader works:**
+  - patterns sit in each model's own space: along walls, up roof slopes, or from above on flat surfaces
+  - the relief bends the normals, darkens joints and grooves, and shifts with the view
+  - parallax: 1 step on Medium, an 8-step steep parallax on High
+  - the relief fades out where the pattern gets too small on screen (no shimmer)
+  - curved surfaces such as columns keep courses but drop vertical joints
+  - per-swatch roughness is read from the same table
+- **`blender/palette.json`:** a new `surfaces` table (pattern, relief, scale, roughness per swatch) and 10 appended swatches (`siding_*`, `brick_butter`), so wood houses get siding while painted trim stays smooth. UVs do not move.
+- **Quality:** `relief` per preset: Low off, Medium 1, High 2.
+- **New URL options:** `?flat` turns the relief off for comparison; `?studio` lights a review view; `?view=cat-<family>-<page>-<item>-d` gives close-up detail shots.
+
+### Check results (22 Dec, cloud)
+- `npm run typecheck`, `npm run build` (check-dist OK) and `npm run check:blender` (46/46 compile; 29/29 kit tests OK) pass.
+- `npm run shoot -- --draft --query quality=high`: overview, family pages, 9 detail close-ups and the hero at both sizes. Console clean.
+- FPS of the 8-step parallax cannot be measured in the cloud. High is the only preset that uses it.
+
+### Simplifications (temporary; each must be restored)
+None.
+
+## Status: 22 Dec 2026, asset catalogue, look step 1 (baseline)
+
+**Step 1 (baseline) is ready: 50 buildings, 21 street pieces and 10 people, each a separate asset, in bright palette colours. Stopped for the user's approval before step 2 (displacement mapping).**
+
+The user's direction of 22 Dec (`docs/PLAN.md`): an asset catalogue before Phase 1, then 12 look steps, one at a time. Stage 1 (form) counts as approved, because the user asked for more buildings "in the same realistic way".
+
+### Done in step 1
+- **50 buildings** in `blender/assets/catalogue.json`, built by the kit, 535k triangles in all:
+
+  | Family | Count | What |
+  |---|---|---|
+  | rowhouses | 11 | brick, brownstone, painted, limestone with a bay, brick with a fire escape, a Federal house with dormers; 5 painted Victorian townhouses (teal, coral, butter, sage, sky), flat-topped or gable-fronted |
+  | houses | 7 | colonial, Cape Cod with dormers, farmhouse with a porch, bungalow, folk Victorian, an L-shaped cross-gable and a cottage, each with a snowy yard, a shovelled path, a picket fence, a wreath and Christmas lights |
+  | shops | 14 | Maple St Bakery, Evergreen Toys, Pine & Page Books, Corner Pharmacy (blade sign), Flowers, Corner Deli, Barber Shop (striped pole), Hardware, Pizzeria, three cafes with tables, parasols and string lights, a trattoria with arched windows and a canopy, and Holly's Diner (a stainless railcar) |
+  | civic | 6 | two banks (temple front with pediment; six columns with an attic), a firehouse with a hose tower, a stone church with a steeple and rose window, a domed public library, the Starlight cinema with a bulb-lit marquee |
+  | towers | 6 | three Art Deco setback towers with spires; three offices (glass curtain wall, glass on a stone podium, ribbon windows) |
+  | apartments | 6 | four brick apartment blocks with fire escapes, water towers and entrance canopies; two hotels with marquees, blade signs, flags and rooftop letters |
+
+- **21 street pieces:**
+  - lamps: classic acorn lamp (plain, with a wreath, with a banner), twin lantern, cobra-head; each with an `MK_bulb` marker
+  - pavement: straight and corner modules (granite kerb, flags, shovelled snow)
+  - roads: straight with a double yellow line, crosswalk, intersection (no snow: the browser's snow-depth system adds it)
+  - furniture: hydrant, mailbox, bench, traffic light with a street name, stop sign, corner street sign, trash can, snowman
+  - lights: a garland span with bows and bulbs, a string-light span, a wall lantern
+- **10 people:** 7 adults and 3 children. Each has a coat, hat (bobble, beanie, flat cap or earmuffs), scarf and mittens, in different skin and hair tones; two hold cocoa and one carries a shopping bag. They are built by the same code as the pipeline-test figure, with the same 6 pivoted parts.
+- **Palette:** 63 new swatches, appended only: paints, bricks and stones, roofs and metals, awnings, bulbs, people, street colours.
+- **New kit modules:** `parts.py` (facade parts), `roofs.py`, `building.py` (massing and facades), `letters.py` (block letters for signs), and one module per family. `catalogue.py` groups the assets into families.
+- **Cloud drafts:** `npm run draft` writes one GLB per family.
+- **Review views:** `?view=cat-<family>-<page>` shows a lineup with name tags; `?view=cat-all-0` shows all 50 buildings in rows.
+- **Laptop build:** `blender/lib/kitmesh.py` copies kit meshes into Blender 1:1. One module per family in `blender/assets/` exports `<family>.glb` and renders a lineup preview. `build_all.py` builds them after the pipeline test.
+
+### Check results (22 Dec, cloud)
+- `npm run check:blender`: 46/46 scripts compile as Python 3.11; 29/29 kit tests pass, 7 of them new catalogue tests:
+  - unique ids and 50 buildings
+  - triangle budgets and origins
+  - no flipped or degenerate faces on any of the 81 assets (the first run found 3 assets with problems; all are fixed)
+  - window glass, seeds and probes
+  - the people's parts and pivots
+  - lamp markers inside their lamps
+  - markers parented in the family GLB
+- `npm run draft`: 8 family GLBs, 5.9 MB after optimisation in total. Biggest: apartments 1.36 MB, shops 1.24 MB.
+- **Shots:** `npm run shoot -- --draft` (catalogue pages and the overview, at both sizes): console clean. The 50-building overview is 201 draw calls with shadows. That view is for review only, not a city view.
+- `npm run typecheck`, `npm run build` and `npm run verify-models -- --self-test` were re-run before the commit (see the commit).
+
+### Not done yet, and honest notes
+- **Blender has not run any of this.** The adapter and family scripts compile but are untested until the laptop build. That build is the "prototype from Blender" the user asked to see; commands are in `blender/README.md`.
+- **The baseline is deliberately plain:** flat palette colours, studio light, no texture, no glow. Steps 2 to 12 add those.
+- **Not on any map yet:** the buildings are separate assets. Placing them is Phase 1 and Phase 2 work, as asked.
+- **The verifier still only knows the Phase 0 pipeline test in detail.** Catalogue GLBs get its general checks (validator, meshopt, float positions, attributes) when they arrive from the laptop.
+
+### Simplifications (temporary; each must be restored)
+None.
+
+## Status: 21 Dec 2026, Phase 0 visual-quality pass, Stage 1 (form)
+
+**Stage 1 (form, clay) is ready for review. Stopped for the user's approval before Stage 2 (colour).**
+
+The pass follows the approved plan in four stages: form, colour, texture, then light. Each stage ends with renders and a stop. Phase 1 still waits for the three Phase 0 conditions below.
+
+### Done in Stage 1
+- **Geometry kit `blender/kit/`:** pure Python with the standard library only, written for Python 3.11 (Blender's). It outputs final triangles with explicit corner normals, UVs, attributes and material slots, so the cloud draft and the later Blender build can be identical.
+  - `mesh.py` holds mesh data and the builder; `shapes.py` holds the shapes; `palette.py` builds the atlas; `glb.py` writes the cloud draft.
+  - The models are `brownstone.py`, `figure.py` and `plinth.py`, with `scene.py` putting them together.
+- **Hero brownstone** (21.5k triangles), an Italianate rowhouse:
+  - a rusticated basement with barred windows, and a stoop with iron railings and newels; the left newel's lantern holds `MK_bulb_000`
+  - the areaway fence; a panelled door with a transom, pilasters, a hood and a wreath
+  - recessed sash windows with sills on corbels; bracketed hoods on the parlour floor and keystone lintels above
+  - a bracketed cornice with scroll volutes, dentils and frieze panels
+  - a roof with parapets, chimneys, a hatch, a skylight and vents
+  - side walls with chimney breasts carried up as stacks, 4 small lot-line windows, downspouts and tie-rod stars
+  - soft snow on every ledge, drifts on the roof, and icicles
+- **Character** (3.8k triangles): toy-like proportions with a bobble hat, scarf, duffle coat, mittens and fur-cuffed boots. It keeps the same 6 parts, ids and pivots, with `_PART` and the probes on every vertex.
+- **Display base** (3.9k triangles): a painted plinth with pavement flags, a granite kerb, stone curbs at the side yards, snowy yards, and a road with tyre ruts and a plough bank. It is not a street corner.
+- **Layout source:** `blender/assets/pipeline_test.json` has a new `hero` section with the openings, seeds, figure parts, base and marker. The original keys are unchanged byte for byte, so the existing pipeline test and verifier are untouched.
+- **Cloud drafts:** `npm run draft` builds `.cache/draft/export/pipeline_test.glb` with the kit, then optimises it with the same `buildModels` as `npm run models`. `npm run shoot -- --draft` serves the drafts in place of `public/models`.
+  - Drafts are never committed or shipped.
+- **Review views in the app:** `?clay` shows clay materials under studio light. `?view=hero|right|front|game|figure|figureback` gives fixed cameras, fitted to the diorama with a small margin; `game` uses the real game angles. The ground now sits under the display base.
+- **Tests:** `npm run check:blender` compiles every Blender script as Python 3.11 and runs 22 kit unit tests:
+  - closed shells, volumes and normals
+  - window glass inside its declared rectangles, with the right seeds, outward normals and glass-texel UVs
+  - `_WINDOW` zero off the glass, and the `UVWindow` probe matching it
+  - the figure's part ids, pivots and regions, and its feet on the pavement
+  - the marker inside the lantern, and the base bounds
+  - no flipped or degenerate faces, and triangle budgets
+
+### Check results (21 Dec, cloud)
+- `npm run typecheck`: pass. `npm run build`: pass; check-dist OK, 0.96 MB.
+- `npm run check:blender`: 23/23 scripts compile as Python 3.11; 22/22 kit tests OK.
+- `npm run verify-models -- --self-test`: 85 passed, 0 failed. Unchanged checks, still green.
+- `npm run draft`: 29,208 triangles (Brownstone 21,478, Figure 3,838, DisplayBase 3,892). The GLB optimises from 1.34 MB to 252 kB.
+- `npm run shoot -- --draft --query clay`: 6 views at 1366×768 and 1920×1080. Every shot has 11 draw calls (shadow passes included) and 0 console problems.
+- **The kit tests found one real bug, now fixed:** snow ridges folded over on the inside of sharp bends at the cornice corners.
+
+### Stage 1 review notes (honest)
+- **Reads well:** the base, shaft and crown; the stoop and entrance; the cornice brackets; the snow on the ledges.
+- **Still blank:** the big side walls. The brick pattern in Stage 3 and the lit side windows in Stages 3 and 4 are meant to carry them.
+- **Empty sides in the hero frames:** the tall building leaves the sides of the 16:9 frame empty. Stage 4's navy backdrop, moon and snowfall are meant to fill that space.
+- **The character** is deliberately simple and toy-like. Its colours come in Stage 2.
+- **Over budget:** the brownstone is about 7% over the plan's ~20k target. That is fine for one hero building; a lighter far-zoom version is planned for Phase 2.
+
+### Next
+1. **The user:** reviews the Stage 1 clay renders and approves them or redirects.
+2. **Stage 2, colour:**
+   - append the new swatches to `blender/palette.json` (append-only)
+   - restrained colours, with one accent: the red coat against the green door
+3. **Then Stage 3 (texture, materials, windows and `_SHADE`) and Stage 4 (light, post-processing, snowfall and camera).** Each stage gets renders and a stop.
+4. **Then the switch-over** (not yet done; the old pipeline test is still the one that is verified):
+   - the Blender adapter (`blender/lib/meshkit.py`) copies kit meshes 1:1
+   - the verifier reads window rectangles from the hero JSON, including the side-wall windows
+   - the cloud-vs-laptop parity check
+   - **one laptop build:** exact commands will be given then
+
+### Known bugs and open questions
+- **No Blender preview of the new models yet.** It needs the adapter and the laptop build in step 4 above. Until then, the clay renders come from the browser.
+- **Remote Control:** the laptop's Snowlight-City folder was not listed for this session (21 Dec). Blender work stays on the laptop.
+- **Schedule:** far behind the spec's dates. Phase 1 was due 15 Dec and the release is 24 Dec. Raised with the user at this stop. The spec says to cut games before graphics, and to ask first.
+
+### Simplifications (temporary; each must be restored)
+None.
+
+## Status: 13 Dec 2026, Phase 0 (setup)
+
+**The cloud part of Phase 0 is done. Waiting for the first laptop Blender round trip.**
+
+Phase 1 starts only after all three of these:
+1. The Phase 0 checks pass. ✅
+2. The first laptop round trip passes `npm run verify-models` on the real `pipeline_test.glb`. ⏳
+3. The user approves Phase 1. ⏳
+
+### Done
+- `docs/SPEC.md` (the spec, word for word), `CLAUDE.md`, this file, `docs/CREDITS.md`, `blender/README.md`.
+- A Vite 7.3.8 + TypeScript 5.9.3 scaffold at the repo root with exact pins. `npm ci` works from the lockfile, which includes the Windows binaries.
+- **Core modules:**
+  - renderer (AgX, pixel-ratio cap, frame stats)
+  - loop
+  - clock with `?now=` and speed
+  - typed event bus
+  - pointer and keyboard input
+  - GLB loader with meshopt and an in-code placeholder fallback
+- **Config:** `game.ts` (name, the §9 unlock and points tables, timings) and `quality.ts` (Low/Medium/High).
+- **An empty night scene with the pipeline test placeholder.** The `?dev` panel (lil-gui + stats-gl, a fake clock, quality) is in dev builds only.
+- **Blender pipeline:**
+  - `build_all.py` is the entry point, with `lib/` for the log, scene, palette atlas, mesh builder, export and preview.
+  - `assets/pipeline_test.py` builds the pipeline test asset.
+  - `build.ps1` is the laptop helper. It refuses any branch but the development branch, and it finds `blender.exe`.
+- **Tooling:**
+  - `npm run models`: meshopt optimiser and manifest.
+  - `npm run verify-models`: static checks on the raw and optimised GLB, then a browser check with GLTFLoader and a test shader. `--self-test` runs it all on a synthetic GLB.
+  - `npm run check:blender`: Python syntax check of the Blender scripts.
+  - `npm run shoot`: screenshots, console and draw calls.
+  - `check-dist`: fails the build if dev code leaks into production.
+
+### Check results (13 Dec, cloud)
+| Check | Result |
+| --- | --- |
+| `npm run typecheck` | ✅ 0 errors |
+| `npm run build` | ✅ 961 kB total (budget about 15 MB); no dev-only code in `dist` |
+| `npm run check:blender` | ✅ 10/10 Blender scripts compile (syntax only; `bpy` calls are checked by the laptop build) |
+| `npm run verify-models -- --self-test` | ✅ 85 passed, 0 failed, 0 warnings. The deliberately broken copy is caught on all 4 planted faults and nothing else. |
+| `npm run verify-models` | nothing to verify yet (no laptop export) |
+| `npm run shoot` (dev) | ✅ 1366×768 and 1920×1080: 49 draw calls, 10,370 triangles, console clean |
+| `npm run shoot -- --prod` | ✅ the same numbers, console clean |
+| `npm run shoot -- --query dev` | ✅ dev panel loads, console clean |
+
+**About these results:**
+- "Console clean" excludes 4 known container messages ("GPU stall due to ReadPixels"); see the decisions below.
+- FPS can't be measured in the cloud (software WebGL, about 8 fps). It is measured on the laptop.
+- **Honest look check:** the Phase 0 scene is a working scaffold, not the look. It reads as dusk-grey rather than deep navy night, and the windows are pale. Bloom, the window shader, fog, the colour grade and tilt-shift are Phase 1 work.
+
+### Next
+1. **Laptop:** the first round trip (commands below). Push the GLB, the preview and the build log, then say "assets pushed".
+2. **Cloud:**
+   - Read `blender/build_log.txt` and look at `blender/previews/pipeline_test.png`.
+   - Run `npm run models` and `npm run verify-models` on the real export.
+   - Record which encodings survived.
+   - If `_WINDOW` or `_PART` did not survive, switch to the fallback that the probes proved, update the scripts, record it here and tell the user.
+3. **The user:** approves Phase 1.
+
+### Known bugs and open questions
+- **Unknown until the round trip:**
+  - whether Blender 5.3.1's exporter writes `_PART` (a FLOAT_COLOR attribute) as a custom attribute or leaves it out
+  - whether it converts the axes of FLOAT_VECTOR custom attributes such as `_PARTPIVOT`
+  - **What covers it:** the verifier detects both cases, and the probes give ready fallbacks.
+- **`npm audit` reports 4 moderate issues.** They are in dev-only tooling: glob and minimatch inside `@gltf-transform/cli`. They are not fixed, because `npm audit fix --force` would downgrade the CLI to 3.x.
+- `blender/build.ps1` has not run on Windows yet. It is written for PowerShell 5.1 and ASCII only, and the first round trip will test it.
+
+### Simplifications (temporary; each must be restored)
+None.
+
+## First laptop round trip (pipeline_test)
+
+First time only, in PowerShell:
+```powershell
+git clone https://github.com/Ghost-Orchid16/Snowlight-City.git
+cd Snowlight-City
+git switch claude/compassionate-sagan-xpx6ti
+```
+Every build:
+```powershell
+git switch claude/compassionate-sagan-xpx6ti
+git pull origin claude/compassionate-sagan-xpx6ti
+powershell -ExecutionPolicy Bypass -File blender\build.ps1
+git add blender/export blender/previews blender/build_log.txt
+git commit -m "assets: Blender build"
+git fetch origin claude/compassionate-sagan-xpx6ti
+git merge --no-edit origin/claude/compassionate-sagan-xpx6ti
+git push origin claude/compassionate-sagan-xpx6ti
+```
+- Push even if the build fails, because the log shows what went wrong.
+- Never use `--force`. If the merge reports a conflict, stop and tell Claude.
+
+Optional: see the app on the laptop. This needs Node 20.19+ or 22.12+.
+```powershell
+npm ci
+npm run dev
+```
+Then open http://localhost:5173/?dev. The FPS panel is at the top left.
+
+## Environment
+- **Cloud:**
+  - **System:** Ubuntu 24.04, 4 CPUs, 15 GiB RAM.
+  - **Tools:** Node 22.23.5, npm 10.9.9, Git 2.43, Python 3.13 (used only for syntax checks), and Chromium with Playwright pre-installed.
+  - **WebGL:** software only (SwiftShader). Screenshots, console output and draw calls are valid; FPS is not.
+  - **Not available:**
+    - **Blender:** none, by decision.
+    - **Netlify:** its host isn't reachable from here, so deploying waits for the release phase.
+    - **Skills:** the ones the spec names (taste-skill, gsap-skills, and so on) aren't installed in this session.
+- **Laptop:** Windows with Blender 5.3.1. It runs every Blender build and does the real FPS testing.
+
+## Decisions log
+- **22 Dec, cloud scripts only (user):** models are made by the kit's scripts in the cloud and reviewed in browser renders; no laptop builds. Blender stays off the cloud. The Phase 1 condition "first laptop round trip passes verify-models" falls away with this; the kit-built GLBs become the shipped assets when the map starts.
+- **22 Dec, step 2 surfaces:** relief is procedural in the shader per swatch (a palette-aligned properties texture), not baked textures. Bricks are drawn 1.5x real size so they read at miniature scale; wood houses use new `siding_*` swatches.
+- **22 Dec, direction (user):** before Phase 1, build 50 more buildings (houses, tall buildings, banks, cafes, restaurants) in the hero's detailed style with bright colours, and make street lights, pavement, roads, buildings, lights and people separate assets for the map later. Show the Blender prototype first, then go through 12 look steps in order. This replaces visual-pass Stages 2 to 4. Phase 1 is not started.
+- **22 Dec, how the 50 are made:** 16 archetypes in the kit, each with its own measurements, details and colour scheme per entry, rather than 50 one-off scripts. This keeps them consistent, testable and identical in cloud drafts and Blender.
+- **22 Dec, roads:** road modules carry no snow geometry; the snow-depth system (SPEC 6) draws and clears it in the browser.
+- **13 Dec, visual-quality pass (user):** one hero brownstone only, made exceptionally detailed; the two variants come in Phase 1. Add a lightweight pure-Python geometry kit with no dependencies, giving the same geometry in cloud drafts and Blender exports. No pipeline test is weakened.
+- **13 Dec, stage gates (user):** after each visual stage, show the rendered previews and stop for approval.
+- **21 Dec, side walls:** the plain party walls made the three-quarter views look empty, so they got:
+  - chimney breasts carried up as stacks, with downspouts and tie-rod stars
+  - 4 small lot-line windows, declared in the hero JSON with `"wall": "left"|"right"` and `"y"`
+  - **Consequence:** the verifier switch-over must check windows on the side walls too.
+- **21 Dec, review cameras:** fixed numbers in `src/main.ts`, fitted offline to the draft geometry. Stage 4 moves the presentation camera into the shared JSON, so Blender and the browser frame it the same way.
+- **13 Dec, hybrid workflow (user):** Blender runs only on the laptop. No Blender or `bpy` in the cloud. The laptop commits only the generated files: `blender/export/`, `blender/previews/` and `blender/build_log.txt`.
+- **13 Dec, toolchain (user):** Vite 7.3.8 + TypeScript 5.9.3, chosen for stability over Vite 8 or TypeScript 7. Exact pins and a committed lockfile; the laptop uses `npm ci`.
+- **13 Dec, branch safety (user):**
+  - Work happens only on `claude/compassionate-sagan-xpx6ti`, never on `main`, and nobody force-pushes.
+  - `build.ps1` checks the branch.
+  - Every push fetches and merges first.
+  - **Correction to the plan:** the branch existed only locally, not on GitHub. The first push created it there.
+  - **Checked after that push:** `main` on GitHub is unchanged at `3232753` (the initial commit).
+- **13 Dec, `npm run models` uses the gltf-transform API, not `gltf-transform optimize`:**
+  - **Problem 1:** the CLI's `optimize` prunes empty leaf nodes by default, which would delete the marker empties.
+  - **Problem 2:** its meshopt step always quantizes positions, which moves an offset and scale onto each mesh node. Mesh space would then no longer match the `_PART` pivots.
+  - **What `models` does instead:**
+    - **Positions:** stay float.
+    - **UVs:** 12-bit.
+    - **Normals:** 8-bit octahedral.
+    - **Custom attributes:** stay float.
+    - **Kept:** marker nodes and extras.
+  - **Result:** the synthetic test file shrinks from 34.5 kB to 13.4 kB (61% smaller).
+- **13 Dec, diagnostic probes (an addition to the plan; no requirement changed):**
+  - The pipeline test also exports alternative encodings:
+    - the `UVWindow` UV map, which arrives as TEXCOORD_1
+    - `_PARTID` (FLOAT)
+    - `_PARTPIVOT` (FLOAT_VECTOR)
+  - So one round trip shows which fallback works if a primary attribute doesn't survive.
+- **13 Dec, Blender command flags:**
+  - The laptop command adds `--factory-startup` (ignores personal add-ons and settings) and `--python-exit-code 1` (a Python error fails the run) to the plan's command.
+  - The export uses `use_selection` with exactly the asset's objects, so preview helpers never end up in a GLB.
+- **13 Dec, shadows:** three r187 deprecates `PCFSoftShadowMap` (it warns and falls back), so the renderer uses `PCFShadowMap`. The soft look will come from shadow radius and the fake light pools.
+- **13 Dec, console noise:**
+  - "GPU stall due to ReadPixels" comes from headless Chrome with SwiftShader.
+  - A bare WebGL page that only clears the screen logs the same 4 warnings.
+  - It is filtered in `scripts/lib/browser.mjs` and the count is still reported. It never appears with a real GPU.
+- **13 Dec, Phase 0 scene:** the placeholder lighting is tuned only to read as night (hemisphere 0.38, moon 0.75, fog 0.018). The renderer uses MSAA for now; Phase 1 moves to SMAA in the post-processing chain, as planned.

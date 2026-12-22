@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Pipeline check</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #0e1630;
+        color: #e8eef7;
+        font: 13px/1.4 ui-monospace, monospace;
+      }
+      canvas {
+        display: block;
+      }
+      #log {
+        position: fixed;
+        right: 8px;
+        top: 8px;
+        max-width: 40vw;
+        white-space: pre-wrap;
+        opacity: 0.85;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Cloud tooling only (npm run verify-models): not part of the game build. -->
+    <canvas id="view" width="960" height="720"></canvas>
+    <pre id="log"></pre>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

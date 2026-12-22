@@ -1,0 +1,149 @@
+"""Tests for the asset catalogue (blender/assets/catalogue.json): every building, street piece and
+person builds; origins, budgets and face orientation; window glass and seeds; people's six pivoted
+parts; lamp markers; one GLB per family with markers parented to their objects. Standard library only.
+
+    python3 -m unittest discover -s blender/kit/tests -t blender
+"""
+
+import json
+import os
+import struct
+import tempfile
+import unittest
+
+from kit import catalogue, people
+from kit.glb import to_gltf, write_glb
+from kit.mesh import v_cross, v_dot, v_len, v_norm, v_sub
+from kit.palette import Palette
+from kit.scene import MATERIALS
+
+PALETTE = Palette()
+CATALOGUE = catalogue.load()
+BUILT = {}
+for _entry in CATALOGUE["assets"]:
+    BUILT[_entry["id"]] = (_entry,) + catalogue.build_asset(_entry, PALETTE)
+BUILDING_FAMILIES = ("rowhouses", "houses", "shops", "civic", "towers", "apartments")
+BUDGETS = {"rowhouses": 13000, "houses": 16000, "shops": 14000, "civic": 20000, "towers": 20000, "apartments": 26000,
+           "street": 2500, "people": 4500}
+
+
+def by_family(*families):
+    return [BUILT[e["id"]] for e in CATALOGUE["assets"] if e["family"] in families]
+
+
+class TestCatalogue(unittest.TestCase):
+    def test_entries(self):
+        ids = [e["id"] for e in CATALOGUE["assets"]]
+        self.assertEqual(len(ids), len(set(ids)), "asset ids are unique")
+        for e in CATALOGUE["assets"]:
+            self.assertIn(e["archetype"], catalogue.ARCHETYPES, e["id"])
+            self.assertIn(e["family"], BUDGETS, e["id"])
+            self.assertTrue(0.0 < float(e["seed"]) < 1.0, e["id"])
+        self.assertEqual(len(by_family(*BUILDING_FAMILIES)), 50, "fifty buildings")
+        self.assertGreaterEqual(len(by_family("street")), 15)
+        self.assertGreaterEqual(len(by_family("people")), 8)
+
+    def test_budgets_and_origins(self):
+        for entry, mesh, markers in BUILT.values():
+            self.assertLessEqual(mesh.triangle_count(), BUDGETS[entry["family"]], entry["id"])
+            (x0, y0, z0), (x1, y1, z1) = mesh.bounds()
+            self.assertTrue(x0 <= 0.0 <= x1 and y0 <= 0.0 <= y1, "%s: origin inside the footprint" % entry["id"])
+            if entry["family"] in BUILDING_FAMILIES or entry["family"] == "people":
+                self.assertAlmostEqual(z0, 0.0, delta=0.05, msg="%s stands on z = 0" % entry["id"])
+            else:
+                self.assertGreaterEqual(z0, -0.31, entry["id"])
+
+    def test_faces_agree_with_normals(self):
+        for entry, mesh, markers in BUILT.values():
+            for t, tri in enumerate(mesh.triangles):
+                a, b, c = (mesh.positions[i] for i in tri)
+                n = v_cross(v_sub(b, a), v_sub(c, a))
+                self.assertGreater(v_len(n), 1e-10, "%s: degenerate triangle" % entry["id"])
+                n = v_norm(n)
+                for k in range(3):
+                    self.assertGreaterEqual(v_dot(n, mesh.normals[3 * t + k]), 0.0, "%s: flipped corner (%s)" % (entry["id"], mesh.tri_swatch[t]))
+
+    def test_window_glass(self):
+        glass_rect = PALETTE.texel_rect("window_glass", 0.0)
+        for entry, mesh, markers in by_family(*BUILDING_FAMILIES):
+            values = mesh.attributes["_WINDOW"][1]
+            seeds = set()
+            glass_vertices = set()
+            for t, tri in enumerate(mesh.triangles):
+                if mesh.tri_swatch[t] != "window_glass":
+                    continue
+                glass_vertices.update(tri)
+                seed = values[tri[0]][1]
+                for i in tri:
+                    self.assertEqual(values[i][0], 1.0, entry["id"])
+                    self.assertEqual(values[i][1], seed, entry["id"])
+                self.assertTrue(0.0 < seed < 1.0, entry["id"])
+                seeds.add(seed)
+                for k in range(3):
+                    u, v = mesh.uvs["UVMap"][3 * t + k]
+                    self.assertTrue(glass_rect[0] <= u <= glass_rect[1] and glass_rect[2] <= v <= glass_rect[3], entry["id"])
+            self.assertGreaterEqual(len(seeds), 4, "%s: at least four lit windows" % entry["id"])
+            for i, value in enumerate(values):
+                if i not in glass_vertices:
+                    self.assertEqual(value, (0.0, 0.0), entry["id"])
+            for t, tri in enumerate(mesh.triangles):
+                for k in range(3):
+                    self.assertEqual(mesh.uvs["UVWindow"][3 * t + k], values[tri[k]], entry["id"])
+
+    def test_people_parts(self):
+        for entry, mesh, markers in by_family("people"):
+            scale = float(entry.get("scale", 1.0))
+            pivots = {i: to_gltf(tuple(c * scale for c in p)) for i, p in people.PIVOTS.items()}
+            seen = set()
+            part, ids, probe = (mesh.attributes[n][1] for n in ("_PART", "_PARTID", "_PARTPIVOT"))
+            for i, value in enumerate(part):
+                pid = int(value[0])
+                self.assertIn(pid, pivots, entry["id"])
+                self.assertEqual(tuple(value[1:]), pivots[pid], entry["id"])
+                self.assertEqual(ids[i], (value[0],), entry["id"])
+                self.assertEqual(probe[i], pivots[pid], entry["id"])
+                seen.add(pid)
+                z = mesh.positions[i][2] / scale
+                if pid == 1:
+                    self.assertGreater(z, 1.4, entry["id"])
+                elif pid in (4, 5):
+                    self.assertLess(z, 0.95, entry["id"])
+            self.assertEqual(seen, set(pivots), entry["id"])
+
+    def test_lamp_markers(self):
+        lamps = [b for b in by_family("street") if b[0]["archetype"].startswith("streetlight") or b[0]["archetype"] == "wall_lantern"]
+        self.assertGreaterEqual(len(lamps), 4)
+        for entry, mesh, markers in lamps:
+            self.assertTrue(markers, entry["id"])
+            lit = [mesh.positions[i] for t, tri in enumerate(mesh.triangles) if mesh.tri_swatch[t] == "lamp_gold" for i in tri]
+            for marker in markers:
+                self.assertEqual(marker["type"], "bulb")
+                for axis in range(3):
+                    lo = min(p[axis] for p in lit) - 0.05
+                    hi = max(p[axis] for p in lit) + 0.05
+                    self.assertTrue(lo <= marker["location"][axis] <= hi, "%s: bulb marker inside its lamp" % entry["id"])
+
+    def test_family_glb_parents_markers(self):
+        meshes, markers = catalogue.build_family(CATALOGUE, "street", PALETTE)
+        names = [m["name"] for m in markers]
+        self.assertEqual(len(names), len(set(names)))
+        for name in names:
+            self.assertRegex(name, r"^MK_bulb_\d{3}$")
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "street.glb")
+            write_glb(path, meshes, PALETTE, MATERIALS, markers)
+            with open(path, "rb") as handle:
+                data = handle.read()
+        length = struct.unpack_from("<I", data, 12)[0]
+        gltf = json.loads(data[20:20 + length].decode("utf-8"))
+        nodes = gltf["nodes"]
+        children = {i for node in nodes for i in node.get("children", [])}
+        for i, node in enumerate(nodes):
+            if node["name"].startswith("MK_"):
+                self.assertIn(i, children, "%s is parented to its lamp" % node["name"])
+                self.assertEqual(node["extras"], {"marker": "bulb"})
+        self.assertEqual(sorted(n["name"] for n in nodes if "mesh" in n), sorted(m.name for m in meshes))
+
+
+if __name__ == "__main__":
+    unittest.main()

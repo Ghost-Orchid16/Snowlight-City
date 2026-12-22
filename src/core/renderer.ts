@@ -1,0 +1,106 @@
+/**
+ * The shared WebGL renderer (docs/SPEC.md §3, §12).
+ * WebGLRenderer (not WebGPU) for older laptops and phones. AgX tone mapping keeps snow white
+ * instead of grey. Frame stats are accumulated across all passes of a frame, so draw-call counts
+ * stay correct once post-processing adds more passes (Phase 1).
+ */
+import { AgXToneMapping, PCFShadowMap, SRGBColorSpace, WebGLRenderer } from 'three';
+import { pixelRatioFor, type QualityPreset } from '../config/quality';
+
+export interface FrameStats {
+  drawCalls: number;
+  triangles: number;
+  points: number;
+  lines: number;
+  geometries: number;
+  textures: number;
+  programs: number;
+}
+
+export class Renderer {
+  readonly three: WebGLRenderer;
+  private preset: QualityPreset;
+  private last: FrameStats = { drawCalls: 0, triangles: 0, points: 0, lines: 0, geometries: 0, textures: 0, programs: 0 };
+  private readonly resizeListeners = new Set<(width: number, height: number) => void>();
+
+  constructor(readonly canvas: HTMLCanvasElement, preset: QualityPreset) {
+    this.preset = preset;
+    this.three = new WebGLRenderer({
+      canvas,
+      // Phase 0 has no post-processing yet, so use built-in MSAA. Phase 1's composer takes over AA.
+      antialias: true,
+      alpha: false,
+      stencil: false,
+      powerPreference: 'high-performance',
+    });
+    this.three.outputColorSpace = SRGBColorSpace;
+    this.three.toneMapping = AgXToneMapping;
+    this.three.toneMappingExposure = 1;
+    this.three.shadowMap.type = PCFShadowMap;
+    this.three.info.autoReset = false;
+    this.applyPreset(preset);
+    this.resize();
+    window.addEventListener('resize', this.resize);
+  }
+
+  get quality(): QualityPreset {
+    return this.preset;
+  }
+
+  applyPreset(preset: QualityPreset): void {
+    this.preset = preset;
+    this.three.shadowMap.enabled = preset.shadows;
+    this.three.setPixelRatio(pixelRatioFor(preset));
+    this.resize();
+  }
+
+  onResize(listener: (width: number, height: number) => void): () => void {
+    this.resizeListeners.add(listener);
+    listener(this.width, this.height);
+    return () => this.resizeListeners.delete(listener);
+  }
+
+  get width(): number {
+    return this.canvas.clientWidth || window.innerWidth;
+  }
+
+  get height(): number {
+    return this.canvas.clientHeight || window.innerHeight;
+  }
+
+  readonly resize = (): void => {
+    const w = this.width;
+    const h = this.height;
+    this.three.setSize(w, h, false);
+    for (const listener of this.resizeListeners) listener(w, h);
+  };
+
+  /** Call once at the start of each frame, before any render pass. */
+  beginFrame(): void {
+    this.three.info.reset();
+  }
+
+  /** Call once after the last render pass of the frame. */
+  endFrame(): void {
+    const info = this.three.info;
+    this.last = {
+      drawCalls: info.render.calls,
+      triangles: info.render.triangles,
+      points: info.render.points,
+      lines: info.render.lines,
+      geometries: info.memory.geometries,
+      textures: info.memory.textures,
+      programs: info.programs?.length ?? 0,
+    };
+  }
+
+  /** Stats of the last completed frame. */
+  stats(): FrameStats {
+    return { ...this.last };
+  }
+
+  dispose(): void {
+    window.removeEventListener('resize', this.resize);
+    this.three.dispose();
+  }
+}

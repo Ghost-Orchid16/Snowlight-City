@@ -1,0 +1,17 @@
+# Text files use LF on every machine (Windows laptop and Linux cloud),
+# so scripts and docs never flip line endings between commits.
+* text=auto eol=lf
+
+# Binary assets: never touch line endings, never diff as text.
+*.glb    binary
+*.bin    binary
+*.blend  binary
+*.png    binary
+*.jpg    binary
+*.jpeg   binary
+*.webp   binary
+*.ktx2   binary
+*.woff2  binary
+*.woff   binary
+*.ttf    binary
+*.ico    binary

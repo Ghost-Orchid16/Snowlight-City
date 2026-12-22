@@ -1,0 +1,447 @@
+{
+  "about": "Shared colour palette. Blender bakes it into a 16x16 palette texture (one texel per swatch, row-major from the top-left) and every asset's UVs point at swatch centres. APPEND ONLY: never reorder or remove entries, or every exported model's colours shift. Hex values are sRGB.",
+  "size": 16,
+  "swatches": [
+    { "name": "midnight_navy", "hex": "#0E1630" },
+    { "name": "cold_slate", "hex": "#2B3A5C" },
+    { "name": "snow", "hex": "#E8EEF7" },
+    { "name": "snow_shadow", "hex": "#AFC3DD" },
+    { "name": "window_amber", "hex": "#FFB45C" },
+    { "name": "lamp_gold", "hex": "#FFD27A" },
+    { "name": "brick_red", "hex": "#8E3B2E" },
+    { "name": "pine_green", "hex": "#1F4D3A" },
+    { "name": "star_gold", "hex": "#E8C15A" },
+    { "name": "plough_orange", "hex": "#F28A1E" },
+    { "name": "brownstone", "hex": "#6B4636" },
+    { "name": "brownstone_dark", "hex": "#4E3328" },
+    { "name": "trim_cream", "hex": "#EDE3CF" },
+    { "name": "window_glass", "hex": "#1B2238" },
+    { "name": "roof_slate", "hex": "#3A3F4A" },
+    { "name": "asphalt", "hex": "#2A2D33" },
+    { "name": "concrete", "hex": "#8D929B" },
+    { "name": "wood_white", "hex": "#E9E6DD" },
+    { "name": "wood_blue", "hex": "#6F8FA8" },
+    { "name": "door_green", "hex": "#2F5A45" },
+    { "name": "door_red", "hex": "#9C2F2A" },
+    { "name": "iron_black", "hex": "#1C1E22" },
+    { "name": "coat_red", "hex": "#B0362C" },
+    { "name": "coat_blue", "hex": "#2F4F86" },
+    { "name": "coat_mustard", "hex": "#C8962E" },
+    { "name": "hat_green", "hex": "#2E6B4C" },
+    { "name": "trousers_navy", "hex": "#232B45" },
+    { "name": "skin_light", "hex": "#F1C8A5" },
+    { "name": "skin_mid", "hex": "#C98D63" },
+    { "name": "skin_dark", "hex": "#7A4E35" },
+    { "name": "boot_brown", "hex": "#4A3226" },
+    { "name": "taxi_yellow", "hex": "#F2C230" },
+    { "name": "car_red", "hex": "#A6332B" },
+    { "name": "car_teal", "hex": "#2F6E73" },
+    { "name": "rubber", "hex": "#18191C" },
+    { "name": "headlight", "hex": "#FFF4D6" },
+    { "name": "taillight", "hex": "#E0302A" },
+    { "name": "awning_red", "hex": "#B23A32" },
+    { "name": "awning_cream", "hex": "#F1E6D2" },
+    { "name": "garland_green", "hex": "#2D5B3A" },
+    { "name": "gold_trim", "hex": "#C9A24A" },
+    { "name": "paint_teal", "hex": "#2E7D7A" },
+    { "name": "paint_mint", "hex": "#9FD3BE" },
+    { "name": "paint_sky", "hex": "#7FB2D9" },
+    { "name": "paint_butter", "hex": "#F2D27A" },
+    { "name": "paint_mustard", "hex": "#D9A532" },
+    { "name": "paint_coral", "hex": "#E0735A" },
+    { "name": "paint_tomato", "hex": "#C8452F" },
+    { "name": "paint_sage", "hex": "#8FA77A" },
+    { "name": "paint_peach", "hex": "#F0B48C" },
+    { "name": "paint_navy", "hex": "#2C3E66" },
+    { "name": "paint_ochre", "hex": "#C27C2C" },
+    { "name": "paint_barn", "hex": "#9E2B25" },
+    { "name": "paint_slate_blue", "hex": "#5D7A9E" },
+    { "name": "paint_olive", "hex": "#7C7A3A" },
+    { "name": "paint_plum", "hex": "#5E3550" },
+    { "name": "paint_white", "hex": "#F4F1EA" },
+    { "name": "brick_orange", "hex": "#A8553A" },
+    { "name": "brick_buff", "hex": "#C9A77A" },
+    { "name": "brick_brown", "hex": "#6E3F2E" },
+    { "name": "brick_cream", "hex": "#D8C8A8" },
+    { "name": "limestone", "hex": "#D6CCB8" },
+    { "name": "limestone_dark", "hex": "#A99C86" },
+    { "name": "granite", "hex": "#7E7A76" },
+    { "name": "terracotta", "hex": "#C0703F" },
+    { "name": "sandstone", "hex": "#C4A57A" },
+    { "name": "shingle_grey", "hex": "#4A4F58" },
+    { "name": "shingle_green", "hex": "#3E5A4A" },
+    { "name": "shingle_red", "hex": "#7A3B33" },
+    { "name": "shingle_brown", "hex": "#5A4434" },
+    { "name": "copper_green", "hex": "#5FA58C" },
+    { "name": "tar_black", "hex": "#26272B" },
+    { "name": "steel", "hex": "#9AA3AD" },
+    { "name": "chrome", "hex": "#C9D1D9" },
+    { "name": "bronze", "hex": "#8A6A3A" },
+    { "name": "glass_spandrel", "hex": "#2C4A55" },
+    { "name": "copper", "hex": "#B87333" },
+    { "name": "wood_brown", "hex": "#7A5236" },
+    { "name": "awning_green", "hex": "#2F6B4F" },
+    { "name": "awning_blue", "hex": "#2D5B8A" },
+    { "name": "awning_yellow", "hex": "#E8B83A" },
+    { "name": "fire_red", "hex": "#B3261E" },
+    { "name": "bulb_red", "hex": "#FF4A3D" },
+    { "name": "bulb_green", "hex": "#49D17A" },
+    { "name": "bulb_blue", "hex": "#4A8CFF" },
+    { "name": "bulb_gold", "hex": "#FFC94A" },
+    { "name": "bulb_warm", "hex": "#FFE7B0" },
+    { "name": "coat_green", "hex": "#3E7A52" },
+    { "name": "coat_burgundy", "hex": "#7A2638" },
+    { "name": "coat_camel", "hex": "#B98A5A" },
+    { "name": "coat_grey", "hex": "#6C727C" },
+    { "name": "hat_red", "hex": "#C4382E" },
+    { "name": "hair_black", "hex": "#1E1A18" },
+    { "name": "hair_blond", "hex": "#D9B36A" },
+    { "name": "hair_auburn", "hex": "#A0522D" },
+    { "name": "jeans_blue", "hex": "#3B5578" },
+    { "name": "road_line_yellow", "hex": "#E8C547" },
+    { "name": "road_line_white", "hex": "#E8E8E2" },
+    { "name": "concrete_light", "hex": "#A7ABB2" },
+    { "name": "bark_brown", "hex": "#4A3A2E" },
+    { "name": "mailbox_blue", "hex": "#2B4F8C" },
+    { "name": "sign_green", "hex": "#2E6B45" },
+    { "name": "siding_white", "hex": "#F4F1EA" },
+    { "name": "siding_sky", "hex": "#7FB2D9" },
+    { "name": "siding_butter", "hex": "#F2D27A" },
+    { "name": "siding_sage", "hex": "#8FA77A" },
+    { "name": "siding_barn", "hex": "#9E2B25" },
+    { "name": "siding_navy", "hex": "#2C3E66" },
+    { "name": "siding_mint", "hex": "#9FD3BE" },
+    { "name": "siding_teal", "hex": "#2E7D7A" },
+    { "name": "siding_coral", "hex": "#E0735A" },
+    { "name": "brick_butter", "hex": "#D9B96A" }
+  ],
+  "surfaces": {
+    "about": "Surface relief per swatch (look step 2), read by the browser shader (src/world/surfaces.ts): a procedural pattern, relief depth (0..1), pattern scale (1 = real size) and roughness. Swatches not listed are smooth. Adding or changing entries here never moves a UV.",
+    "patterns": [
+      "none",
+      "brick",
+      "stone",
+      "siding",
+      "shingle",
+      "slate",
+      "planks",
+      "grain"
+    ],
+    "swatches": {
+      "brick_red": {
+        "pattern": "brick",
+        "relief": 1.0,
+        "scale": 1.5,
+        "roughness": 0.92
+      },
+      "brick_orange": {
+        "pattern": "brick",
+        "relief": 1.0,
+        "scale": 1.5,
+        "roughness": 0.92
+      },
+      "brick_buff": {
+        "pattern": "brick",
+        "relief": 1.0,
+        "scale": 1.5,
+        "roughness": 0.92
+      },
+      "brick_brown": {
+        "pattern": "brick",
+        "relief": 1.0,
+        "scale": 1.5,
+        "roughness": 0.92
+      },
+      "brick_cream": {
+        "pattern": "brick",
+        "relief": 1.0,
+        "scale": 1.5,
+        "roughness": 0.92
+      },
+      "brick_butter": {
+        "pattern": "brick",
+        "relief": 1.0,
+        "scale": 1.5,
+        "roughness": 0.92
+      },
+      "brownstone": {
+        "pattern": "stone",
+        "relief": 0.8,
+        "roughness": 0.88
+      },
+      "brownstone_dark": {
+        "pattern": "stone",
+        "relief": 0.8,
+        "roughness": 0.88
+      },
+      "limestone": {
+        "pattern": "stone",
+        "relief": 0.8,
+        "roughness": 0.88
+      },
+      "limestone_dark": {
+        "pattern": "stone",
+        "relief": 0.8,
+        "roughness": 0.88
+      },
+      "granite": {
+        "pattern": "stone",
+        "relief": 0.8,
+        "roughness": 0.88
+      },
+      "sandstone": {
+        "pattern": "stone",
+        "relief": 0.8,
+        "roughness": 0.88
+      },
+      "siding_white": {
+        "pattern": "siding",
+        "relief": 0.9,
+        "roughness": 0.75
+      },
+      "siding_sky": {
+        "pattern": "siding",
+        "relief": 0.9,
+        "roughness": 0.75
+      },
+      "siding_butter": {
+        "pattern": "siding",
+        "relief": 0.9,
+        "roughness": 0.75
+      },
+      "siding_sage": {
+        "pattern": "siding",
+        "relief": 0.9,
+        "roughness": 0.75
+      },
+      "siding_barn": {
+        "pattern": "siding",
+        "relief": 0.9,
+        "roughness": 0.75
+      },
+      "siding_navy": {
+        "pattern": "siding",
+        "relief": 0.9,
+        "roughness": 0.75
+      },
+      "siding_mint": {
+        "pattern": "siding",
+        "relief": 0.9,
+        "roughness": 0.75
+      },
+      "siding_teal": {
+        "pattern": "siding",
+        "relief": 0.9,
+        "roughness": 0.75
+      },
+      "siding_coral": {
+        "pattern": "siding",
+        "relief": 0.9,
+        "roughness": 0.75
+      },
+      "shingle_grey": {
+        "pattern": "shingle",
+        "relief": 1.0,
+        "roughness": 0.9
+      },
+      "shingle_green": {
+        "pattern": "shingle",
+        "relief": 1.0,
+        "roughness": 0.9
+      },
+      "shingle_red": {
+        "pattern": "shingle",
+        "relief": 1.0,
+        "roughness": 0.9
+      },
+      "shingle_brown": {
+        "pattern": "shingle",
+        "relief": 1.0,
+        "roughness": 0.9
+      },
+      "roof_slate": {
+        "pattern": "slate",
+        "relief": 0.8,
+        "roughness": 0.7
+      },
+      "wood_brown": {
+        "pattern": "planks",
+        "relief": 0.7,
+        "roughness": 0.8
+      },
+      "concrete": {
+        "pattern": "grain",
+        "relief": 0.6,
+        "roughness": 0.95
+      },
+      "concrete_light": {
+        "pattern": "grain",
+        "relief": 0.6,
+        "roughness": 0.95
+      },
+      "asphalt": {
+        "pattern": "grain",
+        "relief": 0.6,
+        "roughness": 0.95
+      },
+      "tar_black": {
+        "pattern": "grain",
+        "relief": 0.6,
+        "roughness": 0.95
+      },
+      "terracotta": {
+        "pattern": "grain",
+        "relief": 0.6,
+        "roughness": 0.95
+      },
+      "paint_teal": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_mint": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_sky": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_butter": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_mustard": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_coral": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_tomato": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_sage": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_peach": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_navy": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_ochre": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_barn": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_slate_blue": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_olive": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_plum": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "paint_white": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "wood_white": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "trim_cream": {
+        "pattern": "grain",
+        "relief": 0.15,
+        "scale": 0.6,
+        "roughness": 0.6
+      },
+      "iron_black": {
+        "pattern": "none",
+        "relief": 0.0,
+        "roughness": 0.35
+      },
+      "steel": {
+        "pattern": "none",
+        "relief": 0.0,
+        "roughness": 0.35
+      },
+      "chrome": {
+        "pattern": "none",
+        "relief": 0.0,
+        "roughness": 0.35
+      },
+      "bronze": {
+        "pattern": "none",
+        "relief": 0.0,
+        "roughness": 0.35
+      },
+      "copper": {
+        "pattern": "none",
+        "relief": 0.0,
+        "roughness": 0.35
+      },
+      "gold_trim": {
+        "pattern": "none",
+        "relief": 0.0,
+        "roughness": 0.35
+      },
+      "lamp_gold": {
+        "pattern": "none",
+        "relief": 0.0,
+        "roughness": 0.35
+      },
+      "window_glass": {
+        "pattern": "none",
+        "relief": 0.0,
+        "roughness": 0.12
+      }
+    }
+  }
+}

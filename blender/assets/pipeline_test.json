@@ -1,0 +1,92 @@
+{
+  "about": "Pipeline test asset (Phase 0). One spec shared by blender/assets/pipeline_test.py (builds it), scripts/verify-models.mjs and tests/pipeline (check it) and src/world/placeholders.ts (stand-in until it is built). Coordinates are Blender space: metres, Z up, the asset's front faces -Y. Sizes are [x, y, z] in Blender space.",
+  "asset": "pipeline_test",
+  "block": {
+    "object": "PipelineBlock",
+    "size": [4.0, 3.0, 5.0],
+    "swatch": "brick_red",
+    "bevel": 0.04,
+    "snowCap": { "thickness": 0.18, "overhang": 0.08 },
+    "window": { "size": [0.8, 1.1], "depth": 0.08, "proud": 0.04, "swatch": "window_glass" },
+    "sill": { "width": 0.96, "height": 0.12, "proud": 0.12, "swatch": "trim_cream" },
+    "windows": [
+      { "x": -0.95, "z": 1.35, "seed": 0.12 },
+      { "x": 0.95, "z": 1.35, "seed": 0.29 },
+      { "x": -0.95, "z": 2.75, "seed": 0.41 },
+      { "x": 0.95, "z": 2.75, "seed": 0.58 },
+      { "x": -0.95, "z": 4.05, "seed": 0.73 },
+      { "x": 0.95, "z": 4.05, "seed": 0.91 }
+    ]
+  },
+  "figure": {
+    "object": "PipelineFigure",
+    "offset": [3.4, -0.6, 0.0],
+    "bevel": 0.02,
+    "parts": [
+      { "id": 0, "name": "body", "pivot": [0.0, 0.0, 0.62] },
+      { "id": 1, "name": "head", "pivot": [0.0, 0.0, 1.28] },
+      { "id": 2, "name": "arm_l", "pivot": [-0.3, 0.0, 1.2] },
+      { "id": 3, "name": "arm_r", "pivot": [0.3, 0.0, 1.2] },
+      { "id": 4, "name": "leg_l", "pivot": [-0.1, 0.0, 0.62] },
+      { "id": 5, "name": "leg_r", "pivot": [0.1, 0.0, 0.62] }
+    ],
+    "boxes": [
+      { "part": 4, "center": [-0.1, 0.0, 0.33], "size": [0.17, 0.2, 0.58], "swatch": "trousers_navy" },
+      { "part": 5, "center": [0.1, 0.0, 0.33], "size": [0.17, 0.2, 0.58], "swatch": "trousers_navy" },
+      { "part": 4, "center": [-0.1, -0.03, 0.05], "size": [0.19, 0.28, 0.1], "swatch": "boot_brown" },
+      { "part": 5, "center": [0.1, -0.03, 0.05], "size": [0.19, 0.28, 0.1], "swatch": "boot_brown" },
+      { "part": 0, "center": [0.0, 0.0, 0.94], "size": [0.46, 0.3, 0.66], "swatch": "coat_red" },
+      { "part": 2, "center": [-0.3, 0.0, 0.95], "size": [0.13, 0.17, 0.54], "swatch": "coat_red" },
+      { "part": 3, "center": [0.3, 0.0, 0.95], "size": [0.13, 0.17, 0.54], "swatch": "coat_red" },
+      { "part": 1, "center": [0.0, 0.0, 1.45], "size": [0.32, 0.3, 0.32], "swatch": "skin_mid" },
+      { "part": 1, "center": [0.0, 0.0, 1.66], "size": [0.35, 0.33, 0.12], "swatch": "hat_green" }
+    ]
+  },
+  "markers": [{ "name": "MK_bulb_000", "type": "bulb", "location": [-1.6, -1.62, 5.0] }],
+  "animatedPart": 3,
+  "probes": {
+    "about": "Extra diagnostics: alternative encodings exported alongside _WINDOW and _PART, so one laptop round trip shows which fallback would work if a primary attribute does not survive.",
+    "blockUvMap": "UVWindow",
+    "figurePartId": "_PARTID",
+    "figurePivot": "_PARTPIVOT"
+  },
+  "hero": {
+    "about": "Visual-quality pass: the hero brownstone, the character and the display base, modelled by the geometry kit (blender/kit). The layout below (openings, seeds, marker, parts) is the one source for the kit, the cloud checks and the browser. Blender space: metres, Z up, the facade faces -Y.",
+    "brownstone": {
+      "object": "Brownstone",
+      "facade": -5.0,
+      "recess": { "basement": 0.2, "parlour": 0.22, "upper": 0.2, "transom": 0.35, "side": 0.16 },
+      "windows": [
+        { "id": "basement_1", "kind": "basement", "x": 0.0, "width": 1.0, "z": [0.6, 1.55], "seed": 0.83 },
+        { "id": "basement_2", "kind": "basement", "x": 2.0, "width": 1.0, "z": [0.6, 1.55], "seed": 0.21 },
+        { "id": "parlour_1", "kind": "parlour", "x": 0.0, "width": 1.15, "z": [2.3, 4.95], "seed": 0.47 },
+        { "id": "parlour_2", "kind": "parlour", "x": 2.0, "width": 1.15, "z": [2.3, 4.95], "seed": 0.66 },
+        { "id": "transom", "kind": "transom", "x": -2.0, "width": 1.25, "z": [4.5, 4.95], "seed": 0.41 },
+        { "id": "second_1", "kind": "upper", "x": -2.0, "width": 1.05, "z": [6.15, 8.3], "seed": 0.09 },
+        { "id": "second_2", "kind": "upper", "x": 0.0, "width": 1.05, "z": [6.15, 8.3], "seed": 0.74 },
+        { "id": "second_3", "kind": "upper", "x": 2.0, "width": 1.05, "z": [6.15, 8.3], "seed": 0.35 },
+        { "id": "third_1", "kind": "upper", "x": -2.0, "width": 1.0, "z": [9.45, 11.25], "seed": 0.58 },
+        { "id": "third_2", "kind": "upper", "x": 0.0, "width": 1.0, "z": [9.45, 11.25], "seed": 0.14 },
+        { "id": "third_3", "kind": "upper", "x": 2.0, "width": 1.0, "z": [9.45, 11.25], "seed": 0.92 },
+        { "id": "side_left_2", "kind": "side", "wall": "left", "y": 2.0, "width": 0.75, "z": [6.5, 7.95], "seed": 0.27 },
+        { "id": "side_left_3", "kind": "side", "wall": "left", "y": 2.0, "width": 0.75, "z": [9.7, 11.1], "seed": 0.61 },
+        { "id": "side_right_2", "kind": "side", "wall": "right", "y": -1.2, "width": 0.75, "z": [6.5, 7.95], "seed": 0.79 },
+        { "id": "side_right_3", "kind": "side", "wall": "right", "y": -1.2, "width": 0.75, "z": [9.7, 11.1], "seed": 0.05 }
+      ]
+    },
+    "figure": {
+      "object": "Figure",
+      "offset": [-3.55, -8.7, 0.05],
+      "parts": [
+        { "id": 0, "name": "body", "pivot": [0.0, 0.0, 0.86] },
+        { "id": 1, "name": "head", "pivot": [0.0, 0.0, 1.43] },
+        { "id": 2, "name": "arm_l", "pivot": [-0.205, 0.0, 1.33] },
+        { "id": 3, "name": "arm_r", "pivot": [0.205, 0.0, 1.33] },
+        { "id": 4, "name": "leg_l", "pivot": [-0.085, 0.0, 0.86] },
+        { "id": 5, "name": "leg_r", "pivot": [0.085, 0.0, 0.86] }
+      ]
+    },
+    "base": { "object": "DisplayBase", "x": [-5.3, 4.6], "y": [-13.2, 5.6], "depth": 0.6 },
+    "markers": [{ "name": "MK_bulb_000", "type": "bulb", "location": [-2.84, -8.42, 1.62] }]
+  }
+}
