@@ -45,7 +45,7 @@ from lib.palette import Palette  # noqa: E402
 
 # Asset families, in build order. Each is a module in blender/assets/ with build(ctx). After the
 # Phase 0 pipeline test come the catalogue families (blender/assets/catalogue.json, built by the kit).
-FAMILIES = ["pipeline_test", "rowhouses", "houses", "shops", "civic", "towers", "apartments", "street", "people", "trees"]
+FAMILIES = ["pipeline_test", "rowhouses", "houses", "shops", "civic", "towers", "apartments", "street", "people", "trees", "trees_far"]
 
 EXPECTED_BLENDER = (5, 3)
 DEV_BRANCH = "claude/compassionate-sagan-xpx6ti"
@@ -68,12 +68,14 @@ class BuildContext:
         self.preview_failures = 0
         self._palette_material = None
         self._snow_material = None
+        self._cutout_material = None
 
     def new_scene(self):
         """Start from an empty scene. Families that export several assets call this before each."""
         scene_utils.reset_scene()
         self._palette_material = None
         self._snow_material = None
+        self._cutout_material = None
 
     def palette_material(self):
         """M_Palette: the shared atlas material (created once per scene)."""
@@ -87,6 +89,14 @@ class BuildContext:
         if self._snow_material is None:
             self._snow_material = self.palette.flat_material("M_Snow", "snow", roughness=0.75)
         return self._snow_material
+
+    def cutout_material(self):
+        """M_Cutout: palette colours on cut-out cards. Only the browser cuts them to shape (it draws the
+        shapes, src/world/masks.ts), so a Blender preview shows whole cards."""
+        if self._cutout_material is None:
+            self._cutout_material = self.palette.material(self.palette_material().node_tree.nodes["Palette"].image, name="M_Cutout")
+            self._cutout_material.use_backface_culling = False  # exported as double-sided
+        return self._cutout_material
 
     def export(self, name, objects):
         """Export `objects` to <out>/<name>.glb and log what was really written."""

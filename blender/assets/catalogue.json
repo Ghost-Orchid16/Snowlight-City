@@ -1488,6 +1488,66 @@
       "radius": 2.25,
       "tiers": 15,
       "boughs": 9
+    },
+    {
+      "id": "tree_street_far",
+      "family": "trees_far",
+      "far_of": "tree_street"
+    },
+    {
+      "id": "tree_street_lights_far",
+      "family": "trees_far",
+      "far_of": "tree_street_lights"
+    },
+    {
+      "id": "tree_plane_far",
+      "family": "trees_far",
+      "far_of": "tree_plane"
+    },
+    {
+      "id": "tree_sapling_far",
+      "family": "trees_far",
+      "far_of": "tree_sapling"
+    },
+    {
+      "id": "tree_oak_far",
+      "family": "trees_far",
+      "far_of": "tree_oak"
+    },
+    {
+      "id": "tree_maple_far",
+      "family": "trees_far",
+      "far_of": "tree_maple"
+    },
+    {
+      "id": "tree_birch_far",
+      "family": "trees_far",
+      "far_of": "tree_birch"
+    },
+    {
+      "id": "shrub_snowy_far",
+      "family": "trees_far",
+      "far_of": "shrub_snowy"
+    },
+    {
+      "id": "fir_garden_lights_far",
+      "family": "trees_far",
+      "far_of": "fir_garden_lights"
+    },
+    {
+      "id": "fir_small_far",
+      "family": "trees_far",
+      "far_of": "fir_small"
+    },
+    {
+      "id": "fir_medium_far",
+      "family": "trees_far",
+      "far_of": "fir_medium"
+    },
+    {
+      "id": "fir_tall_far",
+      "family": "trees_far",
+      "far_of": "fir_tall"
     }
   ]
 }

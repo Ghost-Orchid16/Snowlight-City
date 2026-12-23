@@ -385,8 +385,9 @@ class Builder:
 
     # -- adding geometry ----------------------------------------------------------------------
 
-    def add(self, piece, local_uv=None):
-        """Add a piece. local_uv(point) -> (s, t) in [0, 1] spreads UVMap across the swatch texel."""
+    def add(self, piece, local_uv=None, mask=None):
+        """Add a piece. local_uv(point) -> (s, t) in [0, 1] spreads UVMap across the swatch texel.
+        mask: one (u, v) per point of the piece, for the UVMask layer of cut-out cards (kit/masks.py)."""
         if self.swatch is None:
             raise ValueError("paint() a swatch before adding geometry")
         mesh = self.mesh
@@ -422,5 +423,5 @@ class Builder:
                         t = min(1.0, max(0.0, t))
                         mesh.uvs["UVMap"].append((rect[0] + (rect[1] - rect[0]) * s, rect[2] + (rect[3] - rect[2]) * t))
                     for layer, value in self._uv.items():
-                        mesh.uvs[layer].append(value)
+                        mesh.uvs[layer].append(mask[corners[k]] if mask and layer == "UVMask" else value)
         return base

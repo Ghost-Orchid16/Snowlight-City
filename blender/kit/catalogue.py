@@ -54,8 +54,13 @@ ARCHETYPES = {
 
 
 def load(path=CATALOGUE_PATH):
+    """The catalogue. An entry with "far_of" is the light version of another asset, for seeing it from afar:
+    it takes everything from that entry, so the two always stay the same tree."""
     with open(path, "r", encoding="utf-8") as handle:
-        return json.load(handle)
+        data = json.load(handle)
+    by_id = {entry["id"]: entry for entry in data["assets"]}
+    data["assets"] = [dict(by_id[entry["far_of"]], far=True, **entry) if "far_of" in entry else entry for entry in data["assets"]]
+    return data
 
 
 def families(catalogue):

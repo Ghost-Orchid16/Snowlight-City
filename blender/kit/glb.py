@@ -102,7 +102,10 @@ def _material_entries(writer, names, palette, materials):
         else:
             r, g, b = palette.linear(spec["swatch"])
             pbr["baseColorFactor"] = [r, g, b, 1.0]
-        writer.gltf["materials"].append({"name": name, "pbrMetallicRoughness": pbr})
+        entry = {"name": name, "pbrMetallicRoughness": pbr}
+        if spec.get("cutout"):
+            entry.update({"alphaMode": "MASK", "alphaCutoff": 0.5, "doubleSided": True})
+        writer.gltf["materials"].append(entry)
         index[name] = len(writer.gltf["materials"]) - 1
     return index
 

@@ -22,7 +22,8 @@ const LIMIT = 16; // of 400 x 400 pixels: slivers where two rounded pieces meet 
 const ALLOWED = [
   ['street/wall_lantern', 4000, 'hangs on a wall, which covers its open back'],
   ['pipeline_test/DisplayBase', 800, 'the building stands on its opening'],
-  ['trees/', 420, 'snow lying along a branch has no underside'],
+  ['trees/', 260, 'snow lying along a branch has no underside'],
+  ['trees_far/', 120, 'snow lying along a branch has no underside'],
 ];
 const PAGES = 4;
 // Not square-on: there, the rounding of two edges that meet can open a whole row of pixels at once.

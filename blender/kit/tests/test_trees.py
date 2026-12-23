@@ -7,9 +7,9 @@ finished models: snow on the branches, lights where the catalogue asks for them.
 import math
 import unittest
 
-from kit import catalogue, trees
+from kit import masks, trees
 from kit.mesh import v_dot, v_len, v_scale, v_sub
-from kit.palette import Palette
+from kit.tests.test_catalogue import BUILT
 
 SEEDS = (3, 1417, 2025)
 
@@ -79,8 +79,8 @@ class TestSkeleton(unittest.TestCase):
 class TestTreeModels(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        palette, data = Palette(), catalogue.load()
-        cls.built = [(e,) + catalogue.build_asset(e, palette) for e in data["assets"] if e["family"] == "trees"]
+        cls.built = [b for b in BUILT.values() if b[0]["family"] == "trees"]
+        cls.far = [b for b in BUILT.values() if b[0]["family"] == "trees_far"]
 
     def test_variety(self):
         self.assertGreaterEqual(len(self.built), 10)
@@ -94,10 +94,25 @@ class TestTreeModels(unittest.TestCase):
             self.assertGreater(len(snowy), 0.15 * mesh.triangle_count(), entry["id"])
             self.assertGreater(sum(z > 0.5 * height for z in snowy), 100, "%s: snow in the crown, not just on the ground" % entry["id"])
 
+    def test_twigs_and_needles_are_cut_out(self):
+        for entry, mesh, _ in self.built + self.far:
+            slot, height = mesh.materials.index(masks.MATERIAL), mesh.bounds()[1][2]
+            cards = [t for t in range(mesh.triangle_count()) if mesh.tri_material[t] == slot]
+            self.assertGreater(len(cards), 20, entry["id"])
+            self.assertGreater(max(mesh.positions[i][2] for t in cards for i in mesh.triangles[t]), 0.85 * height, "%s: up to the top" % entry["id"])
+
     def test_lights(self):
-        for entry, mesh, _ in self.built:
+        for entry, mesh, _ in self.built + self.far:
             used = {s for s in mesh.tri_swatch if s.startswith("bulb_")}
             self.assertEqual(used, set(entry.get("lights", [])), entry["id"])
+
+    def test_every_tree_has_a_light_version_of_the_same_shape(self):
+        self.assertEqual({e["far_of"] for e, _, _ in self.far}, {e["id"] for e, _, _ in self.built})
+        for entry, mesh, _ in self.far:
+            near = BUILT[entry["far_of"]][1]
+            self.assertLess(mesh.triangle_count(), 0.15 * near.triangle_count(), entry["id"])
+            for (lo, hi), (lo2, hi2), part in zip(zip(*near.bounds()), zip(*mesh.bounds()), (0.3, 0.3, 0.15)):
+                self.assertLess(max(abs(lo - lo2), abs(hi - hi2)), part * (hi - lo), "%s: no jump when it takes over" % entry["id"])
 
 
 if __name__ == "__main__":

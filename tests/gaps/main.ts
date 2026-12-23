@@ -2,7 +2,9 @@
  * Browser half of `npm run check:gaps`. The game draws front faces only, so wherever a camera ray
  * meets the BACK of a face first, the player looks straight through the model: a missing pane edge,
  * an open side, a wall that does not reach its neighbour. This page draws one asset at a time from
- * all round and counts those pixels (red) against the normal ones (shaded grey).
+ * all round and counts those pixels (red) against the normal ones (shaded grey). Cut-out cards (twigs,
+ * needles, railings) are full of holes on purpose, so they are left out: what lies behind them has to be
+ * whole without their help.
  */
 import {
   Box3,
@@ -16,10 +18,12 @@ import {
   ShaderMaterial,
   Sphere,
   WebGLRenderer,
+  type Material,
   type Object3D,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { CUTOUT_MATERIAL } from '../../src/world/masks';
 
 /** Degrees: azimuth 0 looks at the front, elevation is above the horizon. */
 interface View {
@@ -87,7 +91,10 @@ function load(file: string): Promise<Object3D[]> {
     found = loader.loadAsync(`/models/${file}`).then((gltf) => {
       gltf.scene.updateMatrixWorld(true);
       gltf.scene.traverse((object) => {
-        if ((object as Mesh).isMesh) (object as Mesh).material = material;
+        const mesh = object as Mesh;
+        if (!mesh.isMesh) return;
+        if ((mesh.material as Material).name === CUTOUT_MATERIAL) mesh.visible = false;
+        mesh.material = material;
       });
       return gltf.scene.children.filter((child) => {
         let solid = false;

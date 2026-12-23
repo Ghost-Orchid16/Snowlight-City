@@ -43,6 +43,7 @@ import { Renderer, type FrameStats } from './core/renderer';
 import { GameClock } from './core/time';
 import { OVERVIEW_ROWS, detailBox, fitCamera, labelItems, layoutRow, layoutRows, parseCatalogueView } from './world/catalogue';
 import { applyClay, clayLights, STUDIO_FLOOR, studioBackdrop } from './world/clay';
+import { applyCutouts } from './world/masks';
 import { applySurfaces, setSurfaceLevel } from './world/surfaces';
 import { swatchColor } from './world/palette';
 import { registerPlaceholders } from './world/placeholders';
@@ -186,9 +187,13 @@ async function boot(): Promise<void> {
   const overview = catalogue?.family === 'all';
   const testAsset = await assets.model(catalogue && !overview ? catalogue.family : overview ? OVERVIEW_ROWS[0] : 'pipeline_test');
   sources[testAsset.name] = testAsset.source;
-  enableShadows(testAsset.root);
-  if (clay) applyClay(testAsset.root);
-  if (surfaces) applySurfaces(testAsset.root);
+  const dress = (root: Object3D): void => {
+    enableShadows(root);
+    if (clay) applyClay(root);
+    else applyCutouts(root);
+    if (surfaces) applySurfaces(root);
+  };
+  dress(testAsset.root);
   if (catalogue) {
     // A shelf of separate assets: one page of a family in a row (or every building family in rows).
     const roots = [testAsset.root];
@@ -196,8 +201,7 @@ async function boot(): Promise<void> {
       for (const family of OVERVIEW_ROWS.slice(1)) {
         const model = await assets.model(family);
         sources[model.name] = model.source;
-        enableShadows(model.root);
-        if (surfaces) applySurfaces(model.root);
+        dress(model.root);
         roots.push(model.root);
       }
     }

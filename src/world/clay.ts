@@ -14,6 +14,7 @@ import {
   type Object3D,
   type Scene,
 } from 'three';
+import { applyCutouts, CUTOUT_MATERIAL } from './masks';
 
 const CLAY = new Color('#c8beb1');
 const SNOW = new Color('#f3f5f8');
@@ -39,14 +40,15 @@ function clayMaterial(color: Color, name: string): MeshStandardMaterial {
   return material;
 }
 
-/** Swap every material under `root` for clay (snow stays near-white). */
+/** Swap every material under `root` for clay (snow stays near-white, cut-outs stay cut). */
 export function applyClay(root: Object3D): void {
   const clay = clayMaterial(CLAY, 'clay');
   const snow = clayMaterial(SNOW, 'clay:snow');
+  applyCutouts(root, () => new MeshStandardMaterial({ color: CLAY, roughness: 0.86, metalness: 0 }));
   root.traverse((object) => {
     const mesh = object as Mesh;
     if (!mesh.isMesh) return;
-    const swap = (material: Material): Material => (/snow/i.test(material.name) ? snow : clay);
+    const swap = (material: Material): Material => (material.name === CUTOUT_MATERIAL ? material : /snow/i.test(material.name) ? snow : clay);
     mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
   });
 }

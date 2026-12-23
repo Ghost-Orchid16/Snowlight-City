@@ -25,7 +25,7 @@ for _entry in CATALOGUE["assets"]:
     BUILT[_entry["id"]] = (_entry,) + catalogue.build_asset(_entry, PALETTE)
 BUILDING_FAMILIES = ("rowhouses", "houses", "shops", "civic", "towers", "apartments")
 BUDGETS = {"rowhouses": 13000, "houses": 16000, "shops": 14000, "civic": 20000, "towers": 20000, "apartments": 26000,
-           "street": 2500, "people": 4500, "trees": 21000}
+           "street": 2500, "people": 4500, "trees": 21000, "trees_far": 1500}
 
 
 def by_family(*families):
