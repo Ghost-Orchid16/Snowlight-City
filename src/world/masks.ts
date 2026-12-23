@@ -82,30 +82,30 @@ vec3 cutNormal;
   vec3 right = normalize( ( px * uy.y - py * ux.y ) * turn );
   vec3 up = normalize( ( px * uy.x - py * ux.x ) * turn );
   vec3 face = normalize( vNormal ) * ( gl_FrontFacing ? 1.0 : - 1.0 );
+  vec2 lean = ( mask.rb - 0.5 ) / ${LEAN.toFixed(2)};
+  float texels = max( length( ux ), length( uy ) ) * ${layout.size.toFixed(1)}; // to one pixel
+  float far = smoothstep( 1.5, 6.0, texels );
   bool isRound = vAlphaMapUv.y < ${ROUND.toFixed(4)};
   if ( isRound ) {
     // Twigs are round: what counts is where they are seen from, not which way their card is turned.
     face = normalize( vViewPosition );
     right = normalize( right - 0.999 * face * dot( right, face ) );
     up = normalize( up - 0.999 * face * dot( up, face ) );
+    lean *= 1.0 + 2.0 * far; // on the small levels the two sides of a twig even out: bring them back
   }
-  vec2 lean = ( mask.rb - 0.5 ) / ${LEAN.toFixed(2)};
   cutNormal = normalize( right * lean.x + up * lean.y + face * sqrt( 1.0 - min( dot( lean, lean ), 0.9 ) ) );
-  // Snow lies where that surface looks up, except where it has slipped off already. From afar the upper
-  // and lower side of a twig melt together: then part of it, more when seen from above.
+  // Snow lies where that surface looks up, except where it has slipped off already.
   float skyward = dot( cutNormal, normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) );
-  float texels = max( length( ux ), length( uy ) ) * ${layout.size.toFixed(1)};
-  float far = smoothstep( 1.5, 6.0, texels );
-  float blend = smoothstep( 2.0, 5.0, texels );
-  float lies = smoothstep( 0.1, 0.34, skyward );
-  if ( isRound ) lies = mix( lies, clamp( 0.3 + 0.75 * skyward, 0.0, 1.0 ), far );
+  float lies = isRound ? smoothstep( mix( 0.1, - 0.15, far ), mix( 0.34, 0.5, far ), skyward ) : smoothstep( 0.1, 0.34, skyward );
   lies *= max( smoothstep( 0.3, 0.42, vCutHold ), 0.5 * far );
   float cover = max( mask.g, mask.a * lies );
+  float blend = smoothstep( 2.0, 5.0, texels );
   float snowy = mix( smoothstep( 0.36, 0.6, mask.a ), mask.a / max( max( mask.g, mask.a ), 0.01 ), blend );
   diffuseColor.rgb = mix( diffuseColor.rgb, cutSnow, snowy * lies );
-  // Close by, a sharp outline. Once a bar is thinner than a pixel, how much of the pixel it fills.
+  // Close by, a sharp outline. Once an iron bar is thinner than a pixel, how much of the pixel it fills,
+  // or it would vanish. Twigs stay crisp: evened out, they would turn into fog.
   float outline = clamp( ( cover - 0.5 ) / max( fwidth( cover ), 0.02 ) + 0.5, 0.0, 1.0 );
-  diffuseColor.a = mix( outline, cover, blend );
+  diffuseColor.a = isRound ? outline : mix( outline, cover, blend );
   if ( diffuseColor.a < 0.06 ) discard;
 }
 `;

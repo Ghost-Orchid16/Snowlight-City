@@ -9,7 +9,7 @@ Updated at the end of every work session. Newest entries first.
 ### Done in step 4
 - **One sheet of 26 shapes, drawn by code when the game loads** (0.5 to 0.7 s in the cloud; no image files): twigs, fir needles, park railings, a gate, a picket fence, 4 snowflakes, lace, and 12 pictures for windows and shops. `npm run check:masks -- --png` draws it to `shots/masks/sheet.png`.
 - **Cut-out cards** (new material `M_Cutout`): flat pieces cut to a shape, with smooth edges, shadows of the same shape, rounded light and snow on whatever looks up.
-- **Trees:** the finest twigs and the fir needles are cards now (118k triangles for all 12 trees, before 141k). **12 light versions for zooming out** (`trees_far`): 310 to 1,376 triangles each, about 18 times lighter.
+- **Trees:** the finest twigs and the fir needles are cards now (118k triangles for all 12 trees, before 141k). **12 light versions for zooming out** (`trees_far`): 309 to 1,376 triangles each, about 18 times lighter.
 - **Windows:** something real behind every pane, at its own depth, so it shifts as the view moves:
   - homes: curtains, blinds, lace, cats, candles, little trees, lamps, paper stars
   - shops: a display that fits the shop (cakes, toys, books, jars, flowers); cafes: chequered half curtains
@@ -20,7 +20,11 @@ Updated at the end of every work session. Newest entries first.
 - **House windows and shutters ran into doors** and into each other on 4 houses. They keep clear now, and a new kit test checks every building.
 - **Roof snow:** bare patches at ridges and dormers, dark corners, ridge ends poking out, and red flicker along the gables. Snow now goes over the ridge in one sheet and lies against the edge boards.
 - **Snow hidden inside** the library dome, the church pinnacles, the firehouse tower and the lamps lies on top of them now.
-- **Far-away cut-outs:** thin bars vanished, big twig cards were half white and half dark, and stray dots appeared at card edges. Measured against pictures drawn four times larger, the mean error fell from 3.7 to 1.5 (far trees), 2.2 to 1.3 (near trees) and 4.6 to 2.6 (gate).
+- **Far-away cut-outs:**
+  - iron bars vanished; they fade evenly now (mean error against a picture drawn four times larger: 4.6 before, 2.6 now, for the gate)
+  - big twig cards were half white and half dark; twigs count as round now, so their snow no longer depends on how a card is turned
+  - stray dots at card edges are gone
+- **Tried and dropped:** evening out the twigs too. It measured best but turned them into a lavender fog, so twigs keep crisp outlines.
 
 ### Check results (23 Dec, cloud)
 - `npm run typecheck`, `npm run build` (check-dist OK, 1.01 MB) and `npm run check:blender` (54/54 compile; 46/46 kit tests) pass.
@@ -30,7 +34,7 @@ Updated at the end of every work session. Newest entries first.
 - All families together are 8.7 MB optimised, of the 15 MB budget.
 
 ### Not verified, and honest notes
-- **FPS and shader compile time** are unmeasured (software WebGL). The window shader is the heaviest so far; Low keeps the rooms flat.
+- **FPS and shader compile time** are unmeasured (software WebGL). The window shader is the heaviest so far; Low keeps the rooms flat. Whether fine twigs shimmer while the camera moves can also only be seen on the laptop.
 - **Blender would show whole cards:** the shapes are cut out in the browser only. Nothing depends on Blender previews since 22 Dec.
 - **Rooms are dark on purpose:** their light comes with step 12.
 - **For step 6 (soft shadows):** tiny shadow dots along some snow folds, seen only when zoomed in far.
