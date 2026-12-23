@@ -50,7 +50,9 @@ async function shoot(viewport, view) {
   const info = collectInfo(page);
   const query = ['shoot', view !== 'default' ? `view=${view}` : '', args.query].filter(Boolean).join('&');
   await page.goto(`${server.url}?${query}`, { waitUntil: 'load', timeout: 60_000 });
-  await page.waitForFunction(() => window.__snowlight?.ready === true, null, { timeout: 90_000 });
+  // If the game cannot start (such as a view that does not exist) it says so on the page: stop at once.
+  await page.waitForFunction(() => window.__snowlight?.ready === true || document.querySelector('.boot-error'), null, { timeout: 90_000 });
+  if (await page.$('.boot-error')) throw new Error(`${view}: ${problems.map((p) => p.text).join('\n')}`);
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(args.settleMs);
   const stats = await page.evaluate(() => window.__snowlight.stats());

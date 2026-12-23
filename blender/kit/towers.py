@@ -79,6 +79,7 @@ def curtain(B, block, side, z0, z1, storey, panel, *, spandrel="glass_spandrel",
 def deco_tower(spec, palette):
     B = Building(spec, palette)
     k = B.k
+    k.pane = "glass_office"
     w, d = spec["w"], spec["d"]
     base_c = B.colour("base", "limestone")
     brick = B.colour("wall", "brick_buff")
@@ -113,7 +114,8 @@ def deco_tower(spec, palette):
             for a, b in ((-2.2, -2.1), (-0.85, -0.65), (0.65, 0.85), (2.1, 2.2)):
                 k.put(cube((a, 0.0, 0.0), (b, 0.25, 3.0), 0.0, ("+y", "-z", "+z")), base_c)
         k.put(cube((-2.2, 0.6, 3.0), (2.2, 0.9, 3.4), 0.0, ("+y", "-x", "+x")), gold)
-        parts.glazed_grid(k, -2.2, 2.2, 3.4, 8.4, 4, 3, 0.9, B.window_seed, gold)
+        with k.panes("glass_hall"):
+            parts.glazed_grid(k, -2.2, 2.2, 3.4, 8.4, 4, 3, 0.9, B.window_seed(), gold)
         k.put(cube((-2.6, -0.25, 8.4), (2.6, 0.0, 9.0), 0.015, ("+y",)), trim)
         k.puts(letters.text_pieces(spec.get("sign", "1929"), 0.0, 8.5, 0.4, depth=0.03, y_face=-0.25), gold)
         k.snow(shapes.snow_sill(-2.58, 2.58, 0.0, -0.26, 9.0, 0.06, droop=0.03, seed=B.iseed + 1, sides=4, step=0.42))
@@ -180,6 +182,7 @@ def deco_tower(spec, palette):
 def office_tower(spec, palette):
     B = Building(spec, palette)
     k = B.k
+    k.pane = "glass_office"
     w, d = spec["w"], spec["d"]
     floors = spec.get("floors", 14)
     storey = 3.6
@@ -212,7 +215,8 @@ def office_tower(spec, palette):
                 simple_window(k, *rect, B.window_seed(), recess=0.25, frame=mullion, reveal=stone, sill=stone)
         with B.facade(pod, "front"):
             k.put(shapes.reveal(-3.0, 3.0, 0.0, 5.0, 1.2, parts.WALL_FRAME, "lrt"), stone)
-            parts.glazed_grid(k, -3.0, 3.0, 0.0, 5.0, 4, 2, 1.2, B.window_seed, mullion, bar=0.1)
+            with k.panes("glass_hall"):
+                parts.glazed_grid(k, -3.0, 3.0, 0.0, 5.0, 4, 2, 1.2, B.window_seed(), mullion, bar=0.1)
             k.put(cube((-3.4, -1.6, 5.0), (3.4, 0.0, 5.4), 0.02, ("+y",)), mullion)
             k.puts(letters.text_pieces(spec.get("sign", "TOWER ONE"), 0.0, 5.45, 0.42, depth=0.04, y_face=-0.2), "gold_trim")
             k.snow(shapes.snow_field(-3.38, 3.38, -1.58, -0.02, 5.4, 0.1, cell=0.35, seed=B.iseed + 3, edges={"+y": "wall"}))
@@ -231,7 +235,8 @@ def office_tower(spec, palette):
             u0, u1 = lob.span(side)
             with B.facade(lob, side):
                 k.put(shapes.reveal(u0 + 0.4, u1 - 0.4, 0.05, lobby_h - 0.5, 0.1, parts.WALL_FRAME), stone)
-                parts.glazed_grid(k, u0 + 0.4, u1 - 0.4, 0.05, lobby_h - 0.5, int((u1 - u0 - 0.8) / 1.6), 1, 0.1, B.window_seed, mullion)
+                with k.panes("glass_hall"):
+                    parts.glazed_grid(k, u0 + 0.4, u1 - 0.4, 0.05, lobby_h - 0.5, int((u1 - u0 - 0.8) / 1.6), 1, 0.1, B.window_seed(), mullion)
         for side_x in (x0 + 0.5, x1 - 0.5):
             for side_y in (y0 + 0.5, y1 - 0.5):
                 k.put(shapes.cylinder((side_x, side_y, 0.0), 0.45, lobby_h, segments=12, caps=(None, None)), stone)
@@ -309,7 +314,7 @@ def apartment(spec, palette, hotel=False):
     B.walls(base)
     B.walls(main)
     for side, rect in ground_rects:
-        with B.facade(base, side):
+        with B.facade(base, side), k.panes("glass_hall" if hotel else k.pane):
             simple_window(k, *rect, B.window_seed(), recess=0.22, frame=sash, reveal=stone, sill=stone)
     for side, rect in rects:
         with B.facade(main, side):

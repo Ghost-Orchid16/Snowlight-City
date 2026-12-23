@@ -80,6 +80,7 @@ def steps(k, x0, x1, y_front, z_top, swatch, seed, depth=0.36):
 def bank(spec, palette):
     B = Building(spec, palette)
     k = B.k
+    k.pane = "glass_hall"
     w, d = spec["w"], spec["d"]
     stone = B.colour("stone", "limestone")
     base_c = B.colour("base", "limestone_dark")
@@ -178,7 +179,8 @@ def firehouse(spec, palette):
                     for p in range(panes):
                         pa = a + 0.15 + (c - a - 0.3) * p / panes
                         pc = a + 0.15 + (c - a - 0.3) * (p + 1) / panes
-                        k.glass(pa + 0.04, pc - 0.04, z0 + 0.2, z0 + 0.82, 0.245, B.window_seed())
+                        with k.panes("glass_plain"):
+                            k.glass(pa + 0.04, pc - 0.04, z0 + 0.2, z0 + 0.82, 0.245, B.window_seed())
                 else:
                     for p in range(4):
                         pa = a + 0.15 + (c - a - 0.3) * p / 4
@@ -234,6 +236,7 @@ def firehouse(spec, palette):
 def church(spec, palette):
     B = Building(spec, palette)
     k = B.k
+    k.pane = "glass_stained"
     w, d = spec["w"], spec["d"]
     stone = B.colour("wall", "granite")
     trim = B.colour("trim", "limestone")
@@ -325,6 +328,7 @@ def church(spec, palette):
 def library(spec, palette):
     B = Building(spec, palette)
     k = B.k
+    k.pane = "glass_hall"
     w, d = spec["w"], spec["d"]
     stone = B.colour("stone", "limestone")
     base_c = B.colour("base", "limestone_dark")
@@ -381,6 +385,7 @@ def library(spec, palette):
 def cinema(spec, palette):
     B = Building(spec, palette)
     k = B.k
+    k.pane = "glass_hall"
     w, d = spec["w"], spec["d"]
     wall = B.colour("wall", "brick_buff")
     trim = B.colour("trim", "terracotta")
@@ -394,7 +399,7 @@ def cinema(spec, palette):
             main.hole("front", xc - 0.7, xc + 0.7, z0, z1)
     B.walls(main)
     with B.facade(main, "front"):
-        parts.storefront(k, x0 + 1.0, x1 - 1.0, 0.05, 3.4, B.window_seed(), frame=accent, wall=wall, door_w=2.2, mullions=2,
+        parts.storefront(k, x0 + 1.0, x1 - 1.0, 0.05, 3.4, B.window_seed(), display="glass_hall", frame=accent, wall=wall, door_w=2.2, mullions=2,
                          bulkhead=0.5, transom_h=0.4, sign=None)
         for xc in (x0 + 2.2, x1 - 2.2):
             for z0, z1 in ((5.6, 7.6), (8.4, 10.2)):
@@ -428,7 +433,8 @@ def cinema(spec, palette):
         booth = B.window_seed()
         for i in range(8):  # glazed all round, lit as one
             with k.b.at(m_translate((0.0, -1.5, 0.0)), m_rotate("z", 45.0 * i)):
-                k.glass(-0.29, 0.29, 0.9, 2.3, -0.7, booth)
+                with k.panes("glass_plain"):
+                    k.glass(-0.29, 0.29, 0.9, 2.3, -0.7, booth)
         k.put(shapes.cylinder((0.0, -1.5, 2.3), 0.8, 0.25, segments=12), accent)
         k.put(shapes.cone((0.0, -1.5, 2.55), 0.82, 0.4, segments=12), "gold_trim")
         for i in range(8):

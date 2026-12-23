@@ -72,7 +72,7 @@ def shop(spec, palette):
     B.walls(main)
     lintel = spec.get("lintel", "flat")
     with B.facade(main, "front"):
-        parts.storefront(k, sx0, sx1, 0.05, shop_top, B.window_seed(), frame=frame, wall=wall,
+        parts.storefront(k, sx0, sx1, 0.05, shop_top, B.window_seed(), display=spec["display"], frame=frame, wall=wall,
                          door_at=spec.get("door_at", 0.5), sign=spec.get("sign"), sign_board_swatch=B.colour("sign", frame),
                          letters_swatch=B.colour("letters", "gold_trim"), sign_h=0.78,
                          awning_colours=spec.get("awning"), awning_depth=1.3, wreath_on=spec.get("wreath", True))
@@ -127,7 +127,7 @@ def cafe(spec, palette):
     side = _upper_windows(B, main, "right", [0.0], 2, 1.1, (1.0, 2.7))
     B.walls(main)
     with B.facade(main, "front"):
-        parts.storefront(k, sx0, sx1, 0.05, 3.3, B.window_seed(), frame=frame, wall=wall, mullions=3, bulkhead=0.45,
+        parts.storefront(k, sx0, sx1, 0.05, 3.3, B.window_seed(), display=spec["display"], frame=frame, wall=wall, mullions=3, bulkhead=0.45,
                          sign=spec.get("sign"), sign_board_swatch=B.colour("sign", frame), letters_swatch=B.colour("letters", "paint_white"),
                          sign_h=0.72, awning_colours=spec.get("awning", ["awning_red", "awning_cream"]), awning_depth=1.5)
         for a, c, z0, z1 in fronts:
@@ -164,7 +164,7 @@ def cafe(spec, palette):
         parts.string_lights(k, [(x0 + 0.3, -3.6, 2.85), (x0 + 0.6, -0.05, 3.85)], lights, sag=0.25, spacing=0.35, seed=B.iseed)
         parts.string_lights(k, [(x1 - 0.3, -3.6, 2.85), (x1 - 0.6, -0.05, 3.85)], lights, sag=0.25, spacing=0.35, seed=B.iseed + 1)
         parts.string_lights(k, [(x0 + 0.3, -3.6, 2.85), (x1 - 0.3, -3.6, 2.85)], lights, sag=0.35, spacing=0.35, seed=B.iseed + 2)
-    with B.facade(main, "right"):
+    with B.facade(main, "right"), k.panes(spec["display"]):
         for a, c, z0, z1 in side:
             parts.window(k, a, c, z0, z1, B.window_seed(), recess=0.15, bars="cross", sash_swatch=trim, reveal=trim,
                          sill_swatch=trim, lintel="cap", lintel_swatch=trim)
@@ -213,8 +213,9 @@ def restaurant(spec, palette):
                                          edges={"+y": "wall"}))
                 k.icicles(xc - 1.1, xc + 1.1, -1.79, cz, 6, 0.22, B.iseed + 4)
             else:
-                parts.arched_window(k, xc - 0.6, xc + 0.6, 0.6, 3.3, B.window_seed(), recess=0.25, sash_swatch=accent, wall=wall,
-                                    arch_swatch=stone)
+                with k.panes("glass_cafe"):
+                    parts.arched_window(k, xc - 0.6, xc + 0.6, 0.6, 3.3, B.window_seed(), recess=0.25, sash_swatch=accent, wall=wall,
+                                        arch_swatch=stone)
         parts.band(k, x0, x1, 3.75, 0.18, 0.08, stone)
         for a, c, z0, z1 in fronts:
             parts.window(k, a, c, z0, z1, B.window_seed(), recess=0.16, bars="cross", sash_swatch="paint_white", reveal=wall,
@@ -273,7 +274,8 @@ def diner(spec, palette):
                 if s != side:
                     continue
                 k.put(shapes.reveal(a, c, z0, z1, 0.08, parts.WALL_FRAME, "lrtb"), "chrome")
-                k.glass(a, c, z0, z1, 0.08, B.window_seed())
+                with k.panes("glass_cafe"):
+                    k.glass(a, c, z0, z1, 0.08, B.window_seed())
     # Barrel roof along x, with snow following its curve.
     arc_pts = []
     r_y = d / 2.0 + 0.25

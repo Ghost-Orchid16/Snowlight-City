@@ -120,10 +120,22 @@
     { "name": "fir_green", "hex": "#2F7A55" },
     { "name": "fir_light", "hex": "#4C9A68" },
     { "name": "fir_core", "hex": "#1E4A39" },
-    { "name": "granite_kerb", "hex": "#85878C" }
+    { "name": "granite_kerb", "hex": "#85878C" },
+    { "name": "glass_plain", "hex": "#1B2238" },
+    { "name": "glass_office", "hex": "#1B2238" },
+    { "name": "glass_cafe", "hex": "#1B2238" },
+    { "name": "glass_cafe_teal", "hex": "#1B2238" },
+    { "name": "glass_cafe_blue", "hex": "#1B2238" },
+    { "name": "glass_hall", "hex": "#1B2238" },
+    { "name": "glass_stained", "hex": "#1B2238" },
+    { "name": "glass_bakery", "hex": "#1B2238" },
+    { "name": "glass_toys", "hex": "#1B2238" },
+    { "name": "glass_books", "hex": "#1B2238" },
+    { "name": "glass_jars", "hex": "#1B2238" },
+    { "name": "glass_flowers", "hex": "#1B2238" }
   ],
   "surfaces": {
-    "about": "Surface relief per swatch (look step 2), read by the browser shader (src/world/surfaces.ts): a procedural pattern, relief depth (0..1), pattern scale (1 = real size) and roughness. Swatches not listed are smooth. Adding or changing entries here never moves a UV.",
+    "about": "Surface relief per swatch (look step 2), read by the browser shader (src/world/surfaces.ts): a procedural pattern, relief depth (0..1), pattern scale (1 = real size) and roughness. Swatches not listed are smooth. The pattern glass (look step 4, src/world/windows.ts) says what lies behind a pane instead: `behind` it is a home, a plain dark room, an office, a cafe with a chequered `cloth` (a fabric in masks.json), a hall, stained glass, or a shop with its `goods` (a picture in masks.json). Adding or changing entries here never moves a UV.",
     "patterns": [
       "none",
       "brick",
@@ -135,7 +147,8 @@
       "grain",
       "bark",
       "birch",
-      "needles"
+      "needles",
+      "glass"
     ],
     "swatches": {
       "brick_red": {
@@ -453,7 +466,88 @@
         "roughness": 0.35
       },
       "window_glass": {
-        "pattern": "none",
+        "pattern": "glass",
+        "behind": "home",
+        "relief": 0.0,
+        "roughness": 0.12
+      },
+      "glass_plain": {
+        "pattern": "glass",
+        "behind": "plain",
+        "relief": 0.0,
+        "roughness": 0.12
+      },
+      "glass_office": {
+        "pattern": "glass",
+        "behind": "office",
+        "relief": 0.0,
+        "roughness": 0.12
+      },
+      "glass_cafe": {
+        "pattern": "glass",
+        "behind": "cafe",
+        "cloth": "awning_red",
+        "relief": 0.0,
+        "roughness": 0.12
+      },
+      "glass_cafe_teal": {
+        "pattern": "glass",
+        "behind": "cafe",
+        "cloth": "paint_teal",
+        "relief": 0.0,
+        "roughness": 0.12
+      },
+      "glass_cafe_blue": {
+        "pattern": "glass",
+        "behind": "cafe",
+        "cloth": "paint_slate_blue",
+        "relief": 0.0,
+        "roughness": 0.12
+      },
+      "glass_hall": {
+        "pattern": "glass",
+        "behind": "hall",
+        "relief": 0.0,
+        "roughness": 0.12
+      },
+      "glass_stained": {
+        "pattern": "glass",
+        "behind": "stained",
+        "relief": 0.0,
+        "roughness": 0.12
+      },
+      "glass_bakery": {
+        "pattern": "glass",
+        "behind": "shop",
+        "goods": "goods_bakery",
+        "relief": 0.0,
+        "roughness": 0.12
+      },
+      "glass_toys": {
+        "pattern": "glass",
+        "behind": "shop",
+        "goods": "goods_toys",
+        "relief": 0.0,
+        "roughness": 0.12
+      },
+      "glass_books": {
+        "pattern": "glass",
+        "behind": "shop",
+        "goods": "goods_books",
+        "relief": 0.0,
+        "roughness": 0.12
+      },
+      "glass_jars": {
+        "pattern": "glass",
+        "behind": "shop",
+        "goods": "goods_jars",
+        "relief": 0.0,
+        "roughness": 0.12
+      },
+      "glass_flowers": {
+        "pattern": "glass",
+        "behind": "shop",
+        "goods": "goods_flowers",
         "relief": 0.0,
         "roughness": 0.12
       },

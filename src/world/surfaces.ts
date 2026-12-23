@@ -11,16 +11,23 @@
  *   shifts the pattern with the view (parallax: steep parallax on High), so walls read as built from
  *   units with depth. It fades out where the pattern gets too small on screen, so it never shimmers.
  * - Snow gets soft wind-blown undulations the same way, and bark has snow blown onto one side.
+ * - Window glass shows the room behind it (windows.ts).
  */
 import { DataTexture, NearestFilter, RGBAFormat, UnsignedByteType, type Material, type Mesh, type Object3D } from 'three';
 import paletteJson from '../../blender/palette.json';
+import { maskSheet } from './masks';
 import { swatchColor } from './palette';
+import { glassCode, windowTable, WINDOW_MAP, WINDOW_PARS, WINDOW_VERTEX, WINDOW_VERTEX_PARS } from './windows';
 
 interface SurfaceEntry {
   readonly pattern: string;
   readonly relief: number;
   readonly scale?: number;
   readonly roughness?: number;
+  /** Glass only: what lies behind it, what a shop shows, and a cafe's cloth. */
+  readonly behind?: string;
+  readonly goods?: string;
+  readonly cloth?: string;
 }
 
 const PATTERNS = paletteJson.surfaces.patterns;
@@ -30,7 +37,7 @@ let propsTexture: DataTexture | null = null;
 const patched = new Set<Material>();
 let level = 1;
 
-/** The 16x16 surface-properties texture: R pattern x 16, G scale, B relief, A roughness. */
+/** The 16x16 surface-properties texture: R pattern x 16, G scale, B relief, A roughness (glass: G and B from glassCode). */
 export function surfacePropsTexture(): DataTexture {
   if (propsTexture) return propsTexture;
   const size = paletteJson.size;
@@ -45,6 +52,7 @@ export function surfacePropsTexture(): DataTexture {
     data[o + 1] = Math.round(((scale - 0.5) / 1.5) * 255);
     data[o + 2] = Math.round((entry?.relief ?? 0) * 255);
     data[o + 3] = Math.round((entry?.roughness ?? DEFAULT_ROUGHNESS) * 255);
+    if (entry?.pattern === 'glass') [data[o + 1], data[o + 2]] = glassCode(entry.behind, entry.goods, entry.cloth);
   });
   propsTexture = new DataTexture(data, size, size, RGBAFormat, UnsignedByteType);
   propsTexture.magFilter = NearestFilter;
@@ -234,7 +242,7 @@ float surfFade = 0.0;
   float curvature = length( fwidth( n ) ) / max( length( fwidth( vSurfPos ) ), 1e-4 );
   if ( curvature > 0.6 ) uv.x = 0.31;
   if ( pattern >= 8 ) footprint = length( fwidth( vSurfPos ) ); // trees use the position in space
-  if ( pattern > 0 ) {
+  if ( pattern > 0 && pattern < 11 ) {
     float feature = surfFeature( pattern ) * scale;
     surfFade = ( 1.0 - smoothstep( feature * 0.1, feature * 0.32, footprint ) ) * surfProps.b;
     surfDepth = surfDepthOf( pattern ) * surfProps.b * scale;
@@ -308,17 +316,19 @@ function patch(material: Material, kind: 'palette' | 'snow'): void {
   patched.add(material);
   const props = surfacePropsTexture();
   material.defines = { ...(material.defines ?? {}), ...defines() };
-  material.customProgramCacheKey = () => `snowlight-surfaces-3-${kind}`;
+  material.customProgramCacheKey = () => `snowlight-surfaces-4-${kind}`;
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${VERTEX_PARS}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERTEX_MAIN}`);
-    let fragment = shader.fragmentShader.replace('#include <common>', `#include <common>\n${FRAGMENT_PARS}${kind === 'palette' ? PALETTE_PARS : SNOW_PARS}`);
+      .replace('#include <common>', `#include <common>\n${VERTEX_PARS}${kind === 'palette' ? WINDOW_VERTEX_PARS : ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERTEX_MAIN}${kind === 'palette' ? WINDOW_VERTEX : ''}`);
+    let fragment = shader.fragmentShader.replace('#include <common>', `#include <common>\n${FRAGMENT_PARS}${kind === 'palette' ? PALETTE_PARS + WINDOW_PARS : SNOW_PARS}`);
     if (kind === 'palette') {
       shader.uniforms.surfaceProps = { value: props };
       shader.uniforms.surfSnow = { value: swatchColor('snow') };
+      shader.uniforms.winMask = { value: maskSheet() };
+      shader.uniforms.winTable = { value: windowTable() };
       fragment = fragment
-        .replace('#include <map_fragment>', `#include <map_fragment>\n${PALETTE_MAP}`)
+        .replace('#include <map_fragment>', `#include <map_fragment>\n${PALETTE_MAP}${WINDOW_MAP}`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = surfProps.a;');
     } else {
       fragment = fragment.replace('#include <map_fragment>', `#include <map_fragment>\n${SNOW_MAP}`);

@@ -206,6 +206,7 @@ async function boot(): Promise<void> {
       }
     }
     const { group, items } = overview ? layoutRows(roots) : layoutRow(testAsset.root, catalogue.page, false, catalogue.item);
+    if (items.length === 0) throw new Error(`Nothing to show for the view ${params.get('view')}`);
     scene.add(group);
     const bounds = new Box3().setFromObject(group);
     ground.position.y = Math.min(0, bounds.min.y) - 0.002; // road modules sit below pavement level

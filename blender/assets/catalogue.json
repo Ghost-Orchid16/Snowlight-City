@@ -405,6 +405,7 @@
       "d": 12.0,
       "floors": 2,
       "sign": "MAPLE ST BAKERY",
+      "display": "glass_bakery",
       "awning": [
         "awning_green",
         "awning_cream"
@@ -431,6 +432,7 @@
       "d": 12.0,
       "floors": 2,
       "sign": "EVERGREEN TOYS",
+      "display": "glass_toys",
       "awning": [
         "awning_yellow",
         "awning_red"
@@ -454,6 +456,7 @@
       "d": 12.0,
       "floors": 2,
       "sign": "PINE & PAGE BOOKS",
+      "display": "glass_books",
       "awning": [
         "awning_blue",
         "awning_cream"
@@ -479,6 +482,7 @@
       "d": 12.0,
       "floors": 3,
       "sign": "CORNER PHARMACY",
+      "display": "glass_jars",
       "blade": "DRUGS",
       "fire_escape": true,
       "cornice": "simple",
@@ -501,6 +505,7 @@
       "d": 11.0,
       "floors": 1,
       "sign": "FLOWERS",
+      "display": "glass_flowers",
       "awning": [
         "paint_coral",
         "paint_white"
@@ -527,6 +532,7 @@
       "d": 12.0,
       "floors": 2,
       "sign": "CORNER DELI",
+      "display": "glass_jars",
       "blade": "DELI",
       "awning": [
         "awning_red",
@@ -552,6 +558,7 @@
       "d": 11.0,
       "floors": 2,
       "sign": "BARBER SHOP",
+      "display": "glass_jars",
       "awning": [
         "mailbox_blue",
         "paint_white"
@@ -577,6 +584,7 @@
       "d": 12.0,
       "floors": 2,
       "sign": "HARDWARE",
+      "display": "glass_jars",
       "awning": [
         "awning_green",
         "awning_yellow"
@@ -603,6 +611,7 @@
       "d": 11.0,
       "floors": 2,
       "sign": "PIZZERIA",
+      "display": "glass_cafe",
       "awning": [
         "awning_red",
         "paint_white",
@@ -629,6 +638,7 @@
       "w": 7.0,
       "d": 9.0,
       "floors": 0,
+      "display": "glass_cafe_teal",
       "sign": "SNOWDROP CAFE",
       "awning": [
         "paint_teal",
@@ -650,6 +660,7 @@
       "w": 7.4,
       "d": 9.0,
       "floors": 1,
+      "display": "glass_cafe",
       "sign": "COCOA HOUSE",
       "awning": [
         "awning_red",
@@ -675,6 +686,7 @@
       "w": 6.6,
       "d": 9.0,
       "floors": 0,
+      "display": "glass_cafe_blue",
       "sign": "THE WARM CUP",
       "awning": [
         "awning_blue",

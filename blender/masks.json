@@ -29,6 +29,6 @@
     "goods_flowers": { "at": [512, 896, 256, 128], "kind": "picture", "metres": 1.7, "colours": ["fir_light", "terracotta", "paint_coral"] },
     "swag": { "at": [768, 896, 256, 128], "kind": "picture", "metres": 1.6, "colours": ["garland_green", "star_gold", "fire_red"] }
   },
-  "fabrics": ["coat_burgundy", "paint_mustard", "paint_teal", "trim_cream", "paint_sage", "awning_red", "paint_slate_blue", "paint_peach", "paint_barn", "paint_white", "paint_plum", "coat_camel"],
+  "fabrics": ["trim_cream", "paint_white", "coat_burgundy", "paint_mustard", "paint_teal", "paint_sage", "awning_red", "paint_slate_blue", "paint_peach", "paint_barn", "paint_plum", "coat_camel"],
   "stained": ["mailbox_blue", "fire_red", "star_gold", "sign_green", "paint_sky", "paint_plum"]
 }

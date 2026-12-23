@@ -24,6 +24,7 @@ class Palette:
             data = json.load(handle)
         self.size = int(data["size"])
         self.swatches = data["swatches"]
+        self.surfaces = data["surfaces"]
         if len(self.swatches) > self.size * self.size:
             raise ValueError("palette.json has more swatches than a %dx%d texture holds" % (self.size, self.size))
         self.index = {}

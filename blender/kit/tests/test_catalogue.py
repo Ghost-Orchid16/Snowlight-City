@@ -13,7 +13,7 @@ import unittest
 
 from kit import catalogue, people
 from kit.glb import to_gltf, write_glb
-from kit.mesh import v_cross, v_dot, v_len, v_norm, v_sub
+from kit.mesh import Builder, v_cross, v_dot, v_len, v_norm, v_sub
 from kit.palette import Palette
 from kit.scene import MATERIALS
 from kit.tests.checks import lies_upside_down, snow_pieces
@@ -45,6 +45,20 @@ def top_swatch(mesh, x, y):
         if u >= 0.0 and v >= 0.0 and u + v <= 1.0:
             best = max(best, (u * az + v * bz + (1.0 - u - v) * cz, mesh.tri_swatch[t]))
     return best[1]
+
+
+def pane_size(mesh, t):
+    """The width and height in metres of the pane that a glass triangle's UVs stand for, worked out as
+    the browser does it (src/world/windows.ts): how far the surface moves per unit of texel."""
+    tri = mesh.triangles[t]
+    ex, ey = (v_sub(mesh.positions[tri[k]], mesh.positions[tri[0]]) for k in (1, 2))
+    (u0, v0), (u1, v1), (u2, v2) = mesh.uvs["UVMap"][3 * t:3 * t + 3]
+    span = 16.0 / (1.0 - 2.0 * Builder.TEXEL_INSET)
+    ax, ay, bx, by = ((d * span) for d in (u1 - u0, v1 - v0, u2 - u0, v2 - v0))
+    det = ax * by - bx * ay
+    right = tuple((p * by - q * ay) / det for p, q in zip(ex, ey))
+    up = tuple((q * ax - p * bx) / det for p, q in zip(ex, ey))
+    return v_len(right), v_len(up)
 
 
 class TestCatalogue(unittest.TestCase):
@@ -106,14 +120,19 @@ class TestCatalogue(unittest.TestCase):
             self.assertEqual(other, ends[0])
 
     def test_window_glass(self):
-        glass_rect = PALETTE.texel_rect("window_glass", 0.0)
+        surfaces = PALETTE.surfaces["swatches"]
+        glass = {name: PALETTE.texel_rect(name, 0.0) for name, surface in surfaces.items() if surface["pattern"] == "glass"}
+        self.assertIn("window_glass", glass)
+        shown = set()
         for entry, mesh, markers in by_family(*BUILDING_FAMILIES):
             values = mesh.attributes["_WINDOW"][1]
             seeds = set()
             glass_vertices = set()
             for t, tri in enumerate(mesh.triangles):
-                if mesh.tri_swatch[t] != "window_glass":
+                if mesh.tri_swatch[t] not in glass:
                     continue
+                glass_rect = glass[mesh.tri_swatch[t]]
+                shown.add(mesh.tri_swatch[t])
                 glass_vertices.update(tri)
                 seed = values[tri[0]][1]
                 for i in tri:
@@ -124,6 +143,8 @@ class TestCatalogue(unittest.TestCase):
                 for k in range(3):
                     u, v = mesh.uvs["UVMap"][3 * t + k]
                     self.assertTrue(glass_rect[0] <= u <= glass_rect[1] and glass_rect[2] <= v <= glass_rect[3], entry["id"])
+                for size in pane_size(mesh, t):
+                    self.assertAlmostEqual(size * 10.0, round(size * 10.0), places=4, msg="%s: panes are whole decimetres" % entry["id"])
             self.assertGreaterEqual(len(seeds), 4, "%s: at least four lit windows" % entry["id"])
             for i, value in enumerate(values):
                 if i not in glass_vertices:
@@ -131,6 +152,12 @@ class TestCatalogue(unittest.TestCase):
             for t, tri in enumerate(mesh.triangles):
                 for k in range(3):
                     self.assertEqual(mesh.uvs["UVWindow"][3 * t + k], values[tri[k]], entry["id"])
+        self.assertEqual(shown, set(glass), "every kind of room and shop display is somewhere in the city")
+        for name in glass:
+            self.assertEqual(PALETTE.srgb8(name), PALETTE.srgb8("window_glass"), "%s: glass is one colour, what lies behind it differs" % name)
+            self.assertIn(surfaces[name]["behind"], ("home", "plain", "office", "cafe", "hall", "stained", "shop"), name)
+            self.assertEqual("goods" in surfaces[name], surfaces[name]["behind"] == "shop", name)
+            self.assertEqual("cloth" in surfaces[name], surfaces[name]["behind"] == "cafe", name)
 
     def test_people_parts(self):
         for entry, mesh, markers in by_family("people"):

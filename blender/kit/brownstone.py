@@ -112,11 +112,11 @@ class Brownstone:
                 self.put(shapes.cylinder((0.0, 0.0, -length / 2.0), r, length, segments=10), swatch)
 
     def glass(self, x0, x1, z0, z1, y, seed):
-        """One lit pane: _WINDOW = (1, seed), UVs spread across the glass texel."""
+        """One lit pane: _WINDOW = (1, seed), UVs spread across the glass texel (shapes.pane_uv)."""
         with self.b.using(swatch=GLASS, _WINDOW=(1.0, seed), uvs={"UVWindow": (1.0, seed)}):
             self.b.add(
                 shapes.quad((x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)),
-                local_uv=lambda p: ((p[0] - x0) / (x1 - x0), (p[2] - z0) / (z1 - z0)),
+                local_uv=shapes.pane_uv(x0, x1, z0, z1),
             )
 
     def opening(self, x0, x1, z0, z1, depth, sides="lrtb", swatch=BRICK):

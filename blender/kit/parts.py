@@ -9,6 +9,7 @@ Snow goes in material slot 1; window glass carries _WINDOW = (1, seed) and the U
 """
 
 import math
+from contextlib import contextmanager
 
 from . import letters, shapes
 from .mesh import m_rotate, m_translate
@@ -52,6 +53,17 @@ class Kit:
 
     def __init__(self, builder):
         self.b = builder
+        self.pane = GLASS
+
+    @contextmanager
+    def panes(self, swatch):
+        """What lies behind the glass placed inside this block: one of the glass swatches (palette.json
+        "surfaces" says which rooms and shop displays the browser draws behind them)."""
+        before, self.pane = self.pane, swatch
+        try:
+            yield
+        finally:
+            self.pane = before
 
     def put(self, piece, swatch, **kw):
         with self.b.using(swatch=swatch):
@@ -67,12 +79,16 @@ class Kit:
             self.b.add(piece)
 
     def glass(self, x0, x1, z0, z1, y, seed, outline=None):
-        """One lit pane facing -y: _WINDOW = (1, seed), UVs spread across the glass texel.
-        outline: optional polygon [(x, z)] inside the rectangle (arched panes)."""
-        points = outline or [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
-        piece = flat(points, y)
-        with self.b.using(swatch=GLASS, _WINDOW=(1.0, seed), uvs={"UVWindow": (1.0, seed)}):
-            self.b.add(piece, local_uv=lambda p: ((p[0] - x0) / (x1 - x0), (p[2] - z0) / (z1 - z0)))
+        """One lit pane facing -y: _WINDOW = (1, seed), UVs spread across the glass texel (shapes.pane_uv).
+        outline: optional polygon [(x, z)] round the middle of the rectangle (a round window)."""
+        if outline:  # wedges from the middle: thin slivers would spoil the slopes the browser measures
+            middle = ((x0 + x1) / 2.0, (z0 + z1) / 2.0)
+            polygons = [[middle, a, b] for a, b in zip(outline, outline[1:] + outline[:1])]
+        else:
+            polygons = [[(x0, z0), (x1, z0), (x1, z1), (x0, z1)]]
+        with self.b.using(swatch=self.pane, _WINDOW=(1.0, seed), uvs={"UVWindow": (1.0, seed)}):
+            for polygon in polygons:
+                self.b.add(flat(polygon, y), local_uv=shapes.pane_uv(x0, x1, z0, z1))
 
     def icicles(self, x0, x1, y, z, count, longest, seed):
         """A loose, uneven row of icicles hanging below z (clusters, not a picket line)."""
@@ -224,13 +240,11 @@ def window(k, x0, x1, z0, z1, seed, *, recess=0.18, bars="2/2", sash_swatch="woo
 
 
 def glazed_grid(k, x0, x1, z0, z1, columns, rows, y, seed, frame, bar=0.07, deep=0.08):
-    """Lit panes edge to edge at depth y behind a grid of glazing bars, so nothing shows between them.
-    seed(): the next window seed. The bars run round the outside too."""
+    """One big pane at depth y behind a grid of glazing bars: a single room lies behind all of it.
+    The bars run round the outside too."""
     xs = [x0 + (x1 - x0) * i / columns for i in range(columns + 1)]
     zs = [z0 + (z1 - z0) * j / rows for j in range(rows + 1)]
-    for za, zb in zip(zs[:-1], zs[1:]):
-        for xa, xb in zip(xs[:-1], xs[1:]):
-            k.glass(xa, xb, za, zb, y, seed())
+    k.glass(x0, x1, z0, z1, y, seed)
     h = bar / 2.0
     with k.b.using(swatch=frame):
         for x in xs:
@@ -253,7 +267,7 @@ def window_box(k, x0, x1, z_top, seed):
 def arched_window(k, x0, x1, z0, z1, seed, *, recess=0.2, sash_swatch="wood_white", wall="brick_red",
                   arch_swatch="limestone", keystone=True, sill_swatch="limestone", snow=True, segments=8):
     """A round-headed window: the wall hole is the rectangle (x0, x1, z0, z1); spandrels fill its top
-    corners, a voussoir arch frames it and the glass follows the arch."""
+    corners, a voussoir arch frames it, and the glass is the whole rectangle behind them."""
     r = (x1 - x0) / 2.0
     xc, zs = (x0 + x1) / 2.0, z1 - r
     curve = arc(xc, zs, r, 0.0, math.pi, segments)  # right -> left over the top
@@ -269,8 +283,7 @@ def arched_window(k, x0, x1, z0, z1, seed, *, recess=0.2, sash_swatch="wood_whit
         nb = shapes.v_norm((xc - xb, 0.0, zs - zb))
         shapes._emit(soffit, ids, [na, nb, nb, na], shapes.v_norm((xc - (xa + xb) / 2.0, 0.0, zs - (za + zb) / 2.0)))
     k.put(soffit, wall)
-    outline = [(x0, z0), (x1, z0)] + curve
-    k.glass(x0, x1, z0, z1, recess, seed, outline=outline)
+    k.glass(x0, x1, z0, z1, recess, seed)
     fw = 0.065
     with k.b.using(swatch=sash_swatch):
         k.b.add(cube((x0, recess - 0.05, z0), (x1, recess, z0 + fw + 0.02), 0.0, ("+y", "-z")))
@@ -310,7 +323,8 @@ def door(k, x0, x1, z0, z1, *, colour="door_red", wall="brick_red", recess=0.22,
     y = recess
     top = z1
     if transom is not None:
-        k.glass(x0, x1, z1 - transom_h, z1, y, transom)
+        with k.panes("glass_plain"):
+            k.glass(x0, x1, z1 - transom_h, z1, y, transom)
         top = z1 - transom_h
         with k.b.using(swatch=colour):
             k.b.add(cube((x0, y - 0.06, top - 0.06), (x1, y, top), 0.0, ("+y", "-x", "+x")))
@@ -323,7 +337,8 @@ def door(k, x0, x1, z0, z1, *, colour="door_red", wall="brick_red", recess=0.22,
         inset = 0.09
         if glazed:
             seed = seeds[n] if n < len(seeds) else rand(seed_i, n)
-            k.glass(a + inset, c - inset, z0 + 0.95, top - 0.16, y - 0.05, seed)
+            with k.panes("glass_plain"):
+                k.glass(a + inset, c - inset, z0 + 0.95, top - 0.16, y - 0.05, seed)
             with k.b.using(swatch=colour):
                 k.b.add(cube((a + inset, y - 0.07, z0 + 0.2), (c - inset, y - 0.045, z0 + 0.78), 0.008, ("+y",)))
         else:
@@ -435,11 +450,12 @@ def blade_sign(k, x, z0, text, board="awning_red", letters_swatch="bulb_warm", w
     k.snow(shapes.snow_sill(x - 0.07, x + 0.07, -0.13, -out - 0.11, z1, 0.05, droop=0.02, seed=seed, **LEDGE))
 
 
-def storefront(k, x0, x1, z0, z1, seed, *, frame="paint_navy", wall="brick_red", door_at=0.5, door_w=1.0,
+def storefront(k, x0, x1, z0, z1, seed, *, display, frame="paint_navy", wall="brick_red", door_at=0.5, door_w=1.0,
                bulkhead=0.6, transom_h=0.45, mullions=2, sign=None, sign_board_swatch=None, letters_swatch="gold_trim",
                sign_h=0.7, awning_colours=None, awning_depth=1.2, snow=True, wreath_on=False, set_back=0.12):
     """A shopfront in the opening (x0, x1, z0, z1): display windows on a panelled bulkhead, a glazed door,
-    transom lights, pilasters, a sign fascia above and an optional striped awning."""
+    transom lights, pilasters, a sign fascia above and an optional striped awning. display: the glass
+    swatch of the display windows, which says what they show."""
     iseed = int(seed * 1000)
     yb = set_back
     k.put(shapes.reveal(x0, x1, z0, z1, yb, WALL_FRAME, "lrt"), frame)
@@ -462,14 +478,16 @@ def storefront(k, x0, x1, z0, z1, seed, *, frame="paint_navy", wall="brick_red",
         pw = (c - a) / panes
         for p in range(panes):
             pa, pc = a + p * pw, a + (p + 1) * pw
-            k.glass(pa, pc, z0 + bulkhead + 0.06, zt - 0.05, yb, rand(iseed, n))
+            with k.panes(display):
+                k.glass(pa, pc, z0 + bulkhead + 0.06, zt - 0.05, yb, rand(iseed, n))
             n += 1
             if p:
                 k.put(cube((pa - 0.025, yb - 0.06, z0 + bulkhead), (pa + 0.025, yb, zt), 0.0, ("+y", "-z", "+z")), frame)
         tp = max(1, int((c - a) / 0.6))
         for t in range(tp):
             ta, tc = a + (c - a) * t / tp, a + (c - a) * (t + 1) / tp
-            k.glass(ta, tc, zt + 0.02, z1, yb, rand(iseed, 20 + n + t))
+            with k.panes("glass_plain"):
+                k.glass(ta, tc, zt + 0.02, z1, yb, rand(iseed, 20 + n + t))
             if t:
                 k.put(cube((ta - 0.02, yb - 0.05, zt), (ta + 0.02, yb, z1), 0.0, ("+y", "-z", "+z")), frame)
         if snow:

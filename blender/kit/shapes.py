@@ -122,6 +122,15 @@ def quad(p0, p1, p2, p3):
     return piece
 
 
+def pane_uv(x0, x1, z0, z1):
+    """local_uv for window glass (x0, x1, z0, z1) in a facade plane. The texel stands for a pane from the
+    same foot and around the same middle, rounded up to whole decimetres: the browser works out the
+    pane's size from how the UVs run, and can round away the error (src/world/windows.ts)."""
+    width, height = (math.ceil((b - a) * 10.0 - 1e-6) / 10.0 for a, b in ((x0, x1), (z0, z1)))
+    middle = (x0 + x1) / 2.0
+    return lambda p: (0.5 + (p[0] - middle) / width, (p[2] - z0) / height)
+
+
 def wall(u0, u1, v0, v1, frame, holes=(), breaks_u=(), breaks_v=()):
     """A flat wall rectangle with rectangular holes, as a grid of quads with no T-junctions.
 
