@@ -10,6 +10,7 @@ Every 3D asset in Snowlight City is built by the Python scripts in this folder. 
 npm run draft                          # build every family into .cache/draft/ (never committed)
 npm run draft -- --only trees,street   # or only some
 npm run check:blender                  # every script compiles, and the kit's tests pass
+npm run check:masks                    # the cut-out shapes are whole at every size (-- --png draws them)
 npm run check:gaps                     # no model has a see-through hole
 npm run shoot -- --draft --views cat-trees-0,cat-trees-1-0-d --query "yaw=45&pitch=55"
 ```
@@ -23,13 +24,30 @@ npm run shoot -- --draft --views cat-trees-0,cat-trees-1-0-d --query "yaw=45&pit
 
 1. Add an entry to `assets/catalogue.json`: an `id`, a `family`, an `archetype`, a `seed` between 0 and 1, and that archetype's options.
 2. A new archetype is a function `f(spec, palette)` in a kit module that returns a mesh (or a mesh and its markers). List it in `ARCHETYPES` in `kit/catalogue.py`.
-3. Run the four commands above and look at the pictures.
+3. Run the commands above and look at the pictures.
 
 ### Trees (`kit/trees.py`)
 
 - `grow(species, seed)` makes the skeleton by one repeated rule: a branch splits into two or more thinner, shorter ones. `SPECIES` holds the numbers for each kind.
 - `tree`, `fir` and `shrub` are the archetypes. Options for `tree`: `species`, `scale`, `stems`, `bark`, `twig`, `guard`, `stake`, `lights`. For `fir`: `height`, `radius`, `tiers`, `boughs`, `lights`, `star`.
 - Another seed gives another tree of the same kind.
+- The finest twigs and the needles are cut-out cards (next section). The family `trees_far` holds a light version of every tree (300 to 1,400 triangles) for the far zoom, made from the same skeleton.
+
+### Cut-out cards (`kit/masks.py`)
+
+A card is a flat piece whose outline comes from a sheet of shapes: twigs, needles, railings, snowflakes.
+- **The sheet:** `masks.json` says where each shape sits. `src/world/maskShapes.ts` draws the shapes in the browser, from code. Both sides read the same file, so change the layout only there.
+- **In a model:** `masks.card` and `masks.folded` add cards. They use the third material slot, `M_Cutout`, and the UV layer `UVMask`, which must stay the **last** UV layer: the browser looks there. `masks.tidy` drops both again if a model has no card.
+- **Snow and light:** the browser (`src/world/masks.ts`) rounds the shape and lays snow on whatever looks up. Shapes marked `"round": true` (twigs) must fill the top rows of the sheet.
+- **A new shape:** add its rectangle to `masks.json` and its drawing to `DRAW` in `maskShapes.ts`, then run `npm run check:masks -- --png` and look at `shots/masks/sheet.png`.
+- **Blender shows whole cards.** Only the browser cuts them out.
+
+### Windows
+
+- **What is behind the glass** comes from the pane's swatch: `window_glass` a home, `glass_office`, `glass_cafe`, `glass_hall`, `glass_stained`, `glass_plain` (nothing), or a shop display such as `glass_bakery`. The table is `surfaces` in `palette.json`; the drawing is `src/world/windows.ts`.
+- **A shop's display** is the entry's `"display"` in `assets/catalogue.json`.
+- **Curtains, colours and ornaments** follow from the window's seed in `_WINDOW`.
+- **Pane sizes** are rounded up to whole decimetres in the UVs (`shapes.pane_uv`), because the shader works the size out from them.
 
 ### Rules that keep models whole
 
@@ -102,14 +120,14 @@ The script refuses to run inside the Blender window, because it clears the scene
 
 ## The asset catalogue (22 Dec)
 
-`build_all.py` now builds the 9 catalogue families after the pipeline test: rowhouses, houses, shops, civic, towers, apartments, street, people and trees.
+`build_all.py` now builds the 10 catalogue families after the pipeline test: rowhouses, houses, shops, civic, towers, apartments, street, people, trees and trees_far.
 - **Source:** the geometry kit (`blender/kit`, pure Python, the same code the cloud uses for its drafts), driven by `assets/catalogue.json`.
 - **Copying into Blender:** `lib/kitmesh.py` copies each mesh 1:1, with the same triangles, normals, UVs, `_WINDOW` and `_PART` attributes, and markers.
 - **Output:**
   - `export/<family>.glb`, one object per asset, each at its own origin
   - `previews/<family>.png`, a lineup of the family
 - **The commands do not change** (see "Every build" above).
-- **Time:** expect the build to take several minutes; it renders 9 more previews.
+- **Time:** expect the build to take several minutes; it renders 10 more previews.
 - **One family only:** add `--only rowhouses` to the Blender command (see "Running Blender directly").
 
 ## In the cloud, after "assets pushed"
@@ -129,7 +147,7 @@ npm run verify-models   # check attributes, markers and palette, raw and optimis
   - A position stored in an attribute must be written in glTF space. The exporter converts vertex positions but cannot know that an attribute holds one.
 - **Markers:** empties named `MK_<type>_<nnn>`, with the custom property `marker = "<type>"`. They are exported as nodes with `extras.marker`. They mark bulbs, lamp heads and other light points for the browser.
 - **Palette:** `palette.json` lists the swatches. They become a 16×16 texture with one texel per swatch, and faces get UVs at their swatch's texel centre. **Only append new swatches**: reordering them moves every UV. Unused texels are magenta, so a wrong UV stands out.
-- **Materials:** `M_Palette` (the atlas, sampled with Closest) and `M_Snow` (flat white for snow caps). The whole city uses about 3 or 4 materials.
+- **Materials:** `M_Palette` (the atlas, sampled with Closest), `M_Snow` (flat white for snow caps) and `M_Cutout` (cards cut to a shape). The whole city uses about 3 or 4 materials.
 - **Bevels:** a Bevel modifier applied at export gives small soft edges, with hardened normals so flat faces stay flat.
 - **Previews:** a night three-quarter view like the game camera, rendered with Cycles on the CPU. The ground, lights, camera and window glow are added after the export, so they never end up in a GLB.
 

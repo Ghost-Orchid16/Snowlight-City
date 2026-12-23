@@ -11,7 +11,7 @@ This replaces the earlier visual-pass Stages 2 to 4 (colour, texture, light). Ph
   - house types, tall buildings, banks, cafes and restaurants
 - **Separate assets**, to be placed on the map later: street lights, pavement, roads, buildings, lights and people.
 - **The prototype from Blender first**, before Phase 1.
-- **Then 12 look steps, in this order**, each one shown with renders and then a stop for approval:
+- **Then 12 look steps, in this order**, each one shown with renders and then a stop for approval. Steps 1 to 3 are approved; step 4 is ready for review (23 Dec):
 
 | # | Step | Browser (three.js) | Blender preview |
 |---|---|---|---|
@@ -49,6 +49,7 @@ The kit tests enforce triangle budgets per family:
 | street | 2.5k |
 | people | 4.5k |
 | trees | 21k |
+| trees_far | 1.5k |
 
 - **City-wide limits:** SPEC 12 still holds (60 fps on Medium with integrated graphics, under about 300 draw calls, under about 15 MB initial download).
 - **Before the full city:** lighter far-zoom LODs and instancing come in Phase 2.

@@ -2,9 +2,50 @@
 
 Updated at the end of every work session. Newest entries first.
 
+## Status: 23 Dec 2026, look step 4 (alpha masking)
+
+**Step 4 is ready for review. Stopped for the user's approval before step 5 (procedural textures).** Step 3 was approved on 23 Dec.
+
+### Done in step 4
+- **One sheet of 26 shapes, drawn by code when the game loads** (0.5 to 0.7 s in the cloud; no image files): twigs, fir needles, park railings, a gate, a picket fence, 4 snowflakes, lace, and 12 pictures for windows and shops. `npm run check:masks -- --png` draws it to `shots/masks/sheet.png`.
+- **Cut-out cards** (new material `M_Cutout`): flat pieces cut to a shape, with smooth edges, shadows of the same shape, rounded light and snow on whatever looks up.
+- **Trees:** the finest twigs and the fir needles are cards now (118k triangles for all 12 trees, before 141k). **12 light versions for zooming out** (`trees_far`): 310 to 1,376 triangles each, about 18 times lighter.
+- **Windows:** something real behind every pane, at its own depth, so it shifts as the view moves:
+  - homes: curtains, blinds, lace, cats, candles, little trees, lamps, paper stars
+  - shops: a display that fits the shop (cakes, toys, books, jars, flowers); cafes: chequered half curtains
+  - offices, halls (banks, library, cinema), and stained glass for the church
+- **Street pieces, 28 now (7 new):** iron fence and post, iron gate with brick piers and wreaths, picket fence and post, a lamp with a snowflake, a string of snowflakes across the street. The garland and every wreath are made of needles.
+
+### Found and fixed on the way
+- **House windows and shutters ran into doors** and into each other on 4 houses. They keep clear now, and a new kit test checks every building.
+- **Roof snow:** bare patches at ridges and dormers, dark corners, ridge ends poking out, and red flicker along the gables. Snow now goes over the ridge in one sheet and lies against the edge boards.
+- **Snow hidden inside** the library dome, the church pinnacles, the firehouse tower and the lamps lies on top of them now.
+- **Far-away cut-outs:** thin bars vanished, big twig cards were half white and half dark, and stray dots appeared at card edges. Measured against pictures drawn four times larger, the mean error fell from 3.7 to 1.5 (far trees), 2.2 to 1.3 (near trees) and 4.6 to 2.6 (gate).
+
+### Check results (23 Dec, cloud)
+- `npm run typecheck`, `npm run build` (check-dist OK, 1.01 MB) and `npm run check:blender` (54/54 compile; 46/46 kit tests) pass.
+- `npm run check:masks`: 26 shapes, 0 problems. `npm run check:gaps`: 115 models from 24 sides, 0 holes, 17 open on purpose.
+- `npm run verify-models -- --self-test`: 85 passed, 0 failed.
+- `npm run shoot` in dev and `--prod` at both sizes: 49 draw calls. All 21 catalogue pages at both sizes: 7 to 37 draw calls. Console clean everywhere.
+- All families together are 8.7 MB optimised, of the 15 MB budget.
+
+### Not verified, and honest notes
+- **FPS and shader compile time** are unmeasured (software WebGL). The window shader is the heaviest so far; Low keeps the rooms flat.
+- **Blender would show whole cards:** the shapes are cut out in the browser only. Nothing depends on Blender previews since 22 Dec.
+- **Rooms are dark on purpose:** their light comes with step 12.
+- **For step 6 (soft shadows):** tiny shadow dots along some snow folds, seen only when zoomed in far.
+- **For step 12 (post-processing):** smooth cut-out edges need a multisampled render target in the effect chain.
+
+### Tools
+- `npm run shoot` loads each view once for all sizes and stops drawing while it takes the picture: all pages at both sizes take 2 minutes instead of 5. The pictures are identical.
+- Each tool has its own Vite cache, so checks can run side by side.
+
+### Simplifications (temporary; each must be restored)
+None.
+
 ## Status: 22 Dec 2026, look step 3 (fractal trees with snow)
 
-**Step 3 is ready for review. Stopped for the user's approval before step 4 (alpha masking).** Step 2 was approved on 22 Dec.
+**Approved by the user on 23 Dec.** Step 2 was approved on 22 Dec.
 
 ### Done in step 3
 - **12 trees**, a new family `trees` in `blender/assets/catalogue.json`, each a separate asset (141k triangles in all, 1.84 MB optimised):
@@ -314,6 +355,9 @@ Then open http://localhost:5173/?dev. The FPS panel is at the top left.
 - **Laptop:** Windows with Blender 5.3.1. It runs every Blender build and does the real FPS testing.
 
 ## Decisions log
+- **23 Dec, cut-outs:** all shapes share one sheet drawn by code (`src/world/maskShapes.ts`, laid out in `blender/masks.json`), and all cards share one material. That keeps draw calls low and needs no image files. Edges use alpha test with alpha-to-coverage, never blending, so nothing needs sorting.
+- **23 Dec, windows are drawn, not modelled:** what stands behind the glass is worked out in the shader, so it costs no triangles. The swatch says what kind of room it is, the seed in `_WINDOW` picks the curtains and ornaments. `_WINDOW` itself is unchanged.
+- **23 Dec, the hero brownstone stays as it is:** it is the pipeline test asset, so it keeps its modelled wreath and its old geometry.
 - **22 Dec, first merge (user):** the user merged pull request 1 into `main` on GitHub, so `main` holds everything up to step 2. Step 3 is on the development branch only and needs a new pull request, which Claude opens only when asked.
 - **22 Dec, trees are real geometry:** every twig and its snow is modelled, so trees cast true branching shadows. Lighter far-zoom versions come with step 4 (cut-out cards).
 - **22 Dec, a gap check for every model:** `npm run check:gaps` is part of "done" from now on. A hole of up to 16 of 400 x 400 pixels is allowed, for slivers where two rounded pieces meet.
