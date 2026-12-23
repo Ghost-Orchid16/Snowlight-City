@@ -768,10 +768,11 @@ def snow_field(x0, x1, y0, y1, z, thickness, cell=0.35, seed=3, noise=0.22, edge
     return piece
 
 
-def snow_saddle(x0, x1, yc, z, length, pitch, thickness, cell=0.55, seed=3, noise=0.35, scale=1.2, edge=0.12, crest=0.3):
+def snow_saddle(x0, x1, yc, z, length, pitch, thickness, cell=0.55, seed=3, noise=0.35, scale=1.2, edge=0.12, crest=0.3, rim=0.032):
     """Snow over both slopes of a gable roof in one sheet, rounded where it goes over the ridge. The ridge
-    runs along x at (yc, z); each slope is `length` long and falls at `pitch` degrees. The snow runs
-    out to nothing at its edges. crest: how far down each slope the rounding reaches."""
+    runs along x at (yc, z); each slope is `length` long and falls at `pitch` degrees. The snow runs out
+    to nothing at the eaves; at both ends of the ridge it lies `rim` deep against the bargeboards.
+    crest: how far down each slope the rounding reaches."""
     a = math.radians(pitch)
     nx = max(2, int(math.ceil((x1 - x0) / cell)))
     rows = max(2, int(math.ceil((length - crest) / cell)))
@@ -780,8 +781,9 @@ def snow_saddle(x0, x1, yc, z, length, pitch, thickness, cell=0.55, seed=3, nois
     xs = [x0 + (x1 - x0) * i / nx for i in range(nx + 1)]
 
     def place(x, v):
-        deep = thickness * math.sqrt(_smoothstep(0.0, edge, min(x - x0, x1 - x)) * _smoothstep(0.0, edge, length - abs(v)))
-        deep *= 1.0 + noise * noise2(seed, x / scale, v / scale) + 0.5 * noise * noise2(seed + 5, x / 0.35, v / 0.35)
+        uneven = 1.0 + noise * noise2(seed, x / scale, v / scale) + 0.5 * noise * noise2(seed + 5, x / 0.35, v / 0.35)
+        deep = rim + (thickness * uneven - rim) * math.sqrt(_smoothstep(0.0, edge, min(x - x0, x1 - x)))
+        deep *= math.sqrt(_smoothstep(0.0, edge, length - abs(v)))
         tilt = a * max(-1.0, min(1.0, v / crest))
         return (x, yc + v * math.cos(a) + deep * math.sin(tilt), z - abs(v) * math.sin(a) + deep * math.cos(tilt)), deep
 

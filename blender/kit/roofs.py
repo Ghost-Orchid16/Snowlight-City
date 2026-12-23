@@ -118,7 +118,8 @@ def gable_roof(k, x0, x1, y0, y1, z_eave, pitch, *, swatch="shingle_grey", wall=
         k.put(shapes.prism(profile, xb - xa, frame, centered=False, smooth_angle=5.0), swatch)
         # Fascia board along the eave.
         k.put(cube((xa, min(y_e + s * 0.012, y_e - s * 0.04), z_e - 0.12), (xb, max(y_e + s * 0.012, y_e - s * 0.04), z_e + tv - 0.015), 0.0), trim)
-    k.put(cube((xa, yc - 0.07, z_ridge + tv - 0.04), (xb, yc + 0.07, z_ridge + tv + 0.06), 0.015), swatch)
+    if not snow:  # deep snow hides the ridge cap; only its ends would poke out
+        k.put(cube((xa, yc - 0.07, z_ridge + tv - 0.04), (xb, yc + 0.07, z_ridge + tv + 0.06), 0.015), swatch)
     # Gable ends and bargeboards.
     for end, x in ((0, x0), (1, x1)):
         outward = (-1.0 if end == 0 else 1.0, 0.0, 0.0)
@@ -138,7 +139,7 @@ def gable_roof(k, x0, x1, y0, y1, z_eave, pitch, *, swatch="shingle_grey", wall=
     length = (half + overhang) / math.cos(math.radians(pitch))
     xc = (x0 + x1) / 2.0
     hw = (xb - xa) / 2.0
-    k.snow(shapes.snow_saddle(xa + 0.03, xb - 0.03, yc, z_ridge + tv, length - 0.02, pitch, 0.16, seed=seed + 9))
+    k.snow(shapes.snow_saddle(xa + 0.01, xb - 0.01, yc, z_ridge + tv, length - 0.02, pitch, 0.16, seed=seed + 9))
     for s, turn in ((-1.0, 0.0), (1.0, 180.0)):
         with k.b.at(m_translate((xc, yc, z_ridge + tv)), m_rotate("z", turn), m_rotate("x", pitch)):
             lip = [(-hw + 0.08, -length + 0.06, 0.0), (hw - 0.08, -length + 0.06, 0.0)]
