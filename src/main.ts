@@ -48,13 +48,15 @@ import { applySurfaces, setSurfaceLevel } from './world/surfaces';
 import { swatchColor } from './world/palette';
 import { registerPlaceholders } from './world/placeholders';
 
-/** Read-only hook for automated screenshots (scripts/shoot.mjs) and the dev panel. */
+/** Hook for automated screenshots (scripts/shoot.mjs) and the dev panel. */
 export interface DebugHook {
   readonly ready: boolean;
   readonly frames: number;
   stats(): FrameStats;
   quality(): string;
   models(): Record<string, LoadedModel['source']>;
+  /** Stop drawing (the last frame stays on screen while its picture is taken), or go on. */
+  hold(on: boolean): void;
 }
 
 declare global {
@@ -216,25 +218,26 @@ async function boot(): Promise<void> {
     moon.position.copy(moon.target.position).add(new Vector3(-22, 30, 26).normalize().multiplyScalar(reach * 2.5));
     Object.assign(moon.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, far: reach * 6 });
     moon.shadow.camera.updateProjectionMatrix();
-    camera.aspect = window.innerWidth / Math.max(window.innerHeight, 1);
     camera.fov = 26;
     camera.updateProjectionMatrix();
     const closeUp = catalogue.item !== undefined;
     const angle = (name: string, fallback: number): number => (params.has(name) ? Number(params.get(name)) : fallback);
-    if (catalogue.detail) {
-      fitCamera(camera, items.map((item) => detailBox(item.box)), angle('yaw', -30), angle('pitch', 7), 0.0);
-    } else {
+    renderer.onResize((width, height) => {
+      if (catalogue.detail) {
+        fitCamera(camera, items.map((item) => detailBox(item.box)), angle('yaw', -30), angle('pitch', 7), 0.0);
+        return;
+      }
       const yaw = angle('yaw', overview ? -28 : closeUp ? -32 : -24);
       const pitch = angle('pitch', overview ? 24 : closeUp ? 12 : 16);
       fitCamera(camera, items.map((item) => item.box), yaw, pitch, overview ? 0.03 : 0.06);
-      if (!overview) labelItems(ui, camera, items, window.innerWidth, window.innerHeight);
-    }
+      if (!overview) labelItems(ui, camera, items, width, height);
+    });
   } else {
     scene.add(testAsset.root);
     // The ground sits under the model's display base, so the base's painted sides show.
     ground.position.y = Math.min(0, new Box3().setFromObject(testAsset.root).min.y) - 0.002;
   }
-  if (studio) studioBackdrop(scene, camera.position.distanceTo(moon.target.position));
+  if (studio) renderer.onResize(() => studioBackdrop(scene, camera.position.distanceTo(moon.target.position)));
 
   // --- Temporary Phase 0 label ------------------------------------------------------------
   const tag = document.createElement('header');
@@ -289,6 +292,7 @@ async function boot(): Promise<void> {
       stats: () => renderer.stats(),
       quality: () => qualitySetting,
       models: () => ({ ...sources }),
+      hold: (on) => (on ? loop.stop() : loop.start()),
     };
   }
 

@@ -136,6 +136,7 @@ export function detailBox(box: Box3): Box3 {
 
 /** Small name labels under each object (HTML, placed once: review cameras do not move). */
 export function labelItems(container: HTMLElement, camera: PerspectiveCamera, items: CatalogueItem[], width: number, height: number): void {
+  for (const old of container.querySelectorAll('.catalogue-label')) old.remove();
   for (const item of items) {
     const anchor = new Vector3((item.box.min.x + item.box.max.x) / 2, item.box.min.y, item.box.max.z).project(camera);
     const label = document.createElement('p');

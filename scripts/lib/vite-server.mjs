@@ -1,5 +1,5 @@
 // Start a Vite dev server or a production preview server programmatically (cloud tooling).
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -14,6 +14,8 @@ export async function startServer({ mode = 'dev', plugins = [] } = {}) {
     root: ROOT,
     configFile: join(ROOT, 'vite.config.ts'),
     logLevel: 'warn',
+    // One per tool: two tools that start together would otherwise rebuild the same cache under each other.
+    cacheDir: join(ROOT, '.cache', 'vite', basename(process.argv[1] ?? 'tool', '.mjs')),
     plugins,
   };
   if (mode === 'preview') {

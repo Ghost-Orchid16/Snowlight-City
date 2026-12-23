@@ -18,7 +18,7 @@ const DEFAULT_SIZES = '1366x768,1920x1080';
 const DRAW_CALL_BUDGET = 300;
 
 function parseArgs(argv) {
-  const args = { prod: false, draft: false, scale: 1, label: 'latest', query: '', views: ['default'], settleMs: 1500, jobs: 3, sizes: DEFAULT_SIZES };
+  const args = { prod: false, draft: false, scale: 1, label: 'latest', query: '', views: ['default'], settleMs: 600, jobs: 3, sizes: DEFAULT_SIZES };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--prod') args.prod = true;
@@ -43,8 +43,9 @@ const server = await startServer({ mode: args.prod ? 'preview' : 'dev', plugins:
 const browser = await launchChromium();
 const report = { mode: args.prod ? 'prod' : 'dev', draft: args.draft, url: server.url, shots: [], ok: true };
 
-async function shoot(viewport, view) {
-  const context = await browser.newContext({ viewport, deviceScaleFactor: args.scale });
+/** One view at every size. The page is loaded once: most of the time goes into compiling its shaders. */
+async function shoot(view, viewports) {
+  const context = await browser.newContext({ viewport: viewports[0], deviceScaleFactor: args.scale });
   const page = await context.newPage();
   const problems = collectProblems(page);
   const info = collectInfo(page);
@@ -55,22 +56,35 @@ async function shoot(viewport, view) {
   if (await page.$('.boot-error')) throw new Error(`${view}: ${problems.map((p) => p.text).join('\n')}`);
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(args.settleMs);
-  const stats = await page.evaluate(() => window.__snowlight.stats());
-  const models = await page.evaluate(() => window.__snowlight.models());
-  const name = `${viewport.width}x${viewport.height}${view === 'default' ? '' : `-${view}`}.png`;
-  await page.screenshot({ path: join(outDir, name) });
-  if (problems.length || stats.drawCalls > DRAW_CALL_BUDGET) report.ok = false;
+  const shots = [];
+  for (const viewport of viewports) {
+    if (shots.length) {
+      await page.setViewportSize(viewport);
+      const seen = await page.evaluate(() => window.__snowlight.frames);
+      await page.evaluate(() => window.__snowlight.hold(false));
+      await page.waitForFunction((n) => window.__snowlight.frames >= n + 2, seen, { timeout: 60_000 });
+    }
+    const stats = await page.evaluate(() => window.__snowlight.stats());
+    const models = await page.evaluate(() => window.__snowlight.models());
+    // Software WebGL needs most of a second per frame: without this the page would keep drawing all along.
+    await page.evaluate(() => window.__snowlight.hold(true));
+    const name = `${viewport.width}x${viewport.height}${view === 'default' ? '' : `-${view}`}.png`;
+    await page.screenshot({ path: join(outDir, name) });
+    const found = shots.flatMap((shot) => shot.problems).length;
+    if (problems.length || stats.drawCalls > DRAW_CALL_BUDGET) report.ok = false;
+    shots.push({
+      file: `shots/${args.label}/${name}`,
+      viewport,
+      view,
+      stats,
+      models,
+      problems: problems.slice(found),
+      ignoredEnvironmentNoise: problems.ignored.length,
+      info,
+    });
+  }
   await context.close();
-  return {
-    file: `shots/${args.label}/${name}`,
-    viewport,
-    view,
-    stats,
-    models,
-    problems: [...problems],
-    ignoredEnvironmentNoise: problems.ignored.length,
-    info,
-  };
+  return shots;
 }
 
 try {
@@ -78,20 +92,20 @@ try {
     const [width, height] = size.split('x').map(Number);
     return { width, height };
   });
-  const tasks = viewports.flatMap((viewport) => args.views.map((view) => ({ viewport, view })));
-  report.shots = new Array(tasks.length);
+  const done = new Array(args.views.length);
   let next = 0;
   const worker = async () => {
-    while (next < tasks.length) {
+    while (next < args.views.length) {
       const index = next;
       next += 1;
-      report.shots[index] = await shoot(tasks[index].viewport, tasks[index].view);
+      done[index] = await shoot(args.views[index], viewports);
     }
   };
   // Vite's first page load compiles the modules; let one page do that before the others join.
-  report.shots[0] = await shoot(tasks[0].viewport, tasks[0].view);
+  done[0] = await shoot(args.views[0], viewports);
   next = 1;
-  await Promise.all(Array.from({ length: Math.min(args.jobs, tasks.length) }, worker));
+  await Promise.all(Array.from({ length: Math.min(args.jobs, args.views.length) }, worker));
+  report.shots = done.flat();
 } finally {
   await browser.close();
   await server.close();
