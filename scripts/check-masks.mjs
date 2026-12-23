@@ -35,8 +35,12 @@ const share = (level, [x, y, w, h], channel) => {
   return passed / ((w >> level) * (h >> level));
 };
 
-for (const [name, { at, kind }] of Object.entries(tiles)) {
+/** The browser tells round shapes (twigs) from flat ones by how far down the sheet they are (masks.ts). */
+const band = Math.max(0, ...Object.values(tiles).map(({ round, at }) => (round ? at[1] + at[3] : 0)));
+
+for (const [name, { at, kind, round = false }] of Object.entries(tiles)) {
   const [x, y, w, h] = at;
+  if (round !== y < band) fail(name, round ? 'is round, so it must sit in the top rows' : 'is flat, so it must sit below all round shapes');
   for (const side of [w, h]) if (Math.log2(side) % 1 !== 0) fail(name, 'its sides must be powers of two');
   if (x % w || y % h || x + w > size || y + h > size) fail(name, 'it must sit on its own grid inside the sheet');
   for (let j = y; j < y + h; j += 1) {

@@ -1,11 +1,11 @@
 {
-  "about": "Where each cut-out shape sits on the mask sheet: [x, y, width, height] in texels, counted from the top left. src/world/maskShapes.ts draws the shapes at load, from code; the geometry kit (blender/kit/masks.py) reads the same rectangles to point its cards at them. cutout: alpha-tested on real geometry, rounded, and able to carry snow. picture: seen behind window glass (src/world/windows.ts), `metres` wide, in three palette colours. fabrics and stained: the colours curtains and church windows choose from.",
+  "about": "Where each cut-out shape sits on the mask sheet: [x, y, width, height] in texels, counted from the top left. src/world/maskShapes.ts draws the shapes at load, from code; the geometry kit (blender/kit/masks.py) reads the same rectangles to point its cards at them. cutout: alpha-tested on real geometry, rounded, and able to carry snow. round: made of round sticks (twigs), which look the same from every side; these fill the top rows. picture: seen behind window glass (src/world/windows.ts), `metres` wide, in three palette colours. fabrics and stained: the colours curtains and church windows choose from.",
   "size": 1024,
   "tiles": {
-    "twig_crooked": { "at": [0, 0, 256, 256], "kind": "cutout" },
-    "twig_open": { "at": [256, 0, 256, 256], "kind": "cutout" },
-    "twig_fine": { "at": [512, 0, 256, 256], "kind": "cutout" },
-    "crown": { "at": [768, 0, 256, 256], "kind": "cutout" },
+    "twig_crooked": { "at": [0, 0, 256, 256], "kind": "cutout", "round": true },
+    "twig_open": { "at": [256, 0, 256, 256], "kind": "cutout", "round": true },
+    "twig_fine": { "at": [512, 0, 256, 256], "kind": "cutout", "round": true },
+    "crown": { "at": [768, 0, 256, 256], "kind": "cutout", "round": true },
     "needles": { "at": [0, 256, 256, 256], "kind": "cutout" },
     "needles_snowy": { "at": [256, 256, 256, 256], "kind": "cutout" },
     "fence_iron": { "at": [512, 256, 512, 256], "kind": "cutout" },

@@ -16,6 +16,8 @@ export type TileKind = 'cutout' | 'picture';
 export interface MaskTile {
   readonly at: readonly number[];
   readonly kind: string;
+  /** Made of round sticks, so it looks the same from every side (see masks.ts). */
+  readonly round?: boolean;
 }
 
 export interface MaskLayout {
@@ -868,6 +870,14 @@ function restore(texels: Float32Array, channel: number, wanted: number): number 
   return 1;
 }
 
+/** Empty the first and last row of a cut-out, so that it never shows along the edge of the tile above or below it. */
+function hem(texels: Float32Array, w: number, h: number): Float32Array {
+  if (h < 16) return texels; // too small to spare a row, and too small to see
+  const out = texels.slice();
+  for (const y of [0, h - 1]) for (let x = 0; x < w; x += 1) out[4 * (y * w + x) + 1] = out[4 * (y * w + x) + 3] = 0;
+  return out;
+}
+
 /** Draw every shape of the layout, with mip levels made per tile so that neighbours never mix. */
 export function drawMasks(layout: MaskLayout): MaskLevel[] {
   const tiles = Object.entries(layout.tiles);
@@ -902,13 +912,14 @@ export function drawMasks(layout: MaskLayout): MaskLevel[] {
       const lw = w >> level;
       const lh = h >> level;
       if (level > 0) texels = halve(texels, lw * 2, lh * 2);
-      const gain = cutout && level > 0 ? [1, restore(texels, 1, solid), 1, restore(texels, 3, snowed)] : [1, 1, 1, 1];
+      const shown = cutout ? hem(texels, lw, lh) : texels;
+      const gain = cutout && level > 0 ? [1, restore(shown, 1, solid), 1, restore(shown, 3, snowed)] : [1, 1, 1, 1];
       const { data, width } = levels[level]!;
       for (let y = 0; y < lh; y += 1) {
         for (let x = 0; x < lw; x += 1) {
           const from = 4 * (y * lw + x);
           const to = 4 * (((top >> level) + y) * width + (left >> level) + x);
-          for (let c = 0; c < 4; c += 1) data[to + c] = Math.round(255 * clamp01(texels[from + c]! * gain[c]!));
+          for (let c = 0; c < 4; c += 1) data[to + c] = Math.round(255 * clamp01(shown[from + c]! * gain[c]!));
         }
       }
     }
