@@ -225,7 +225,7 @@ def firehouse(spec, palette):
     tc = ((tx0 + tx1) / 2.0, (ty0 + ty1) / 2.0)
     k.put(cube((tx0 - 0.25, ty0 - 0.25, 17.5), (tx1 + 0.25, ty1 + 0.25, 17.75), 0.02), stone)
     k.put(shapes.pyramid((tc[0], tc[1], 17.75), 3.6, 2.2), "roof_slate")
-    k.snow(shapes.lathe([(2.4, 0.05), (1.2, 1.05), (0.0, 2.25)], 4, (tc[0], tc[1], 17.75), phase=math.radians(45.0)))
+    k.snow(shapes.lathe([(2.48, 0.04), (2.52, 0.14), (1.42, 1.1), (0.2, 2.16), (0.0, 2.3)], 4, (tc[0], tc[1], 17.75), phase=math.radians(45.0)))
     k.put(shapes.cylinder((tc[0], tc[1], 19.9), 0.04, 3.2, segments=5), "steel")
     k.put(shapes.ellipsoid((tc[0], tc[1], 23.15), (0.08, 0.08, 0.08), 6, 4), "gold_trim")
     blocks = [(tx0, tx1, ty0, ty1), roofs.ac_unit(k, 2.0, 1.0, z_top - 0.1, seed=B.iseed + 4)]
@@ -314,7 +314,7 @@ def church(spec, palette):
         for sy in (ty0, ty1):
             px, py = sx * (tw / 2.0), sy
             k.put(shapes.pyramid((px, py, 19.4), 0.55, 1.3), trim)
-            k.snow(shapes.ellipsoid((px, py, 20.1), (0.12, 0.12, 0.25), 6, 4))
+            k.snow(shapes.lathe([(0.24, 0.52), (0.27, 0.57), (0.04, 1.33), (0.0, 1.38)], 4, (px, py, 19.4), phase=math.radians(45.0)))
     tcy = (ty0 + ty1) / 2.0
     k.put(shapes.lathe([(1.9, 0.0), (1.9, 0.25), (0.0, 10.5)], 8, (0.0, tcy, 19.4), phase=math.radians(22.5), smooth=False), spire_c)
     k.snow(shapes.lathe([(1.96, 0.28), (1.5, 2.6)], 8, (0.0, tcy, 19.4), phase=math.radians(22.5), smooth=False))
@@ -368,17 +368,16 @@ def library(spec, palette):
     # Drum and dome with a lantern.
     cy = 2.0
     roofs.flat_roof(k, x0, x1, y0 + 2.6, y1, z_top + 0.2, z_top + 0.46, wall=stone, coping=stone, thick=0.15,
-                    blocks=[(-2.1, 2.1, cy - 2.1, cy + 2.1)], seed=B.iseed + 5, coping_sides="", coping_snow=False)  # inside the round drum
+                    blocks=[(-2.1, 2.1, cy - 2.1, cy + 2.1)], seed=B.iseed + 5, coping_sides="", coping_snow=False, brimful=True)  # inside the round drum
     k.put(shapes.cylinder((0.0, cy, z_top + 0.2), 3.0, 2.2, segments=20), stone)
     k.put(shapes.torus((0.0, cy, z_top + 2.4), 3.05, 0.12, segments=20, sides=5), stone)
     dome = [(3.0, 0.0)] + [(3.0 * math.cos(a), 3.0 * math.sin(a) * 0.9) for a in [math.pi / 2 * i / 8 for i in range(1, 8)]] + [(0.0, 2.7)]
     k.put(shapes.lathe(dome, 20, (0.0, cy, z_top + 2.4)), dome_c)
-    snow_dome = [(2.6 * math.cos(a), 2.7 * math.sin(a) * 0.95 + 0.08) for a in [math.pi / 2 * i / 6 for i in range(2, 7)]]
-    k.snow(shapes.lathe(snow_dome, 20, (0.0, cy, z_top + 2.4), caps=(None, None)))
+    roofs.dome_snow(k, (0.0, cy, z_top + 2.4), 3.0, 2.7, seed=B.iseed + 8)
     k.put(shapes.cylinder((0.0, cy, z_top + 5.0), 0.55, 1.0, segments=10), stone)
     k.put(shapes.cone((0.0, cy, z_top + 6.0), 0.7, 0.9, segments=10), dome_c)
     k.put(shapes.ellipsoid((0.0, cy, z_top + 7.0), (0.12, 0.12, 0.12), 6, 4), "gold_trim")
-    k.snow(shapes.cone((0.0, cy, z_top + 6.05), 0.6, 0.7, segments=10))
+    k.snow(shapes.lathe([(0.52, 0.2), (0.57, 0.24), (0.3, 0.6), (0.05, 0.95)], 10, (0.0, cy, z_top + 6.0)))
     return B.finish()
 
 

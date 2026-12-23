@@ -710,6 +710,15 @@ def snow_sill(x0, x1, y_back, y_front, z, thickness, droop=0.03, seed=1, noise=0
                       sides=sides, step=step)
 
 
+def _bulge(i, j, deep):
+    """The two triangles of a grid cell, split along the diagonal where the snow lies deeper: so it bulges,
+    and no corner of a blanket is left lying flat on what is under it."""
+    a, b, c, d = (i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)
+    if deep(*a) + deep(*c) >= deep(*b) + deep(*d):
+        return (a, b, c), (a, c, d)
+    return (b, c, d), (b, d, a)
+
+
 def snow_field(x0, x1, y0, y1, z, thickness, cell=0.35, seed=3, noise=0.22, edges=None, drift=0.35, edge_width=None, shape=None, scale=0.9, skip=None):
     """A snow blanket over a rectangle, as a heightfield with rounded or drifted edges.
 
@@ -754,8 +763,40 @@ def snow_field(x0, x1, y0, y1, z, thickness, cell=0.35, seed=3, noise=0.22, edge
         for i in range(nx):
             if skip is not None and skip((xs[i] + xs[i + 1]) / 2.0, (ys[j] + ys[j + 1]) / 2.0):
                 continue
-            corners = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
-            piece.add_face([ids[b][a] for a, b in corners], [normal(a, b) for a, b in corners])
+            for corners in _bulge(i, j, lambda a, b: grid[b][a]):
+                piece.add_face([ids[b][a] for a, b in corners], [normal(a, b) for a, b in corners])
+    return piece
+
+
+def snow_saddle(x0, x1, yc, z, length, pitch, thickness, cell=0.55, seed=3, noise=0.35, scale=1.2, edge=0.12, crest=0.3):
+    """Snow over both slopes of a gable roof in one sheet, rounded where it goes over the ridge. The ridge
+    runs along x at (yc, z); each slope is `length` long and falls at `pitch` degrees. The snow runs
+    out to nothing at its edges. crest: how far down each slope the rounding reaches."""
+    a = math.radians(pitch)
+    nx = max(2, int(math.ceil((x1 - x0) / cell)))
+    rows = max(2, int(math.ceil((length - crest) / cell)))
+    down = [length - (length - crest) * j / rows for j in range(rows + 1)] + [0.4 * crest]
+    vs = [-v for v in down] + [0.0] + down[::-1]
+    xs = [x0 + (x1 - x0) * i / nx for i in range(nx + 1)]
+
+    def place(x, v):
+        deep = thickness * math.sqrt(_smoothstep(0.0, edge, min(x - x0, x1 - x)) * _smoothstep(0.0, edge, length - abs(v)))
+        deep *= 1.0 + noise * noise2(seed, x / scale, v / scale) + 0.5 * noise * noise2(seed + 5, x / 0.35, v / 0.35)
+        tilt = a * max(-1.0, min(1.0, v / crest))
+        return (x, yc + v * math.cos(a) + deep * math.sin(tilt), z - abs(v) * math.sin(a) + deep * math.cos(tilt)), deep
+
+    grid = [[place(x, v) for x in xs] for v in vs]
+    piece = Piece()
+    ids = [[piece.add_point(p) for p, _ in row] for row in grid]
+
+    def normal(i, j):
+        i0, i1, j0, j1 = max(0, i - 1), min(nx, i + 1), max(0, j - 1), min(len(vs) - 1, j + 1)
+        return v_norm(v_cross(v_sub(grid[j][i1][0], grid[j][i0][0]), v_sub(grid[j1][i][0], grid[j0][i][0])))
+
+    for j in range(len(vs) - 1):
+        for i in range(nx):
+            for corners in _bulge(i, j, lambda c, b: grid[b][c][1]):
+                piece.add_face([ids[b][c] for c, b in corners], [normal(c, b) for c, b in corners])
     return piece
 
 

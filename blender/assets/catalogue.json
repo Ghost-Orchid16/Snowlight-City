@@ -1206,6 +1206,59 @@
       "seed": 0.97
     },
     {
+      "id": "streetlight_snowflake",
+      "family": "street",
+      "archetype": "streetlight_snowflake",
+      "seed": 0.971,
+      "flake": "flake_star"
+    },
+    {
+      "id": "snowflake_span",
+      "family": "street",
+      "archetype": "snowflake_span",
+      "seed": 0.973,
+      "length": 12.0,
+      "height": 5.8
+    },
+    {
+      "id": "fence_iron",
+      "family": "street",
+      "archetype": "fence_iron",
+      "seed": 0.975,
+      "length": 4.0
+    },
+    {
+      "id": "fence_iron_post",
+      "family": "street",
+      "archetype": "fence_post",
+      "seed": 0.977,
+      "style": "iron"
+    },
+    {
+      "id": "gate_iron",
+      "family": "street",
+      "archetype": "gate_iron",
+      "seed": 0.979,
+      "brick": "brick_red",
+      "stone": "limestone"
+    },
+    {
+      "id": "fence_picket",
+      "family": "street",
+      "archetype": "fence_picket",
+      "seed": 0.981,
+      "length": 4.0,
+      "colour": "paint_white"
+    },
+    {
+      "id": "fence_picket_post",
+      "family": "street",
+      "archetype": "fence_post",
+      "seed": 0.983,
+      "style": "picket",
+      "colour": "paint_white"
+    },
+    {
       "id": "person_red_coat",
       "family": "people",
       "archetype": "person",

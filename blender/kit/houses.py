@@ -11,6 +11,8 @@ from .mesh import m_rotate, m_translate
 from .rowhouses import dormer
 from .shapes import box_between as cube
 
+SHUTTER = 0.25  # how wide each shutter is
+
 
 def _side_windows(block, side, floors_z, count, width, height):
     rects = []
@@ -22,6 +24,20 @@ def _side_windows(block, side, floors_z, count, width, height):
             block.hole(side, *rect)
             rects.append(rect)
     return rects
+
+
+def _clear_of_door(xs, door_x, shutter, lanterns):
+    """Move the windows outwards until their casings, or their shutters, stand clear of the door's own
+    surround, of the lanterns beside it and of each other."""
+    reach = 0.6 + shutter  # half a window, its casing and one shutter
+    placed = []
+    for side in (-1.0, 1.0):
+        nearest = 0.82 + (0.24 if lanterns else 0.06) + reach
+        for away in sorted(side * (xc - door_x) for xc in xs if side * (xc - door_x) > 0.0):
+            away = max(away, nearest)
+            placed.append(door_x + side * away)
+            nearest = away + 2.0 * reach + 0.06
+    return placed
 
 
 def house(spec, palette):
@@ -53,11 +69,11 @@ def house(spec, palette):
     cols = spec.get("columns", 4)
     span = w - 1.2
     xs = [x0 + 0.6 + span * (c + 0.5) / cols for c in range(cols)]
+    over_door = [xc for xc in xs if abs(xc - door_x) < 1.0]
+    beside = _clear_of_door([xc for xc in xs if xc not in over_door], door_x, SHUTTER if shutters else 0.0, porch_kind == "none")
     front = []
     for f, fz in enumerate(floors_z):
-        for xc in xs:
-            if f == 0 and abs(xc - door_x) < 1.0:
-                continue
+        for xc in sorted(beside + (over_door if f else [])):
             front.append((xc - 0.5, xc + 0.5, fz + 0.8, fz + 2.3))
     if spec.get("wing"):  # no windows where the wing stands
         front = [r for r in front if r[1] < x1 - 3.8 - 0.1]
@@ -83,7 +99,7 @@ def house(spec, palette):
     def cased_window(rect, seed, front=True):
         a, c, z0, z1 = rect
         parts.window(k, a, c, z0, z1, seed, recess=0.12, bars=bars if front else "1/1", sash_swatch=trim, reveal=trim,
-                     sill_swatch=trim, lintel="cap", lintel_swatch=trim, shutters=shutters if front else None,
+                     sill_swatch=trim, lintel="cap", lintel_swatch=trim, shutters=shutters if front else None, shutter_w=SHUTTER,
                      box=front and spec.get("boxes", False) and z0 < 2.0)
 
     with B.facade(main, "front"):

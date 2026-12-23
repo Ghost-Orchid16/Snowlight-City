@@ -60,7 +60,7 @@ class TestCards(unittest.TestCase):
                 (ax, ay), (bx, by), (cx, cy) = corners
                 self.assertGreater(abs((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)), 1e-7, "%s: a card shows its shape" % entry["id"])
                 used.add(home[0])
-        self.assertGreaterEqual(used, {"twig_crooked", "twig_open", "twig_fine", "crown", "needles", "needles_snowy"})
+        self.assertEqual(used, set(tiles), "every cut-out shape on the sheet is used by some model")
 
 
 if __name__ == "__main__":

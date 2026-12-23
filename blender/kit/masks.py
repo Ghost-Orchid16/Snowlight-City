@@ -39,6 +39,14 @@ def add(mesh_builder):
     mesh_builder.uv_layer(LAYER, (0.0, 0.0))
 
 
+def tidy(mesh):
+    """Drop the cut-out slot and its UV layer from a finished mesh that turned out to have no cards."""
+    if mesh.materials.index(MATERIAL) not in mesh.tri_material:
+        mesh.materials.remove(MATERIAL)
+        mesh.uv_order.remove(LAYER)
+        del mesh.uvs[LAYER]
+
+
 def card(k, rows, name, swatch, x0=0.0, x1=None, stops=None, bend=0.0):
     """Put a card into a kit: `rows` of points from the foot of the shape to its top, left to right.
     stops: how far up the shape each row lies (evenly by default). bend: tilts the normals towards the sky,

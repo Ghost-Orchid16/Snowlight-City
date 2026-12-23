@@ -5,7 +5,7 @@ windows and a canopy, and a stainless-steel railcar diner. Generic names only, n
 
 import math
 
-from . import letters, parts, roofs, shapes
+from . import letters, parts, roofs, shapes, trees
 from .building import PROFILES, Building
 from .mesh import m_rotate, m_translate
 from .shapes import box_between as cube
@@ -154,8 +154,9 @@ def cafe(spec, palette):
                 k.snow(shapes.ellipsoid((tx, ty, 2.28), (0.05, 0.05, 0.03), 6, 3))
         for px in (sx0 + 0.1, sx1 - 0.1):
             k.put(shapes.cylinder((px, -0.45, 0.0), 0.24, 0.45, segments=10), "terracotta")
-            k.put(shapes.cone((px, -0.45, 0.45), 0.26, 1.0, segments=8), "pine_green")
-            k.snow(shapes.cone((px, -0.45, 0.85), 0.16, 0.65, segments=8))
+            k.snow(shapes.ellipsoid((px, -0.45, 0.45), (0.225, 0.225, 0.05), 10, 4))
+            with k.b.at(m_translate((px, -0.45, 0.43))):
+                trees.light_fir(k, 1.35, [(0.06, 0.46), (0.42, 0.36), (0.85, 0.22), (1.22, 0.07)], 4, ("fir_green", "fir_light"), B.iseed + int(10 * px))
         posts = [(x0 + 0.3, -3.6), (x1 - 0.3, -3.6)]
         for px, py in posts:
             k.put(shapes.cylinder((px, py, 0.0), 0.04, 2.9, segments=6), IRON)

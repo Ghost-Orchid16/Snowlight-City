@@ -132,7 +132,8 @@
     { "name": "glass_toys", "hex": "#1B2238" },
     { "name": "glass_books", "hex": "#1B2238" },
     { "name": "glass_jars", "hex": "#1B2238" },
-    { "name": "glass_flowers", "hex": "#1B2238" }
+    { "name": "glass_flowers", "hex": "#1B2238" },
+    { "name": "bulb_ice", "hex": "#D3E8FF" }
   ],
   "surfaces": {
     "about": "Surface relief per swatch (look step 2), read by the browser shader (src/world/surfaces.ts): a procedural pattern, relief depth (0..1), pattern scale (1 = real size) and roughness. Swatches not listed are smooth. The pattern glass (look step 4, src/world/windows.ts) says what lies behind a pane instead: `behind` it is a home, a plain dark room, an office, a cafe with a chequered `cloth` (a fabric in masks.json), a hall, stained glass, or a shop with its `goods` (a picture in masks.json). Adding or changing entries here never moves a UV.",

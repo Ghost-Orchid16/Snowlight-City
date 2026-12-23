@@ -7,7 +7,7 @@ Blender space: metres, Z up, the front faces -Y, origin at the base centre of th
 
 from contextlib import contextmanager
 
-from . import parts, shapes
+from . import masks, parts, shapes
 from .mesh import Builder, Mesh, m_rotate, m_translate
 
 SIDES = ("front", "right", "back", "left")  # counter-clockwise seen from above
@@ -55,10 +55,11 @@ class Building:
         self.seed = float(spec["seed"])
         self.iseed = int(self.seed * 10007)
         self.colours = dict(spec.get("colours", {}))
-        self.mesh = Mesh(spec["id"], ["M_Palette", "M_Snow"])
+        self.mesh = Mesh(spec["id"], ["M_Palette", "M_Snow", masks.MATERIAL])
         self.b = Builder(self.mesh, palette)
         self.b.attribute("_WINDOW", "FLOAT2", (0.0, 0.0))
         self.b.uv_layer("UVWindow", (0.0, 0.0))
+        masks.add(self.b)
         self.b.paint("concrete")
         self.k = parts.Kit(self.b)
         self.blocks = []
@@ -168,5 +169,6 @@ class Building:
         return height
 
     def finish(self):
+        masks.tidy(self.mesh)
         self.mesh.check()
         return self.mesh

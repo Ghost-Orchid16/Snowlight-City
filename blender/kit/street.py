@@ -9,7 +9,7 @@ snow-depth system (SPEC 6) draws and clears it.
 
 import math
 
-from . import letters, parts, shapes
+from . import letters, masks, parts, shapes
 from .mesh import Builder, Mesh, m_rotate, m_translate
 from .shapes import box_between as cube
 
@@ -21,10 +21,11 @@ class Asset:
     def __init__(self, spec, palette):
         self.spec = spec
         self.seed = int(float(spec.get("seed", 0.5)) * 10007)
-        self.mesh = Mesh(spec["id"], ["M_Palette", "M_Snow"])
+        self.mesh = Mesh(spec["id"], ["M_Palette", "M_Snow", masks.MATERIAL])
         self.b = Builder(self.mesh, palette)
         self.b.attribute("_WINDOW", "FLOAT2", (0.0, 0.0))
         self.b.uv_layer("UVWindow", (0.0, 0.0))
+        masks.add(self.b)
         self.b.paint("concrete")
         self.k = parts.Kit(self.b)
         self.markers = []
@@ -33,6 +34,7 @@ class Asset:
         self.markers.append({"type": "bulb", "location": tuple(location)})
 
     def finish(self):
+        masks.tidy(self.mesh)
         self.mesh.check()
         return self.mesh, self.markers
 
@@ -45,8 +47,8 @@ def _post_base(k, swatch=IRON):
     k.snow(shapes.lathe([(0.23, 0.1), (0.17, 0.17), (0.12, 0.19)], 8, (0.0, 0.0, 0.0), phase=math.radians(22.5), caps=(None, None)))
 
 
-def streetlight_classic(spec, palette):
-    A = Asset(spec, palette)
+def classic_lamp(A):
+    """The tall post with a globe: the plain lamp that the dressed-up ones share."""
     k = A.k
     _post_base(k)
     k.put(shapes.lathe([(0.075, 0.0), (0.06, 2.75)], 10, (0.0, 0.0, 0.68), caps=(None, None)), IRON)
@@ -59,8 +61,14 @@ def streetlight_classic(spec, palette):
     k.put(shapes.lathe([(0.09, 0.0), (0.1, 0.05), (0.03, 0.18), (0.0, 0.2)], 10, (0.0, 0.0, 4.2)), IRON)
     k.put(shapes.ellipsoid((0.0, 0.0, 4.43), (0.035, 0.035, 0.035), 6, 4), IRON)
     k.snow(shapes.lathe([(0.12, 0.0), (0.09, 0.04), (0.0, 0.07)], 10, (0.0, 0.0, 4.25), caps=(None, None)))
-    k.snow(shapes.lathe([(0.15, 0.36), (0.08, 0.53), (0.0, 0.58)], 12, (0.0, 0.0, 3.61), caps=(None, None)))
+    k.snow(shapes.lathe([(0.18, 0.4), (0.2, 0.43), (0.18, 0.5), (0.1, 0.6)], 12, (0.0, 0.0, 3.61), caps=(None, None)))
     A.bulb((0.0, 0.0, 3.86))
+
+
+def streetlight_classic(spec, palette):
+    A = Asset(spec, palette)
+    k = A.k
+    classic_lamp(A)
     if spec.get("wreath"):
         parts.wreath(k, 0.0, -0.09, 2.45, 0.85)
     if spec.get("banner"):
@@ -89,7 +97,7 @@ def streetlight_twin(spec, palette):
                 k.put(cube((lx + cx - 0.015, cy - 0.015, 3.25), (lx + cx + 0.015, cy + 0.015, 3.62), 0.0, ("-z", "+z")), IRON)
         k.put(cube((lx - 0.15, -0.15, 3.2), (lx + 0.15, 0.15, 3.25), 0.0), IRON)
         k.put(shapes.pyramid((lx, 0.0, 3.62), 0.42, 0.16), IRON)
-        k.snow(shapes.lathe([(0.16, 0.02), (0.0, 0.12)], 4, (lx, 0.0, 3.66), phase=math.radians(45.0)))
+        k.snow(shapes.lathe([(0.28, 0.01), (0.27, 0.05), (0.04, 0.18), (0.0, 0.19)], 4, (lx, 0.0, 3.62), phase=math.radians(45.0)))
         A.bulb((lx, 0.0, 3.43))
     return A.finish()
 
@@ -118,7 +126,7 @@ def _kerb(k, x0, x1, y):
         k.put(cube((a, y - 0.15, ROAD - 0.02), (b, y + 0.15, 0.0), 0.02, ("-z",)), "granite_kerb")
 
 
-def _heap(t):
+def heap(t):
     """Cross-section of a shovelled bank: steeper on the side it was thrown from."""
     return math.sin(math.pi * t ** 0.8) ** 0.75 if 0.0 < t < 1.0 else 0.0
 
@@ -136,7 +144,7 @@ def _drift(t):
 SUNK = 0.025  # snow dips this far under the paving at its edges, so it ends in a smooth line
 
 
-def _bank(k, x0, x1, y0, y1, height, section, seed, fade=(False, False), step=0.17, rows=6, bend=None):
+def bank(k, x0, x1, y0, y1, height, section, seed, fade=(False, False), step=0.17, rows=6, bend=None):
     """A bank of shovelled snow along x over the strip (y0, y1), lying on z = 0. At its ends every bank
     has the same plain section, so modules of any seed join up, and the ends are closed, so any module
     can also be the last one. fade: which ends (x0, x1) run out to nothing instead.
@@ -242,8 +250,8 @@ def pavement_straight(spec, palette):
             a, c = x0 + L * i / cols, ya + (D - 0.3) * j / rows
             k.put(cube((a + JOINT, c + JOINT, -0.04), (a + L / cols - JOINT, c + (D - 0.3) / rows - JOINT, 0.0), 0.008, ("-z",)), "concrete_light")
     _kerb(k, x0, x1, y0 + 0.15)
-    _bank(k, x0, x1, y0 + 0.05, y0 + 0.85, 0.24, _heap, A.seed)
-    _bank(k, x0, x1, y1 - 0.34, y1, 0.11, _drift, A.seed + 3, step=0.25, rows=3)
+    bank(k, x0, x1, y0 + 0.05, y0 + 0.85, 0.24, heap, A.seed)
+    bank(k, x0, x1, y1 - 0.34, y1, 0.11, _drift, A.seed + 3, step=0.25, rows=3)
     _spill(k, [(x0 + 0.85, y0 + 0.86, 0.36), (x0 + 2.75, y0 + 0.88, 0.28), (x0 + 1.9, y1 - 0.33, 0.24)], A.seed + 7)
     return A.finish()
 
@@ -281,10 +289,10 @@ def pavement_corner(spec, palette):
     with k.b.at(m_rotate("z", -90.0)):
         _kerb(k, -h, h - R, -h + 0.15)
     # The heap at the bend, and the banks of the two streets running out before the crossings.
-    _bank(k, -1.1, 1.1, 0.05, 1.16, 0.44, _mound, A.seed, fade=(True, True), step=0.14, rows=9, bend=(cx, cy, R))
-    _bank(k, h - 0.95, h, -h + 0.05, -h + 0.85, 0.24, _heap, A.seed + 1, fade=(True, False))
+    bank(k, -1.1, 1.1, 0.05, 1.16, 0.44, _mound, A.seed, fade=(True, True), step=0.14, rows=9, bend=(cx, cy, R))
+    bank(k, h - 0.95, h, -h + 0.05, -h + 0.85, 0.24, heap, A.seed + 1, fade=(True, False))
     with k.b.at(m_rotate("z", -90.0)):
-        _bank(k, -h, -h + 0.95, -h + 0.05, -h + 0.85, 0.24, _heap, A.seed + 2, fade=(False, True))
+        bank(k, -h, -h + 0.95, -h + 0.05, -h + 0.85, 0.24, heap, A.seed + 2, fade=(False, True))
     _spill(k, [(cx - 0.2, cy - 0.05, 0.3), (0.95, 0.8, 0.24)], A.seed + 7)
     return A.finish()
 
@@ -472,7 +480,16 @@ def garland_span(spec, palette):
         t = i / float(n)
         pts.append((-L / 2.0 + L * t, 0.0, h - sag * 4.0 * t * (1.0 - t)))
     radii = [0.09 + 0.025 * shapes.noise1(A.seed, i * 0.9) for i in range(n + 1)]
-    k.put(shapes.tube(pts, 0.09, segments=6, radii=radii), "garland_green")
+    k.put(shapes.tube(pts, 0.04, segments=4, radii=[0.42 * r for r in radii]), "fir_core")
+    count = 6 * n
+    for i in range(count):  # sprigs that overlap along the wire and stand out from it all round, like a brush
+        t = (i + 0.5) / count
+        turn = 2.4 * i + 0.8 * parts.rand(A.seed, i)
+        out = 0.22 + 0.14 * parts.rand(A.seed + 2, i)
+        foot = (-L / 2.0 + L * t, 0.0, h - sag * 4.0 * t * (1.0 - t))
+        heading = (1.0 if i % 2 else -1.0, out * math.cos(turn), out * math.sin(turn))
+        masks.folded(k, foot, heading, 0.42 + 0.14 * parts.rand(A.seed + 1, i), 0.4, "needles",
+                     "fir_light" if i % 3 == 0 else "fir_green", roll=turn, fold=30.0, mirror=i % 4 > 1, bend=0.8)
     for i in range(3, n - 1, 5):
         x, y, z = pts[i]
         with k.b.using(swatch="awning_red"):
@@ -485,7 +502,6 @@ def garland_span(spec, palette):
             continue
         x, y, z = pts[i]
         k.put(shapes.ellipsoid((x, 0.0, z - 0.13), (0.035, 0.035, 0.05), 4, 3), spec.get("bulb", "bulb_warm"))
-    k.snow(shapes.tube([(p[0], p[1], p[2] + 0.08) for p in pts[1:-1]], 0.05, segments=5))
     for x in (-L / 2.0, L / 2.0):
         k.put(cube((x - 0.05, -0.05, h - 0.1), (x + 0.05, 0.05, h + 0.1), 0.0), IRON)
     return A.finish()

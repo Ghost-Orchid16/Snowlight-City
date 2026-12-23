@@ -1,6 +1,6 @@
 """Tests for the asset catalogue (blender/assets/catalogue.json): every building, street piece and
 person builds; origins, budgets and face orientation; snow the right way up; window glass and seeds;
-people's six pivoted parts; paving that shows and joins up; lamp markers; one GLB per family with markers parented to their objects. Standard library only.
+people's six pivoted parts; paving that shows and joins up; windows that keep clear of doors; lamp markers; one GLB per family with markers parented to their objects. Standard library only.
 
     python3 -m unittest discover -s blender/kit/tests -t blender
 """
@@ -11,7 +11,7 @@ import struct
 import tempfile
 import unittest
 
-from kit import catalogue, people
+from kit import catalogue, parts, people
 from kit.glb import to_gltf, write_glb
 from kit.mesh import Builder, v_cross, v_dot, v_len, v_norm, v_sub
 from kit.palette import Palette
@@ -180,17 +180,48 @@ class TestCatalogue(unittest.TestCase):
             self.assertEqual(seen, set(pivots), entry["id"])
 
     def test_lamp_markers(self):
-        lamps = [b for b in by_family("street") if b[0]["archetype"].startswith("streetlight") or b[0]["archetype"] == "wall_lantern"]
+        lamps = [b for b in by_family("street") if b[0]["archetype"].startswith("streetlight") or b[0]["archetype"] in ("wall_lantern", "gate_iron")]
         self.assertGreaterEqual(len(lamps), 4)
         for entry, mesh, markers in lamps:
             self.assertTrue(markers, entry["id"])
             lit = [mesh.positions[i] for t, tri in enumerate(mesh.triangles) if mesh.tri_swatch[t] == "lamp_gold" for i in tri]
             for marker in markers:
                 self.assertEqual(marker["type"], "bulb")
+                near = [p for p in lit if abs(p[0] - marker["location"][0]) < 0.6]  # its own lamp, where there are two
                 for axis in range(3):
-                    lo = min(p[axis] for p in lit) - 0.05
-                    hi = max(p[axis] for p in lit) + 0.05
+                    lo = min(p[axis] for p in near) - 0.05
+                    hi = max(p[axis] for p in near) + 0.05
                     self.assertTrue(lo <= marker["location"][axis] <= hi, "%s: bulb marker inside its lamp" % entry["id"])
+
+    def test_windows_and_doors_keep_clear(self):
+        """Casings and shutters never run into a neighbour or into a door and its surround."""
+        openings = []
+        real = parts.window, parts.door
+
+        def window(k, x0, x1, z0, z1, seed, **options):
+            side = 0.09 if options.get("lintel", "flat") == "cap" else 0.0
+            if options.get("shutters"):
+                wide = options.get("shutter_w")
+                side = 0.1 + (0.5 * (x1 - x0) if wide is None else wide)
+            openings.append((repr(k.b._stack), "window", x0 - side, x1 + side, z0, z1))
+            return real[0](k, x0, x1, z0, z1, seed, **options)
+
+        def door(k, x0, x1, z0, z1, *args, **options):
+            side = 0.32 if options.get("surround") in ("pediment", "pilasters", "hood") else 0.0
+            openings.append((repr(k.b._stack), "door", x0 - side, x1 + side, z0, z1))
+            return real[1](k, x0, x1, z0, z1, *args, **options)
+
+        parts.window, parts.door = window, door
+        try:
+            for entry, _, _ in by_family(*BUILDING_FAMILIES):
+                openings.clear()
+                catalogue.build_asset(entry, PALETTE)
+                for i, (wall, kind, a0, a1, c0, c1) in enumerate(openings):
+                    for other, kind2, b0, b1, d0, d1 in openings[i + 1:]:
+                        if wall == other and min(c1, d1) - max(c0, d0) > 0.05:
+                            self.assertLess(min(a1, b1) - max(a0, b0), 0.001, "%s: a %s runs into a %s" % (entry["id"], kind, kind2))
+        finally:
+            parts.window, parts.door = real
 
     def test_family_glb_parents_markers(self):
         meshes, markers = catalogue.build_family(CATALOGUE, "street", PALETTE)

@@ -66,12 +66,18 @@ for (const [name, { at, kind }] of Object.entries(tiles)) {
 if (process.argv.includes('--png')) {
   const out = join(ROOT, 'shots', 'masks');
   mkdirSync(out, { recursive: true });
-  const INK = { needles: [47, 122, 85], needles_snowy: [47, 122, 85], fence_picket: [244, 241, 234] };
+  const { swatches } = JSON.parse(readFileSync(join(ROOT, 'blender', 'palette.json'), 'utf8'));
+  const ink = (name) => {
+    const { hex } = swatches.find((swatch) => swatch.name === name);
+    return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  };
+  const WOOD = { needles: ink('fir_green'), needles_snowy: ink('fir_green'), fence_picket: ink('paint_white') };
   const flat = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
   levels.slice(0, 5).forEach(({ width, data }, level) => {
     const rgba = new Uint8Array(width * width * 4);
-    for (const [name, { at, kind }] of Object.entries(tiles)) {
+    for (const [name, { at, kind, colours }] of Object.entries(tiles)) {
       const [x, y, w, h] = at.map((v) => v >> level);
+      const [main, second, third] = (colours ?? []).map(ink);
       for (let j = y; j < y + h; j += 1) {
         for (let i = x; i < x + w; i += 1) {
           const o = 4 * (j * width + i);
@@ -81,11 +87,11 @@ if (process.argv.includes('--png')) {
           if (kind === 'cutout') {
             const up = (b - 0.5) * 2;
             const lit = 0.75 + 0.35 * up;
-            colour = flat(colour, (INK[name] ?? [50, 38, 30]).map((v) => v * lit), cover(g));
+            colour = flat(colour, (WOOD[name] ?? [50, 38, 30]).map((v) => v * lit), cover(g));
             const snow = name.startsWith('flake') ? cover(g) : cover(a) * Math.min(1, Math.max(0, (up - 0.05) * 5));
             colour = flat(colour, [236, 242, 250], snow);
           } else {
-            const paint = flat(flat([188, 74, 52], [60, 110, 96], r), [255, 205, 110], b).map((v) => v * Math.min(1.4, a * 1.4));
+            const paint = flat(flat(main, second, r), third, b).map((v) => v * Math.min(1.4, a * 1.4));
             colour = flat(colour, paint, cover(g));
           }
           for (let c = 0; c < 3; c += 1) rgba[o + c] = Math.min(255, Math.max(0, colour[c]));

@@ -11,7 +11,7 @@ Snow goes in material slot 1; window glass carries _WINDOW = (1, seed) and the U
 import math
 from contextlib import contextmanager
 
-from . import letters, shapes
+from . import letters, masks, shapes
 from .mesh import m_rotate, m_translate
 from .shapes import box_between as cube
 
@@ -125,15 +125,34 @@ def pilaster(k, x0, x1, z0, z1, proj, swatch, cap=True):
         k.put(cube((x0 - 0.03, -proj - 0.03, z1 - 0.12), (x1 + 0.03, 0.0, z1), 0.015, ("+y",)), swatch)
 
 
+def _sprig(k, foot, heading, length, i, tone="fir_green"):
+    """One cut-out sprig of needles that lies flat in the plane of `heading` and x."""
+    masks.folded(k, foot, heading, length, 0.72 * length, "needles", tone, roll=0.35 * (rand(7, i) - 0.5), fold=16.0, mirror=i % 2 == 1, bend=0.8)
+
+
 def wreath(k, x, y, z, size=1.0):
-    """A lumpy evergreen wreath with a red bow, hung facing -y."""
-    bump = lambda i, j: 1.0 + 0.28 * shapes.noise2(17, i * 0.9, j * 1.3)
-    with k.b.at(m_translate((x, y, z)), m_rotate("x", 90.0)):
-        k.put(shapes.torus((0.0, 0.0, 0.0), 0.22 * size, 0.075 * size, segments=16, sides=6, scale=(1.0, 1.0, 0.75), bump=bump), "garland_green")
+    """An evergreen wreath with a red bow, berries and gold baubles, hung facing -y. Its needles are
+    cut-out cards: two rounds of sprigs, one leaning outwards and one leaning in."""
+    ring = 0.22 * size
+    with k.b.at(m_translate((x, y, z)), m_rotate("x", 90.0)):  # here z comes out of the wall
+        k.put(shapes.torus((0.0, 0.0, 0.0), ring, 0.05 * size, segments=12, sides=4, scale=(1.0, 1.0, 0.85)), "fir_core")
+        for count, lean, length, height, tone in ((14, 0.55, 0.21, 0.012, "fir_green"), (12, -0.45, 0.17, 0.03, "fir_light"), (12, 0.1, 0.18, 0.045, "fir_green")):
+            for i in range(count):
+                a = 2.0 * math.pi * (i + 0.6 * rand(count, i)) / count
+                out, on = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
+                c, s = math.cos(lean), math.sin(lean)
+                heading = (on[0] * c + out[0] * s, on[1] * c + out[1] * s, 0.12)
+                _sprig(k, (ring * out[0], ring * out[1], height * size), heading, length * size * (0.9 + 0.25 * rand(count + 3, i)), i, tone)
+        for i in range(6):
+            a = math.pi * (0.3 + i / 3.0)
+            spot = (ring * math.cos(a) * (1.0 + 0.1 * (-1) ** i), ring * math.sin(a) * (1.0 + 0.1 * (-1) ** i), 0.075 * size)
+            k.put(shapes.ellipsoid(spot, (0.023 * size,) * 3, 5, 3), "gold_trim" if i % 2 else "door_red")
     with k.b.using(swatch="awning_red"):
         for s in (-1.0, 1.0):
-            k.b.add(shapes.ellipsoid((x + s * 0.065 * size, y - 0.05, z - 0.21 * size), (0.06 * size, 0.025, 0.04 * size), 6, 4))
-        k.b.add(shapes.ellipsoid((x, y - 0.06, z - 0.215 * size), (0.028 * size, 0.025, 0.028 * size), 6, 4))
+            k.b.add(shapes.ellipsoid((x + s * 0.07 * size, y - 0.09 * size, z - 0.2 * size), (0.066 * size, 0.026 * size, 0.045 * size), 6, 4))
+            k.b.add(shapes.tube([(x, y - 0.085 * size, z - 0.21 * size), (x + s * 0.035 * size, y - 0.095 * size, z - 0.28 * size),
+                                 (x + s * 0.06 * size, y - 0.085 * size, z - 0.37 * size)], 0.016 * size, segments=4))
+        k.b.add(shapes.ellipsoid((x, y - 0.1 * size, z - 0.205 * size), (0.028 * size, 0.026 * size, 0.03 * size), 6, 4))
 
 
 def wall_lantern(k, x, z, swatch="iron_black"):
@@ -259,8 +278,9 @@ def window_box(k, x0, x1, z_top, seed):
     count = max(2, int((x1 - x0) / 0.2))
     for i in range(count):
         x = x0 + 0.08 + (x1 - x0 - 0.16) * (i + 0.5) / count
-        r = 0.07 + 0.03 * rand(seed, i)
-        k.put(shapes.ellipsoid((x, -0.21, z_top + 0.02), (r, 0.075, 0.08 + 0.03 * rand(seed + 1, i)), 6, 4), "garland_green")
+        for j, (lean, out) in enumerate(((-0.55, -0.75), (0.6, -0.6), (0.05, -0.2))):
+            n = seed + 5 * i + j
+            _sprig(k, (x, -0.21, z_top + 0.01), (lean + 0.3 * (rand(n, 1) - 0.5), out, 0.62), 0.24 + 0.08 * rand(n, 2), n, "fir_green" if j else "fir_light")
     k.snow(shapes.snow_sill(x0 + 0.02, x1 - 0.02, -0.12, -0.3, z_top + 0.07, 0.05, droop=0.02, seed=seed + 9, **LEDGE))
 
 
@@ -350,7 +370,7 @@ def door(k, x0, x1, z0, z1, *, colour="door_red", wall="brick_red", recess=0.22,
         k.put(shapes.ellipsoid((kx, y - 0.075, z0 + 1.0), (0.028, 0.028, 0.028), 6, 4), knob)
     xm = (x0 + x1) / 2.0
     if wreath_on:
-        wreath(k, xm, y - 0.08, z0 + 1.55 if not glazed else top - 0.45, 0.9)
+        wreath(k, xm, y - 0.08, z0 + 1.55, 0.9)
     if surround == "casing":
         with k.b.using(swatch=surround_swatch):
             k.b.add(cube((x0 - 0.12, -0.035, z0), (x0, 0.0, z1 + 0.12), 0.0, ("+y", "-z")))

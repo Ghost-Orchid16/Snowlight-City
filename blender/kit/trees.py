@@ -384,9 +384,9 @@ def _crotch_snow(k, skeleton, b, index, seed):
         _cushion(k, (top[0], top[1], top[2] + 0.45 * r), (1.75 * r, 1.75 * r, 0.95 * r), seed + 9)
 
 
-def _drift(k, radius, height, seed, far=False):
+def drift(k, radius, height, seed, far=False, segments=28):
     """A soft round drift at the foot of a tree, running out to nothing along a wavy edge."""
-    segments = 12 if far else 28
+    segments = 12 if far else segments
     dice, rings = Dice(seed), []
     waves = [(n, size, dice(0.0, 2.0 * math.pi)) for n, size in ((2, 0.09), (3, 0.07), (5, 0.03))]
     for x in (1.0, 0.6) if far else (1.0, 0.9, 0.64, 0.36, 0.13):
@@ -522,7 +522,7 @@ def tree(spec, palette):
         _guard(k, seed=seed + 5, far=far)
     else:
         r = SPECIES[spec["species"]]["radius"] * scale
-        _drift(k, max(0.5, r * 4.4 + 0.25 * stems), 0.12 + 0.2 * r, seed + 5, far)
+        drift(k, max(0.5, r * 4.4 + 0.25 * stems), 0.12 + 0.2 * r, seed + 5, far)
     if spec.get("stake"):
         h = 1.25
         k.put(shapes.cylinder((0.2, 0.02, 0.0), 0.028, h, segments=6, caps=(None, "flat")), "wood_brown")
@@ -554,7 +554,7 @@ def shrub(spec, palette):
     for i, p in enumerate(forks[1::2]):
         r = scale * dice(0.14, 0.2)
         _cushion(k, tuple(m + (q - m) * 0.8 for m, q in zip(middle, p)), (r, 0.95 * r, 0.55 * r), seed + i + 1, 5 if far else 9)
-    _drift(k, 0.62 * scale, 0.14, seed + 5, far)
+    drift(k, 0.62 * scale, 0.14, seed + 5, far)
     mesh.check()
     return mesh
 
@@ -666,8 +666,9 @@ def _foliage(k, z, radius, drop, rise, neck_radius, seed, swatch):
     k.put(shapes.loft([hem, middle, neck], closed=True, caps=((0.0, 0.0, z - 0.25 * drop), None)), swatch)
 
 
-def _far_fir(k, height, levels, tiers, greens, seed):
-    """A conifer from afar: tiers of snowy cut-out fronds that hang over each other round a dark core.
+def light_fir(k, height, levels, tiers, greens, seed):
+    """A small conifer, or one seen from afar: tiers of snowy cut-out fronds that hang over each other
+    round a dark core.
     Returns points near their tips, for lights."""
     dice, ends = Dice(seed), []
     k.put(shapes.lathe([(0.3 * levels[0][1], levels[0][0]), (0.03, 0.95 * height)], 6, (0.0, 0.0, 0.0), caps=("flat", None)), "fir_core")
@@ -713,7 +714,7 @@ def fir(spec, palette):
         levels.append((skirt + (0.93 * height - skirt) * (1.0 - (1.0 - x) ** 1.32), radius * (0.93 * (1.0 - x) ** 0.92 + 0.07)))
     levels.append((0.95 * height, 0.05 * radius))
     if far:
-        ends = _far_fir(k, height, levels, max(6, int(round(0.7 * tiers))), greens, seed)
+        ends = light_fir(k, height, levels, max(6, int(round(0.7 * tiers))), greens, seed)
     for i, (z, length) in enumerate(levels[:-1]):
         if far:
             break
@@ -749,6 +750,6 @@ def fir(spec, palette):
                 placed.append(p)
         for i, p in enumerate(placed):
             _bulb(k, (p[0], p[1], p[2] + 0.012), spec["lights"][i % len(spec["lights"])], 1.8 if far else 1.25, far)
-    _drift(k, 0.55 * radius + 0.3, 0.1 + 0.05 * scale, seed + 5, far)
+    drift(k, 0.55 * radius + 0.3, 0.1 + 0.05 * scale, seed + 5, far)
     mesh.check()
     return mesh

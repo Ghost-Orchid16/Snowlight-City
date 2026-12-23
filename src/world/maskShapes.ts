@@ -110,9 +110,23 @@ class Sheet {
     });
   }
 
-  /** A lump of snow that lies on the shape without being part of it. */
-  lump(cx: number, cy: number, radius: number): void {
+  /** A flat board with rounded edges, over whatever is there. */
+  board(shape: Shape, edge: number): void {
+    this.each(shape.box, 2 * EDGE, (i, x, y) => {
+      const d = shape.at(x, y);
+      if (d > this.core[i]!) this.core[i] = d;
+      if (d < -EDGE) return;
+      const lean = (LEAN * clamp01(1 - d / edge)) / 0.5;
+      this.r[i] = 0.5 + lean * (shape.at(x - 0.5, y) - shape.at(x + 0.5, y)) * 0.5;
+      this.b[i] = 0.5 + lean * (shape.at(x, y - 0.5) - shape.at(x, y + 0.5)) * 0.5;
+      this.lead[i] = 0; // a lump of snow may still lie on it
+    });
+  }
+
+  /** A lump of snow that lies on the shape without being part of it. cap: only its upper half, on a tip. */
+  lump(cx: number, cy: number, radius: number, cap = false): void {
     this.each([cx, cy, cx, cy], radius + 2 * EDGE, (i, x, y) => {
+      if (cap && y < cy) return;
       const from = Math.hypot(x - cx, y - cy);
       if (radius - from > this.top[i]!) this.top[i] = radius - from;
       this.turn(i, x - cx, y - cy, from, radius);
@@ -454,14 +468,20 @@ function ironGate(sheet: Sheet): void {
   for (let i = 0; i < 9; i += 1) sheet.ring(lerp(hinge, meet, (i + 0.5) / 9), 144, 8.6, 1.5, 1.2);
 }
 
-/** A white picket fence that runs on sideways: six pickets to the tile. */
+/**
+ * A white picket fence that runs on sideways: six pickets to the tile, nailed up by hand. (Being a little
+ * uneven also keeps its weight from afar, where equal pickets would all turn solid at once.)
+ */
 function picketFence(sheet: Sheet): void {
   const { w } = sheet;
-  for (const y of [34, 90]) sheet.stick(-7, y, 3.6, w + 7, y, 3.6, 2.4);
+  const rnd = random(47);
   for (let i = 0; i < 6; i += 1) {
-    const x = ((i + 0.5) * w) / 6;
-    sheet.stick(x, 4, 5.4, x, 102, 5.4, 0);
-    sheet.stick(x, 102, 5.4, x, 113, 1, 2);
+    const x = ((i + 0.5) * w) / 6 + 1.8 * (rnd() - 0.5);
+    const half = 5.7 + 0.9 * (rnd() - 0.5);
+    const top = 112.6 + 2.4 * (rnd() - 0.5);
+    const lean = 1.2 * (rnd() - 0.5);
+    sheet.board(polygon([[x - half, 4], [x + half, 4], [x + half + lean, top - 13], [x + lean, top], [x - half + lean, top - 13]]), 2.2);
+    sheet.lump(x + lean, top - 4.4, 4.6, true);
   }
 }
 
