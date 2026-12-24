@@ -11,12 +11,13 @@ npm run draft                          # build every family into .cache/draft/ (
 npm run draft -- --only trees,street   # or only some
 npm run check:blender                  # every script compiles, and the kit's tests pass
 npm run check:masks                    # the cut-out shapes are whole at every size (-- --png draws them)
+npm run check:textures                 # every colour has a finish, and the noise has no seams (-- --png draws it)
 npm run check:gaps                     # no model has a see-through hole
 npm run shoot -- --draft --views cat-trees-0,cat-trees-1-0-d --query "yaw=45&pitch=55"
 ```
 
-- **Views:** `cat-<family>-<page>` is a lineup of 6, `cat-<family>-<page>-<item>` one asset, and `-d` after that a close-up. `cat-all-0` shows all 50 buildings.
-- **Query options:** `yaw=` and `pitch=` turn the view (45 and 55 are the game's angles), `night` uses the night light, `quality=high` the best surfaces, `flat` no surface relief, `clay` no colour.
+- **Views:** `cat-<family>-<page>` is a lineup of 6, `cat-<family>-<page>-<item>` one asset, and `-d` after that a close-up. `cat-all-0` shows all 50 buildings, and `cat-samples-0` to `cat-samples-5` one sample of every finish.
+- **Query options:** `yaw=` and `pitch=` turn the view (45 and 55 are the game's angles), `fov=` changes the lens, `night` uses the night light, `quality=high` the best surfaces, `flat` plain colours without relief or textures, `clay` no colour.
 - **`shoot` options:** `--sizes 1920x1080`, `--scale 2` (sharp pictures for people), `--jobs 4`, `--label name`. Pictures go to `shots/<label>/`.
 - **A hole found?** `npm run check:gaps -- --only shops --show diner_holly@13,32,3` saves that view to `shots/gaps/` with the hole in red.
 
@@ -41,6 +42,16 @@ A card is a flat piece whose outline comes from a sheet of shapes: twigs, needle
 - **Snow and light:** the browser (`src/world/masks.ts`) rounds the shape and lays snow on whatever looks up. Shapes marked `"round": true` (twigs) must fill the top rows of the sheet.
 - **A new shape:** add its rectangle to `masks.json` and its drawing to `DRAW` in `maskShapes.ts`, then run `npm run check:masks -- --png` and look at `shots/masks/sheet.png`.
 - **Blender shows whole cards.** Only the browser cuts them out.
+
+### Finishes (what a colour is made of)
+
+`surfaces` in `palette.json` gives every colour a pattern (`swatches`) and every pattern a recipe (`recipes`). The browser draws them from code, so a change shows at once, without building the models again. There are no image files.
+- **Where:** `src/world/noise.ts` draws the sheet of noise that everything is mixed from, `surfaceShader.ts` the finishes, `snow.ts` the snow, `roads.ts` asphalt and slush.
+- **A new colour:** append it to `swatches`, and give it an entry in `surfaces.swatches`. The game refuses to start without one.
+- **A new finish:** add a recipe. The notes at the top of `surfaces` explain every number.
+- **Then** run `npm run check:textures` and look at the sample board (`cat-samples-0` to `cat-samples-5`).
+- **Cloth:** a knitted hat and a wool coat of the same colour are two swatches (`knit_navy`, `coat_blue`), because the swatch decides the finish.
+- **Blender shows plain colours.** Only the browser draws the finishes.
 
 ### Windows
 

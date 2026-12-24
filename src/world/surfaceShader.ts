@@ -148,7 +148,9 @@ float surfMirror = 0.0;
   vec3 n = normalize( vSurfNormal );
   float ay = abs( n.y );
   vec3 px = dFdx( vSurfPos ), py = dFdy( vSurfPos );
-  float curvature = length( fwidth( n ) ) / max( length( fwidth( vSurfPos ) ), 1e-4 );
+  vec2 cityX = dFdx( vSurfWorld.xz ), cityY = dFdy( vSurfWorld.xz );
+  float reachAll = length( abs( px ) + abs( py ) ); // metres to a pixel, whichever way the surface faces
+  float curvature = length( fwidth( n ) ) / max( reachAll, 1e-4 );
   bool isRound = curvature > 0.6;
 
   // The surface's own right and up: along a wall and up it, along a ridge and up the slope, or from above.
@@ -279,7 +281,7 @@ float surfMirror = 0.0;
     float across = length( vec2( dx.x, dy.x ) );
     colour *= 1.0 - 0.45 * fade * ( isRound ? 0.0 : ( 1.0 - smoothstep( 0.0015, 0.004 + across, butt ) ) * ( 1.0 - smoothstep( 0.008, 0.03, across ) ) );
   } else if ( surfKind >= SURF_BARK && surfKind <= SURF_NEEDLES ) {
-    footprint = length( fwidth( vSurfPos ) );
+    footprint = reachAll;
     float feature = surfKind == SURF_BARK ? 0.05 : ( surfKind == SURF_BIRCH ? 0.2 : 0.035 );
     fade = ( 1.0 - smoothstep( feature * 0.1, feature * 0.32, footprint ) ) * surfProps.b;
     high = surfTree( surfKind, vSurfPos, footprint );
@@ -325,7 +327,7 @@ float surfMirror = 0.0;
     surfHeight = mix( surfHeight, 0.024, blown );
     snowy = blown;
   } else if ( surfKind == SURF_ROAD || surfKind == SURF_CROSSING || surfKind == SURF_LINE ) {
-    roadSurface( surfKind == SURF_CROSSING, surfKind == SURF_LINE, dFdx( vSurfWorld.xz ), dFdy( vSurfWorld.xz ), fine, colour, surfHeight, surfRough );
+    roadSurface( surfKind == SURF_CROSSING, surfKind == SURF_LINE, cityX, cityY, px.xz, py.xz, fine, colour, surfHeight, surfRough );
   } else if ( surfKind == SURF_PAVING && ay > 0.9 ) {
     // Shovelled paving: damp in places, with a thin film of snow in others, streaked by the shovel.
     float damp = smoothstep( - 0.05, 0.2, - wide.r - 0.3 * fine.r );

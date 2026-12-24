@@ -2,9 +2,61 @@
 
 Updated at the end of every work session. Newest entries first.
 
+## Status: 24 Dec 2026, look step 5 (procedural textures)
+
+**Step 5 is ready for review. Stopped for the user's approval before step 6 (soft shadows).** Step 4 was approved on 23 Dec.
+
+### Done in step 5
+- **Every colour is made of something now:** 148 colours, 37 finishes, no image files. Everything is mixed from one sheet of noise that the code draws when the game loads (0.2 s in the cloud).
+
+  | What | Finishes |
+  |---|---|
+  | walls | brick (each brick its own tone, grey mortar), brownstone, limestone, sandstone, granite, concrete, wooden siding with board ends |
+  | roofs and wood | shingles, slate, tar, green copper, planks, wood grain |
+  | paint and metal | brushed paint, car paint, iron, steel, chrome, brass and bronze |
+  | people | wool, knitting with stitches, fleece, denim, canvas, leather, hair, skin |
+  | trees | bark with snow blown onto one side, birch, needles |
+
+- **Snow:** blue in the shade and in hollows, soft drifts and wind ripples, fine grains up close, and a few crystals that flash as the view moves.
+- **Roads:** clean wheel tracks with streaks of slush, packed snow between them, a bank along the kerb, and here and there the print of a tyre. Pavements are shovelled, damp in places.
+- **Windows:** frost in the corners.
+- **How it is set up:** `surfaces` in `blender/palette.json` gives every colour a finish and every finish a recipe. `src/world/surfaceShader.ts`, `snow.ts` and `roads.ts` draw them. How to add one is in `blender/README.md`.
+- **Quality:** Low shows the textures without relief (before: plain colours). Medium and High keep their relief from step 2.
+- **Sample board:** `?view=cat-samples-0` to `-5` shows 36 finishes side by side.
+- **New check, `npm run check:textures`:** the noise has no seams and is even on average, every colour has a finish, no finish is out of range, and road pieces have the sizes that their wheel tracks need.
+
+### Colours stay true (measured on the sample board against the plain palette)
+- Walls, roofs, wood and cloth come out up to 15% darker, because joints and stitches lie in shadow. Glossy paint, steel and brass come out up to 18% lighter, because they mirror the sky.
+- Bigger changes, on purpose: black iron and leather boots show a sheen, bark carries snow, and fir trees come out 28% darker, from the gaps between their needles.
+
+### Found and fixed on the way
+- **Models:** the bench's arm rests floated in the air, and the snowman's scarf and the hair under some hats had gaps.
+- **Road pieces did not meet at the intersection.** Its border now runs into all four roads. Checked by laying five pieces end to end.
+- **`npm run shoot` failed** when a run with drafts and one without started together. Each has its own cache now.
+
+### Cost
+The new surfaces take 1.7 to 1.9 times as long to draw as step 4's in software rendering (the first version took 2.8 to 3.6 times). **That is not FPS.** FPS on a real graphics card is still unmeasured, and this is the first thing to measure on the laptop.
+
+### Check results (24 Dec, cloud)
+- `npm run typecheck`, `npm run build` (check-dist OK, 1.04 MB) and `npm run check:blender` (54/54 compile; 46/46 kit tests) pass.
+- `npm run check:textures`: 0 problems. It caught every fault planted to test it (a seam, a missing and an unknown finish, a number out of range, wrong road sizes).
+- `npm run check:masks`: 26 shapes, 0 problems. `npm run check:gaps`: 115 models from 24 sides, 0 holes, 17 open on purpose.
+- `npm run verify-models -- --self-test`: 85 passed, 0 failed.
+- `npm run shoot` in dev and `--prod` at both sizes: 49 draw calls, as in step 4. All 21 catalogue pages at both sizes: 7 to 37 draw calls. Console clean everywhere.
+- Before and after compared for 24 views, and Low, Medium, High and night looked at.
+
+### Not verified, and honest notes
+- **FPS, shader compile time, and shimmer while the camera moves** can only be judged on the laptop.
+- **Blender shows plain colours.** The plan also listed Blender versions of the finishes. They are not made, because nothing has been built in Blender since 22 Dec.
+- **Steel and chrome** still look a little flat. Reflections (step 8) will help them.
+- **Snow dusted on the foot of walls** is left for the map, where walls meet pavements.
+
+### Simplifications (temporary; each must be restored)
+- **The snow on roads is a fixed picture for now** (`roadDepth()` in `src/world/roads.ts`). The city's snow-depth map (SPEC §6) replaces it, so that ploughs and cars really clear it.
+
 ## Status: 23 Dec 2026, look step 4 (alpha masking)
 
-**Step 4 is ready for review. Stopped for the user's approval before step 5 (procedural textures).** Step 3 was approved on 23 Dec.
+**Approved by the user on 23 Dec.** Step 3 was approved on 23 Dec, too.
 
 ### Done in step 4
 - **One sheet of 26 shapes, drawn by code when the game loads** (0.5 to 0.7 s in the cloud; no image files): twigs, fir needles, park railings, a gate, a picket fence, 4 snowflakes, lace, and 12 pictures for windows and shops. `npm run check:masks -- --png` draws it to `shots/masks/sheet.png`.

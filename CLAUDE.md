@@ -27,7 +27,7 @@ A snowy American city at night, seen like a tilt-shift miniature diorama, with 8
 | `src/dev/devPanel.ts` | the `?dev` panel (dev builds only; `check-dist` fails the build if it leaks) |
 | `blender/` | Blender scripts (`build_all.py`, `lib/`, `assets/`), the pure-Python geometry kit (`kit/`, also run in the cloud by `npm run draft`), `palette.json`, `masks.json` (layout of the cut-out sheet), and the laptop's generated files |
 | `public/models/` | optimised GLBs and `manifest.json`, written by `npm run models` |
-| `scripts/` | Node tooling: `draft`, `shoot`, `models`, `verify-models`, `check:blender`, `check:gaps`, `check:masks`, `check-dist`, `fonts` |
+| `scripts/` | Node tooling: `draft`, `shoot`, `models`, `verify-models`, `check:blender`, `check:gaps`, `check:masks`, `check:textures`, `check-dist`, `fonts` |
 | `tests/pipeline/`, `tests/gaps/` | browser pages used by `verify-models` and `check:gaps` (not part of the game build) |
 
 ## Two machines (the hybrid workflow)
@@ -104,7 +104,7 @@ A snowy American city at night, seen like a tilt-shift miniature diorama, with 8
 ## Definition of done (every phase)
 
 1. `npm run typecheck` and `npm run build` pass with zero errors.
-2. `npm run verify-models` passes on every committed GLB. `npm run check:blender` and `npm run check:masks` pass, and `npm run check:gaps` finds no see-through holes (`npm run draft` first).
+2. `npm run verify-models` passes on every committed GLB. `npm run check:blender`, `npm run check:masks` and `npm run check:textures` pass, and `npm run check:gaps` finds no see-through holes (`npm run draft` first).
 3. `npm run shoot` (and `-- --prod`) produces screenshots at 1366×768 and 1920×1080. **Look at them critically** against SPEC §2.
 4. The console has no errors or warnings. Check draw calls in the busiest view, and FPS on the laptop.
 5. Update `docs/PROGRESS.md`, then commit and push to the development branch.
@@ -116,6 +116,7 @@ A snowy American city at night, seen like a tilt-shift miniature diorama, with 8
 - **Part attribute:** `_PART` (FLOAT_COLOR vec4) = (part id, pivot in glTF space).
 - **In three.js:** GLTFLoader lowercases custom attribute names, so these arrive as `_window` and `_part`.
 - **Cut-out cards:** material `M_Cutout`, with their place on the mask sheet in the UV layer `UVMask`, always the last UV layer. `src/world/maskShapes.ts` draws the sheet, `src/world/masks.ts` is the material.
+- **Finishes:** every colour is made of something (brick, wool, brass; `surfaces` in `palette.json`), drawn from code by `src/world/surfaces.ts`. No image files. A new colour needs an entry there. `?view=cat-samples-0` to `-5` shows them all.
 - **Glass:** the pane's swatch says what is behind it (`surfaces` in `palette.json`), the seed in `_WINDOW` varies it, and `src/world/windows.ts` draws it.
 - **Markers:** empties named `MK_<type>_<nnn>` with the custom property `marker`. They arrive as node extras, and as `userData.marker` in three.js.
 - **`npm run models`** never quantizes positions, so pivots stay in mesh space. Custom attributes stay float.

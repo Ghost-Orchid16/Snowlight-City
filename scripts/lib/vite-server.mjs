@@ -14,8 +14,9 @@ export async function startServer({ mode = 'dev', plugins = [] } = {}) {
     root: ROOT,
     configFile: join(ROOT, 'vite.config.ts'),
     logLevel: 'warn',
-    // One per tool: two tools that start together would otherwise rebuild the same cache under each other.
-    cacheDir: join(ROOT, '.cache', 'vite', basename(process.argv[1] ?? 'tool', '.mjs')),
+    // One per tool and its plugins (Vite rebuilds the cache when they change): two that run side by side
+    // would otherwise rebuild the same cache under each other.
+    cacheDir: join(ROOT, '.cache', 'vite', [basename(process.argv[1] ?? 'tool', '.mjs'), ...plugins.map(({ name }) => name.replace(/\W+/g, '-'))].join('-')),
     plugins,
   };
   if (mode === 'preview') {

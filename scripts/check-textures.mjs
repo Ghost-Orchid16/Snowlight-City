@@ -1,7 +1,8 @@
 // Check the code-drawn textures (look step 5) without a browser.
 //
 //   npm run check:textures            the noise sheet runs on without a seam and is even on average; every
-//                                     colour has a finish; every finish has sensible amounts and is used
+//                                     colour has a finish; every finish has sensible amounts and is used;
+//                                     road pieces have the sizes that roads.ts draws tracks for
 //   npm run check:textures -- --png   also writes shots/textures/noise.png, one quarter per channel
 //
 // Cloud-only: Node 22.18 or newer runs the TypeScript file as it is.
@@ -84,6 +85,16 @@ for (const file of readdirSync(world).filter((name) => name.endsWith('.ts'))) {
   }
 }
 
+// --- Road pieces: wheel tracks run on from one to the next only at these sizes (src/world/roads.ts) ---
+const half = Number(/ROAD_HALF = ([\d.]+)/.exec(readFileSync(join(world, 'roads.ts'), 'utf8'))?.[1]);
+const { assets } = JSON.parse(readFileSync(join(ROOT, 'blender', 'assets', 'catalogue.json'), 'utf8'));
+const roads = assets.filter((asset) => asset.archetype === 'road');
+if (!half || !roads.length) fail('roads', 'could not read ROAD_HALF or find a road in the catalogue');
+for (const { id, kind, length, width } of roads) {
+  if (width !== 2 * half) fail(id, `is ${width} m wide, not ${2 * half} m`);
+  if (kind === 'intersection' ? length !== width : length % 4 !== 0) fail(id, `is ${length} m long; it has to be ${kind === 'intersection' ? 'square' : 'a multiple of 4 m'}`);
+}
+
 if (process.argv.includes('--png')) {
   const out = join(ROOT, 'shots', 'textures');
   mkdirSync(out, { recursive: true });
@@ -97,5 +108,5 @@ if (process.argv.includes('--png')) {
 }
 
 for (const problem of [...new Set(problems)]) console.log(`  FAIL ${problem}`);
-console.log(`check:textures: ${SIZE} x ${SIZE} noise sheet in ${took.toFixed(0)} ms, ${swatches.length} colours, ${Object.keys(recipes).length} finishes, ${problems.length} problems`);
+console.log(`check:textures: ${SIZE} x ${SIZE} noise sheet in ${took.toFixed(0)} ms, ${swatches.length} colours, ${Object.keys(recipes).length} finishes, ${roads.length} road pieces, ${problems.length} problems`);
 process.exit(problems.length ? 1 : 0);
