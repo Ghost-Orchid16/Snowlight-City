@@ -1268,7 +1268,7 @@
         "coat": "coat_red",
         "hat": "hat_green",
         "mittens": "hat_green",
-        "scarf": "trim_cream",
+        "scarf": "knit_cream",
         "skin": "skin_mid",
         "hair": "boot_brown"
       }
@@ -1286,8 +1286,8 @@
         "coat": "coat_blue",
         "hat": "hat_red",
         "mittens": "hat_red",
-        "scarf": "awning_yellow",
-        "knit": "paint_white",
+        "scarf": "knit_yellow",
+        "knit": "fleece_white",
         "skin": "skin_light",
         "hair": "hair_blond"
       }
@@ -1300,8 +1300,8 @@
       "hat": "beanie",
       "colours": {
         "coat": "coat_mustard",
-        "hat": "paint_navy",
-        "mittens": "paint_navy",
+        "hat": "knit_navy",
+        "mittens": "knit_navy",
         "scarf": "hat_red",
         "skin": "skin_dark",
         "hair": "hair_black",
@@ -1317,9 +1317,9 @@
       "colours": {
         "coat": "coat_green",
         "hat": "iron_black",
-        "knit": "paint_white",
-        "mittens": "paint_white",
-        "scarf": "awning_red",
+        "knit": "fleece_white",
+        "mittens": "knit_white",
+        "scarf": "knit_red",
         "skin": "skin_light",
         "hair": "hair_auburn"
       }
@@ -1335,7 +1335,7 @@
       ],
       "colours": {
         "coat": "coat_camel",
-        "hat": "wood_brown",
+        "hat": "wool_brown",
         "mittens": "boot_brown",
         "scarf": "coat_burgundy",
         "skin": "skin_mid",
@@ -1354,7 +1354,7 @@
         "hat": "hat_red",
         "mittens": "hat_red",
         "scarf": "coat_green",
-        "knit": "paint_white",
+        "knit": "fleece_white",
         "skin": "skin_dark",
         "hair": "hair_black"
       }
@@ -1370,9 +1370,9 @@
       ],
       "colours": {
         "coat": "coat_burgundy",
-        "hat": "trim_cream",
-        "mittens": "trim_cream",
-        "scarf": "gold_trim",
+        "hat": "knit_cream",
+        "mittens": "knit_cream",
+        "scarf": "knit_gold",
         "skin": "skin_light",
         "hair": "hair_blond",
         "trousers": "jeans_blue"
@@ -1386,11 +1386,11 @@
       "hat": "bobble",
       "scale": 0.68,
       "colours": {
-        "coat": "awning_yellow",
-        "hat": "awning_blue",
-        "mittens": "awning_blue",
-        "scarf": "awning_red",
-        "knit": "paint_white",
+        "coat": "wool_yellow",
+        "hat": "knit_blue",
+        "mittens": "knit_blue",
+        "scarf": "knit_red",
+        "knit": "fleece_white",
         "skin": "skin_mid",
         "hair": "hair_auburn",
         "trousers": "jeans_blue"
@@ -1404,11 +1404,11 @@
       "hat": "bobble",
       "scale": 0.64,
       "colours": {
-        "coat": "paint_teal",
+        "coat": "wool_teal",
         "hat": "hat_red",
         "mittens": "hat_red",
-        "scarf": "paint_white",
-        "knit": "paint_white",
+        "scarf": "knit_white",
+        "knit": "fleece_white",
         "skin": "skin_light",
         "hair": "hair_blond",
         "trousers": "trousers_navy"
@@ -1422,10 +1422,10 @@
       "hat": "earmuffs",
       "scale": 0.7,
       "colours": {
-        "coat": "paint_coral",
-        "hat": "paint_white",
-        "knit": "paint_white",
-        "mittens": "paint_white",
+        "coat": "wool_coral",
+        "hat": "knit_white",
+        "knit": "fleece_white",
+        "mittens": "knit_white",
         "scarf": "hat_green",
         "skin": "skin_dark",
         "hair": "hair_black",

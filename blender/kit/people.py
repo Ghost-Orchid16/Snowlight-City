@@ -10,6 +10,8 @@ from .mesh import Builder, Mesh, m_scale
 
 PIVOTS = {0: (0.0, 0.0, 0.86), 1: (0.0, 0.0, 1.43), 2: (-0.205, 0.0, 1.33), 3: (0.205, 0.0, 1.33),
           4: (-0.085, 0.0, 0.86), 5: (0.085, 0.0, 0.86)}
+# What their clothes are made of, unless the catalogue says otherwise: fleece on cuffs and bobbles, knitted scarves.
+CLOTHES = {"knit": "fleece_cream", "scarf": "knit_cream"}
 NAMES = {0: "body", 1: "head", 2: "arm_l", 3: "arm_r", 4: "leg_l", 5: "leg_r"}
 
 
@@ -22,7 +24,7 @@ def person(spec, palette):
     b.attribute("_PARTID", "FLOAT", 0.0)
     b.attribute("_PARTPIVOT", "FLOAT_VECTOR", (0.0, 0.0, 0.0))
     b.paint("coat_red")
-    figure = Figure(b, {"parts": parts}, (0.0, 0.0, 0.0), colours=spec.get("colours"), hat=spec.get("hat", "bobble"),
+    figure = Figure(b, {"parts": parts}, (0.0, 0.0, 0.0), colours=dict(CLOTHES, **spec.get("colours", {})), hat=spec.get("hat", "bobble"),
                     extras=spec.get("extras", ()))
     with b.at(m_scale((scale, scale, scale))):
         figure.build()

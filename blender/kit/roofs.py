@@ -204,11 +204,11 @@ def water_tower(k, x, y, z, *, radius=1.25, height=2.3, legs=2.2, seed=1):
             k.b.add(shapes.tube([(x + a[0] * lx, y + a[1] * lx, z + 0.25), (x + b[0] * lx, y + b[1] * lx, z + legs - 0.2)], 0.025, segments=4))
         k.b.add(shapes.cylinder((x, y, z + legs - 0.08), r + 0.18, 0.1, segments=16))
     tank_z = z + legs + 0.02
-    k.put(shapes.cylinder((x, y, tank_z), r, height, segments=18, caps=(None, None)), "wood_brown")
+    k.put(shapes.cylinder((x, y, tank_z), r, height, segments=18, caps=(None, None)), "wood_planks")
     for t in (0.18, 0.5, 0.82):
         k.put(shapes.torus((x, y, tank_z + height * t), r + 0.015, 0.025, segments=18, sides=4), "iron_black")
     roof = [(r + 0.12, 0.0), (r + 0.1, 0.06), (0.06, 0.95), (0.0, 0.98)]
-    k.put(shapes.lathe(roof, 18, (x, y, tank_z + height)), "wood_brown")
+    k.put(shapes.lathe(roof, 18, (x, y, tank_z + height)), "wood_planks")
     k.put(shapes.ellipsoid((x, y, tank_z + height + 1.02), (0.07, 0.07, 0.09), 6, 4), "iron_black")
     snow = [(r + 0.1, 0.07), (r * 0.7, 0.36), (r * 0.35, 0.68), (0.0, 0.99)]
     k.snow(shapes.lathe([(a, b + 0.05) for a, b in snow], 18, (x, y, tank_z + height), caps=(None, None)))

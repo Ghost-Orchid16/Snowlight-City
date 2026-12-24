@@ -127,7 +127,7 @@ class Figure:
             self.add(shapes.ellipsoid((s * 0.134, 0.004, 1.592), (0.02, 0.03, 0.034), 6, 5), self.c["skin"], 1)
         # Hair: a cap of hair under the hat at the back and sides, and a short fringe.
         self.add(shapes.ellipsoid((0.0, 0.03, 1.622), (0.139, 0.128, 0.104), 14, 8), self.c["hair"], 1)
-        self.add(shapes.ellipsoid((0.0, surface_y(0.0, 1.668) + 0.02, 1.668), (0.09, 0.04, 0.026), 10, 6), self.c["hair"], 1)
+        self.add(shapes.ellipsoid((0.0, surface_y(0.0, 1.668) + 0.022, 1.656), (0.09, 0.04, 0.026), 10, 6), self.c["hair"], 1)
         rib = lambda i, a: 1.0 + 0.04 * (1 if i % 2 else -1)
         if self.hat in ("bobble", "beanie"):
             # Knitted hat: a folded, ribbed band, a soft slouchy crown and (bobble) a lumpy pompom.
@@ -169,9 +169,9 @@ class Figure:
                 self.add(shapes.cylinder((s * 0.225, -0.135, 0.82), 0.043, 0.035, segments=10, caps=(None, None)), "awning_red", part_id)
             if s < 0 and "bag" in self.extras:
                 # A paper shopping bag with a parcel peeking out.
-                self.add(shapes.box((0.09, 0.2, 0.24), (s * 0.24, -0.09, 0.62), chamfer=0.01), "wood_brown", part_id)
+                self.add(shapes.box((0.09, 0.2, 0.24), (s * 0.24, -0.09, 0.62), chamfer=0.01), "paper_brown", part_id)
                 self.add(shapes.box((0.07, 0.1, 0.08), (s * 0.24, -0.11, 0.77), chamfer=0.01), "awning_red", part_id)
-                self.add(shapes.tube([(s * 0.24, -0.17, 0.74), (s * 0.235, -0.09, 0.81), (s * 0.24, -0.01, 0.74)], 0.008, segments=4), "wood_brown", part_id)
+                self.add(shapes.tube([(s * 0.24, -0.17, 0.74), (s * 0.235, -0.09, 0.81), (s * 0.24, -0.01, 0.74)], 0.008, segments=4), "paper_brown", part_id)
 
 
 def build_figure(spec, palette):

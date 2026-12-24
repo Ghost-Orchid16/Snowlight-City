@@ -15,7 +15,7 @@
  *                            cat-<family>-<n>-<i> frames item i of that page close up; add yaw= and pitch=
  *                            to look from another angle (yaw=45&pitch=55 is the game camera)
  *   ?studio                  studio light on a review view (colours and surfaces read true)
- *   ?flat                    no surface relief (compare with look step 2)
+ *   ?flat                    plain colours: no relief or textures (to compare with look steps 2 and 5)
  */
 import './ui/fonts.css';
 import './ui/base.css';
@@ -171,11 +171,16 @@ async function boot(): Promise<void> {
   }
 
   const ground = new Mesh(
-    new PlaneGeometry(400, 400),
+    new PlaneGeometry(400, 400).rotateX(-Math.PI / 2),
     new MeshStandardMaterial({ color: studio ? STUDIO_FLOOR : swatchColor('snow'), roughness: 0.95, metalness: 0 }),
   );
-  ground.rotation.x = -Math.PI / 2;
+  // Models stand right on the ground: keep it behind them in depth, also at a flat angle.
+  Object.assign(ground.material, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
   ground.receiveShadow = true;
+  if (!studio && surfaces) {
+    ground.material.name = 'M_Snow';
+    applySurfaces(ground);
+  }
   scene.add(ground);
 
   // --- Models -----------------------------------------------------------------------------
@@ -276,7 +281,9 @@ async function boot(): Promise<void> {
   let frames = 0;
   loop.onAfterRender((frame) => {
     frames = frame.frame;
-    if (!ready && frames >= 3) ready = true;
+    if (ready || frames < 2) return;
+    ready = true;
+    if (params.has('shoot')) loop.stop(); // nothing moves yet, so the picture is done (scripts/shoot.mjs)
   });
   loop.start();
 

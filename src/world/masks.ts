@@ -27,6 +27,7 @@ import {
 import layout from '../../blender/masks.json';
 import { LEAN, drawMasks, type MaskTile } from './maskShapes';
 import { swatchColor } from './palette';
+import { SNOW_SHADE } from './snow';
 
 export const CUTOUT_MATERIAL = 'M_Cutout';
 
@@ -73,6 +74,7 @@ const ROUND = Math.max(...Object.values<MaskTile>(layout.tiles).map(({ round, at
 
 const CUT = /* glsl */ `
 vec3 cutNormal;
+float cutSnowy; // how much of this pixel is snow
 {
   vec4 mask = texture2D( alphaMap, vAlphaMapUv );
   // The card's own right and up, from how its place on the sheet changes over the screen.
@@ -100,8 +102,8 @@ vec3 cutNormal;
   lies *= max( smoothstep( 0.3, 0.42, vCutHold ), 0.5 * far );
   float cover = max( mask.g, mask.a * lies );
   float blend = smoothstep( 2.0, 5.0, texels );
-  float snowy = mix( smoothstep( 0.36, 0.6, mask.a ), mask.a / max( max( mask.g, mask.a ), 0.01 ), blend );
-  diffuseColor.rgb = mix( diffuseColor.rgb, cutSnow, snowy * lies );
+  cutSnowy = lies * mix( smoothstep( 0.36, 0.6, mask.a ), mask.a / max( max( mask.g, mask.a ), 0.01 ), blend );
+  diffuseColor.rgb = mix( diffuseColor.rgb, cutSnow, cutSnowy );
   // Close by, a sharp outline. Once an iron bar is thinner than a pixel, how much of the pixel it fills,
   // or it would vanish. Twigs stay crisp: evened out, they would turn into fog.
   float outline = clamp( ( cover - 0.5 ) / max( fwidth( cover ), 0.02 ) + 0.5, 0.0, 1.0 );
@@ -140,7 +142,7 @@ function cutOut(material: MeshStandardMaterial, channel: number): MeshStandardMa
   material.alphaToCoverage = true;
   material.transparent = false;
   material.side = DoubleSide;
-  material.customProgramCacheKey = () => 'snowlight-cutout-2';
+  material.customProgramCacheKey = () => 'snowlight-cutout-3';
   material.onBeforeCompile = (shader) => {
     shader.uniforms.cutSnow = { value: swatchColor('snow') };
     shader.vertexShader = shader.vertexShader
@@ -152,7 +154,8 @@ function cutOut(material: MeshStandardMaterial, channel: number): MeshStandardMa
       .replace('#include <common>', '#include <common>\nuniform vec3 cutSnow;\nvarying float vCutHold;')
       .replace('#include <alphamap_fragment>', CUT)
       .replace('#include <alphatest_fragment>', '')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = cutNormal;');
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = cutNormal;')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= mix( vec3( 1.0 ), ${SNOW_SHADE}, cutSnowy );`);
   };
   return material;
 }

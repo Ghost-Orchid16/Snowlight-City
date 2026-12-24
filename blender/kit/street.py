@@ -3,8 +3,8 @@ modules, street furniture, festive lights and a snowman.
 
 Levels: the pavement top is z = 0 (buildings stand there); the road surface is z = -0.15, behind a
 granite kerb. Pavement and road modules run along x; their road side faces -y. Lamps carry an
-MK_bulb marker at each light (for light pools and glow). Roads carry no snow: the browser's
-snow-depth system (SPEC 6) draws and clears it.
+MK_bulb marker at each light (for light pools and glow). Roads carry no snow: the browser draws it on
+the asphalt (src/world/roads.ts), so that it can also be cleared (SPEC 6).
 """
 
 import math
@@ -305,7 +305,8 @@ def road(spec, palette):
     L, W = spec.get("length", 8.0), spec.get("width", 7.2)
     kind = spec.get("kind", "straight")
     x0, x1, y0, y1 = -L / 2.0, L / 2.0, -W / 2.0, W / 2.0
-    k.put(cube((x0, y0, ROAD - 0.15), (x1, y1, ROAD), 0.0, ("-z", "-x", "+x", "-y", "+y")), "asphalt")
+    surface = "asphalt_crossing" if kind == "intersection" else "asphalt"  # wheel tracks run both ways over a crossing
+    k.put(cube((x0, y0, ROAD - 0.15), (x1, y1, ROAD), 0.0, ("-z", "-x", "+x", "-y", "+y")), surface)
     if kind == "straight":
         for yl in (-0.1, 0.1):
             k.put(cube((x0, yl - 0.05, ROAD), (x1, yl + 0.05, ROAD + 0.004), 0.0, ("-z", "-x", "+x")), "road_line_yellow")
@@ -360,10 +361,10 @@ def bench(spec, palette):
     k = A.k
     L = spec.get("length", 1.8)
     for x in (-L / 2.0 + 0.1, L / 2.0 - 0.1):
-        k.put(cube((x - 0.03, -0.25, 0.0), (x + 0.03, -0.19, 0.45), 0.0, ("-z",)), IRON)
+        k.put(cube((x - 0.03, -0.25, 0.0), (x + 0.03, -0.19, 0.64), 0.0, ("-z",)), IRON)
         k.put(cube((x - 0.03, 0.17, 0.0), (x + 0.03, 0.23, 0.9), 0.0, ("-z",)), IRON)
         k.put(cube((x - 0.03, -0.27, 0.4), (x + 0.03, 0.2, 0.45), 0.0), IRON)
-        k.put(cube((x - 0.03, -0.3, 0.6), (x + 0.03, -0.24, 0.64), 0.0), IRON)
+        k.put(cube((x - 0.035, -0.28, 0.64), (x + 0.035, 0.17, 0.675), 0.0, ("+y",)), IRON)  # the arm rest
     for i, yc in enumerate((-0.2, -0.07, 0.06)):
         k.put(cube((-L / 2.0, yc - 0.055, 0.45), (L / 2.0, yc + 0.055, 0.49), 0.006), "wood_brown")
     for zc in (0.62, 0.78):
@@ -453,8 +454,9 @@ def snowman(spec, palette):
     k.put(shapes.lathe([(0.03, 0.0), (0.0, 0.18)], 8, (0.0, 0.0, 0.0)).transformed(((1.0, 0.0, 0.0, 0.0), (0.0, 0.0, -1.0, -0.2), (0.0, 1.0, 0.0, 1.44))), "plough_orange")
     for z in (0.82, 0.98, 1.14):
         k.put(shapes.ellipsoid((0.0, -0.3 + 0.02 * (z - 0.98) ** 2, z), (0.025, 0.02, 0.025), 6, 4), IRON)
-    k.put(shapes.torus((0.0, 0.0, 1.24), 0.18, 0.05, segments=14, sides=6), spec.get("scarf", "awning_red"))
-    k.put(shapes.tube([(0.1, -0.12, 1.22), (0.14, -0.2, 1.05), (0.15, -0.22, 0.92)], 0.045, segments=5), spec.get("scarf", "awning_red"))
+    k.put(shapes.torus((0.0, 0.0, 1.24), 0.18, 0.05, segments=14, sides=6), spec.get("scarf", "knit_red"))
+    tail = [(0.1, -0.17, 1.23), (0.125, -0.262, 1.11), (0.14, -0.29, 0.98), (0.145, -0.285, 0.87)]  # lies on the belly
+    k.put(shapes.tube(tail, 0.045, segments=6, radii=[0.04, 0.044, 0.045, 0.042]), spec.get("scarf", "knit_red"))
     for s in (-1.0, 1.0):
         k.put(shapes.tube([(s * 0.28, 0.0, 1.0), (s * 0.55, 0.0, 1.2), (s * 0.68, -0.02, 1.36)], 0.018, segments=4), "bark_brown")
         k.put(shapes.tube([(s * 0.55, 0.0, 1.2), (s * 0.66, 0.02, 1.16)], 0.012, segments=4), "bark_brown")

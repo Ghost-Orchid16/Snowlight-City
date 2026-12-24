@@ -618,7 +618,7 @@ def porch(k, x0, x1, depth, floor_z, roof_z, seed, *, columns=None, deck="wood_w
     k.put(cube((x0, -depth, 0.0), (x1, 0.0, floor_z), 0.015, ("+y", "-z")), deck)
     for i in range(int((x1 - x0) / 0.35)):
         xb = x0 + 0.1 + i * 0.35
-        k.put(cube((xb, -depth - 0.01, 0.06), (xb + 0.04, -depth + 0.02, floor_z - 0.08), 0.0, ("+y", "-z", "+z")), "wood_brown")
+        k.put(cube((xb, -depth - 0.01, 0.06), (xb + 0.04, -depth + 0.02, floor_z - 0.08), 0.0, ("+y", "-z", "+z")), "wood_planks")
     sx0 = x0 + (x1 - x0 - steps_w) * steps_at
     sx1 = sx0 + steps_w
     risers = max(2, int(round(floor_z / 0.18)))

@@ -5,6 +5,7 @@
 //   npm run shoot -- --label phase0 --query "quality=high"
 //   npm run shoot -- --draft --views hero,game --query clay   the kit's cloud drafts (`npm run draft`)
 //   npm run shoot -- --sizes 1920x1080 --jobs 4   one size only (quick looks); pages at once (default 3)
+//   npm run shoot -- --settle 600   let the scene run for so many milliseconds before its picture
 //
 // Writes PNGs and report.json to shots/<label>/ (git-ignored). Exits 1 if the console shows any
 // error or warning, or a request fails. Cloud-only: needs the pre-installed Playwright.
@@ -18,7 +19,7 @@ const DEFAULT_SIZES = '1366x768,1920x1080';
 const DRAW_CALL_BUDGET = 300;
 
 function parseArgs(argv) {
-  const args = { prod: false, draft: false, scale: 1, label: 'latest', query: '', views: ['default'], settleMs: 600, jobs: 3, sizes: DEFAULT_SIZES };
+  const args = { prod: false, draft: false, scale: 1, label: 'latest', query: '', views: ['default'], settleMs: 0, jobs: 3, sizes: DEFAULT_SIZES };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--prod') args.prod = true;
@@ -55,7 +56,10 @@ async function shoot(view, viewports) {
   await page.waitForFunction(() => window.__snowlight?.ready === true || document.querySelector('.boot-error'), null, { timeout: 90_000 });
   if (await page.$('.boot-error')) throw new Error(`${view}: ${problems.map((p) => p.text).join('\n')}`);
   await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(args.settleMs);
+  if (args.settleMs) { // let things move for a while first
+    await page.evaluate(() => window.__snowlight.hold(false));
+    await page.waitForTimeout(args.settleMs);
+  }
   const shots = [];
   for (const viewport of viewports) {
     if (shots.length) {

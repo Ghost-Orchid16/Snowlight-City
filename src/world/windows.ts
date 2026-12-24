@@ -5,7 +5,7 @@
  * - A pane is one flat quad. Its UVs spread across its swatch's texel, so the shader knows where on the
  *   pane it is; how fast that changes over the surface gives the pane's size (whole decimetres, kit/shapes.py).
  * - The swatch says what is behind the glass (blender/palette.json "surfaces", pattern "glass"), and the
- *   seed in `_WINDOW` picks curtains, colours and ornaments, so no two windows need to look the same.
+ *   seed in `_WINDOW` picks curtains, colours, ornaments and frost, so no two windows need to look the same.
  * - Things hang and stand at real distances behind the glass and shift with the view (on Low they stay
  *   flat). Layers are put together from the glass inwards, each covering what lies behind it; their
  *   edges are smoothed over one pixel, and fine patterns turn into plain tones from afar.
@@ -94,7 +94,7 @@ if ( _window.x > 0.5 ) {
 }
 `;
 
-/** Declarations for the palette shader. It needs surfHash() and the defines of surfaces.ts. */
+/** Declarations for the palette shader. It needs surfHash(), `surfKind`, the noise sheet and the defines of surfaces.ts, and the colours of snow.ts. */
 export const WINDOW_PARS = /* glsl */ `
 ${NAMES}
 uniform sampler2D winMask;
@@ -416,6 +416,22 @@ void winShop( int goods ) {
   winAdd( WIN_CREAM * ( 0.3 / ( 1.0 + 0.35 * hit.z ) ), 1.0 );
 }
 
+// Frost on the outside of the pane, thick in its lower corners and along its foot and thinning out from
+// there, more of it on some windows than on others. most: how far it reaches at most, in metres.
+float winFrost( float most ) {
+  float amount = winRand( 16.0 );
+  float reach = min( most * mix( 0.35, 1.0, amount ), 0.7 * min( winSize.x, winSize.y ) );
+  vec2 corner = vec2( min( winAt.x, winSize.x - winAt.x ), winAt.y );
+  float near = max( 1.0 - length( corner * vec2( 1.0, 0.8 ) ) / reach, 0.55 - corner.y / ( 0.35 * reach ) );
+  if ( near <= - 0.3 || amount < 0.2 ) return 0.0;
+  // Its feathers run out from the corner: the fibres of the noise sheet, turned by half a right angle.
+  float side = winAt.x < 0.5 * winSize.x ? 1.0 : - 1.0;
+  mat2 turn = 1.9 * mat2( side, side, - 1.0, 1.0 );
+  vec4 ice = textureGrad( surfSheet, turn * vec2( side * corner.x, corner.y ) + amount, turn * winDx, turn * winDy ) - 0.5;
+  float cover = smoothstep( - 0.3, 1.0, near + 0.5 * ice.r + 0.35 * ice.b );
+  return 0.8 * cover * clamp( 1.0 + 0.8 * ice.b + 0.8 * ice.g, 0.0, 1.0 );
+}
+
 // a, b, posX, posY: how the place on the pane and the surface point change from this pixel to its neighbours.
 vec3 winLook( vec4 props, vec2 a, vec2 b, vec3 posX, vec3 posY ) {
   float det = a.x * b.y - b.x * a.y;
@@ -432,7 +448,7 @@ vec3 winLook( vec4 props, vec2 a, vec2 b, vec3 posX, vec3 posY ) {
   vec3 view = normalize( vSurfView );
   float facing = max( dot( view, cross( right, up ) ), 0.0 );
   winSlope = vec2( 0.0 );
-  #if SURF_RELIEF > 0
+  #if SURF_STEPS > 0
     winSlope = - vec2( dot( view, right ), dot( view, up ) ) / max( facing, 0.2 );
   #endif
   winSeed = floor( vWindow.y );
@@ -449,7 +465,8 @@ vec3 winLook( vec4 props, vec2 a, vec2 b, vec3 posX, vec3 posY ) {
   // The reveal shades the edges, and the glass mirrors a little sky, more of it at a flat angle.
   float rim = min( min( winAt.x, winSize.x - winAt.x ), winSize.y - winAt.y );
   vec3 look = winSum * mix( 0.62, 1.0, smoothstep( 0.0, 0.14, rim ) );
-  return mix( look, WIN_NIGHT, 0.05 + 0.5 * pow( 1.0 - facing, 4.0 ) );
+  look = mix( look, WIN_NIGHT, 0.05 + 0.5 * pow( 1.0 - facing, 4.0 ) );
+  return behind == 5 ? look : mix( look, 0.9 * mix( snowHollow, snowColour, 0.6 ), winFrost( behind == 0 || behind == 1 ? 0.5 : 0.28 ) );
 }
 `;
 
@@ -458,6 +475,6 @@ export const WINDOW_MAP = /* glsl */ `
 {
   vec3 posX = dFdx( vSurfPos ), posY = dFdy( vSurfPos );
   vec2 paneX = dFdx( vWindow.zw ), paneY = dFdy( vWindow.zw );
-  if ( vWindow.x > 0.5 && surfProps.r > 0.67 && surfProps.r < 0.71 ) diffuseColor.rgb = winLook( surfProps, paneX, paneY, posX, posY );
+  if ( vWindow.x > 0.5 && surfKind == SURF_GLASS ) diffuseColor.rgb = winLook( surfProps, paneX, paneY, posX, posY );
 }
 `;
