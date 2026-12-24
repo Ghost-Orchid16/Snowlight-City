@@ -2,9 +2,23 @@
 
 Updated at the end of every work session. Newest entries first.
 
+## Status: 24 Dec 2026, look steps 6 to 12 (in progress)
+
+**The user's decision on 24 Dec:** "do step 5 to 12 at once but dont compromise on the work take ur time". Step 5 is approved. Steps 6 to 12 follow without stops in between, then one stop for approval after step 12. Phase 1 (the map) still waits for the user's word.
+
+### Step 6: soft shadows (done)
+
+- **One moon, one shadow map** (`src/world/moon.ts`). It covers what the camera sees and follows it, in whole steps of its own texels: over 400 small camera moves it never moved by a part of a texel, so edges do not crawl. At the game's default zoom one texel is about 2 cm on High and 4 cm on Medium.
+- **High:** a shadow is sharp where a thing touches the ground and blurs with the distance from it (9 looks to find what stands in the light, then 20 soft ones). **Medium:** an even, smooth blur in 9 looks. **Low:** no shadows, as planned.
+- **No dots in folds and under cables any more:** the filter follows the slope of the snow that a shadow falls on.
+- **The night table** (`?view=table`, `src/world/table.ts`): a small stretch of street with a park, a frozen pond and a river, set up from the separate models on a painted base. Steps 6 to 12 are judged on it. It is a test scene only, not the map and not the Phase 1 street corner.
+- **New family `water`** (11 pieces, all separate assets): a granite quay wall with icicles and a mooring ring, five ice floes, snowy rocks and dry reeds. Three new colours (ice, rock, straw).
+- **Few draw calls:** `src/world/batch.ts` puts all models of a scene into one mesh per material. The whole night table (about 90 models) takes 17 draw calls with its shadows.
+- **Fixed on the way:** four shader blends had their limits the wrong way round. That is undefined in GLSL and could look different on another graphics card.
+
 ## Status: 24 Dec 2026, look step 5 (procedural textures)
 
-**Step 5 is ready for review. Stopped for the user's approval before step 6 (soft shadows).** Step 4 was approved on 23 Dec.
+**Approved by the user on 24 Dec.** Step 4 was approved on 23 Dec.
 
 ### Done in step 5
 - **Every colour is made of something now:** 148 colours, 37 finishes, no image files. Everything is mixed from one sheet of noise that the code draws when the game loads (0.2 s in the cloud).

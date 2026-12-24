@@ -25,7 +25,8 @@ for _entry in CATALOGUE["assets"]:
     BUILT[_entry["id"]] = (_entry,) + catalogue.build_asset(_entry, PALETTE)
 BUILDING_FAMILIES = ("rowhouses", "houses", "shops", "civic", "towers", "apartments")
 BUDGETS = {"rowhouses": 13000, "houses": 16000, "shops": 14000, "civic": 20000, "towers": 20000, "apartments": 26000,
-           "street": 2500, "people": 4500, "trees": 21000, "trees_far": 1500}
+           "street": 2500, "people": 4500, "trees": 21000, "trees_far": 1500, "water": 2000}
+DEEPEST = {"water": -1.65}  # the quay wall goes down into the river; nothing else reaches below -0.31
 
 
 def by_family(*families):
@@ -81,7 +82,7 @@ class TestCatalogue(unittest.TestCase):
             if entry["family"] in BUILDING_FAMILIES or entry["family"] == "people":
                 self.assertAlmostEqual(z0, 0.0, delta=0.05, msg="%s stands on z = 0" % entry["id"])
             else:
-                self.assertGreaterEqual(z0, -0.31, entry["id"])
+                self.assertGreaterEqual(z0, DEEPEST.get(entry["family"], -0.31), entry["id"])
 
     def test_faces_agree_with_normals(self):
         for entry, mesh, markers in BUILT.values():

@@ -15,6 +15,7 @@
  *                            cat-<family>-<n>-<i> frames item i of that page close up; add yaw=, pitch= and
  *                            fov= to look from another angle (yaw=45&pitch=55 is the game camera);
  *                            cat-samples-<n> shows a sample of every finish (src/world/sampleBoard.ts)
+ *   ?view=table[-game|-near|-street|...]   the night table: a small diorama for the look steps 6 to 12 (src/world/table.ts)
  *   ?studio                  studio light on a review view (colours and surfaces read true)
  *   ?flat                    plain colours: no relief or textures (to compare with look steps 2 and 5)
  */
@@ -22,9 +23,6 @@ import './ui/fonts.css';
 import './ui/base.css';
 import {
   Box3,
-  DirectionalLight,
-  FogExp2,
-  HemisphereLight,
   MathUtils,
   Mesh,
   MeshStandardMaterial,
@@ -43,8 +41,10 @@ import { Loop } from './core/loop';
 import { Renderer, type FrameStats } from './core/renderer';
 import { GameClock } from './core/time';
 import { OVERVIEW_ROWS, detailBox, fitCamera, labelItems, layoutRow, layoutRows, parseCatalogueView } from './world/catalogue';
-import { applyClay, clayLights, STUDIO_FLOOR, studioBackdrop } from './world/clay';
+import { applyClay, STUDIO_FLOOR, studioBackdrop, studioLights } from './world/clay';
 import { applyCutouts } from './world/masks';
+import { moonlit, type Moon } from './world/moon';
+import { Night } from './world/night';
 import { applySurfaces, setSurfaceLevel } from './world/surfaces';
 import { swatchColor } from './world/palette';
 import { registerPlaceholders } from './world/placeholders';
@@ -113,7 +113,8 @@ function enableShadows(root: Object3D): void {
 async function boot(): Promise<void> {
   const params = new URLSearchParams(window.location.search);
   const clay = params.has('clay');
-  const view = REVIEW_VIEWS[params.get('view') ?? ''];
+  const tableView = params.get('view')?.startsWith('table') ? await import('./world/table') : null;
+  const view = REVIEW_VIEWS[params.get('view') ?? ''] ?? tableView?.TABLE_VIEWS[params.get('view') ?? ''];
   const catalogue = parseCatalogueView(params.get('view'));
   const studio = clay || params.has('studio') || (catalogue !== null && !params.has('night'));
   const surfaces = !clay && !params.has('flat');
@@ -132,8 +133,6 @@ async function boot(): Promise<void> {
 
   // --- Scene: a quiet snowy night ---------------------------------------------------------
   const scene = new Scene();
-  scene.background = swatchColor('midnight_navy');
-  scene.fog = new FogExp2(swatchColor('midnight_navy'), 0.018);
 
   const camera = new PerspectiveCamera(view?.fov ?? CAMERA.fovDeg, 1, 0.5, 600);
   const target = view ? new Vector3(...view.target) : new Vector3(0.8, 1.6, 0);
@@ -149,27 +148,8 @@ async function boot(): Promise<void> {
     camera.updateProjectionMatrix();
   });
 
-  let moon: DirectionalLight;
-  if (studio) {
-    moon = clayLights(scene);
-  } else {
-    // Moonlit sky fill: cool slate from above, deep navy bounce from below.
-    scene.add(new HemisphereLight(swatchColor('snow_shadow'), swatchColor('midnight_navy'), 0.38));
-    moon = new DirectionalLight(swatchColor('snow_shadow'), 0.75);
-    moon.position.set(-14, 26, 18);
-    moon.target.position.copy(target);
-    moon.castShadow = true;
-    moon.shadow.mapSize.set(2048, 2048);
-    moon.shadow.camera.left = -14;
-    moon.shadow.camera.right = 14;
-    moon.shadow.camera.top = 14;
-    moon.shadow.camera.bottom = -14;
-    moon.shadow.camera.near = 1;
-    moon.shadow.camera.far = 80;
-    moon.shadow.bias = -0.0004;
-    moon.shadow.normalBias = 0.02;
-    scene.add(moon, moon.target);
-  }
+  const night = studio ? null : new Night(scene);
+  const moon: Moon = night ? night.moon : studioLights(scene);
 
   const ground = new Mesh(
     new PlaneGeometry(400, 400).rotateX(-Math.PI / 2),
@@ -181,6 +161,8 @@ async function boot(): Promise<void> {
   if (!studio && surfaces) {
     ground.material.name = 'M_Snow';
     applySurfaces(ground);
+  } else {
+    moonlit(ground.material);
   }
   scene.add(ground);
 
@@ -194,16 +176,24 @@ async function boot(): Promise<void> {
   }
   const overview = catalogue?.family === 'all';
   if (catalogue?.family === 'samples') assets.registerPlaceholder('samples', (await import('./world/sampleBoard')).makeSampleBoard);
-  const testAsset = await assets.model(catalogue && !overview ? catalogue.family : overview ? OVERVIEW_ROWS[0] : 'pipeline_test');
-  sources[testAsset.name] = testAsset.source;
   const dress = (root: Object3D): void => {
     enableShadows(root);
     if (clay) applyClay(root);
     else applyCutouts(root);
     if (surfaces) applySurfaces(root);
   };
-  dress(testAsset.root);
-  if (catalogue) {
+  const bounds = new Box3();
+  let fromGlb = false;
+  if (tableView) {
+    const table = await tableView.makeTable(assets, dress, sources);
+    scene.add(table.root);
+    scene.remove(ground); // it stands on its own base
+    const [x, z, wide, deep] = tableView.TABLE;
+    bounds.set(new Vector3(x, -1, z), new Vector3(x + wide, table.top, z + deep));
+  } else if (catalogue) {
+    const testAsset = await assets.model(overview ? OVERVIEW_ROWS[0] : catalogue.family);
+    sources[testAsset.name] = testAsset.source;
+    dress(testAsset.root);
     // A shelf of separate assets: one page of a family in a row (or every building family in rows).
     const roots = [testAsset.root];
     if (overview) {
@@ -217,14 +207,8 @@ async function boot(): Promise<void> {
     const { group, items } = overview ? layoutRows(roots) : layoutRow(testAsset.root, catalogue.page, false, catalogue.item);
     if (items.length === 0) throw new Error(`Nothing to show for the view ${params.get('view')}`);
     scene.add(group);
-    const bounds = new Box3().setFromObject(group);
+    bounds.setFromObject(group);
     ground.position.y = Math.min(0, bounds.min.y) - 0.002; // road modules sit below pavement level
-    const size = bounds.getSize(new Vector3());
-    const reach = Math.max(size.x, size.z) / 2 + 8;
-    moon.target.position.copy(bounds.getCenter(new Vector3()));
-    moon.position.copy(moon.target.position).add(new Vector3(-22, 30, 26).normalize().multiplyScalar(reach * 2.5));
-    Object.assign(moon.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, far: reach * 6 });
-    moon.shadow.camera.updateProjectionMatrix();
     const angle = (name: string, fallback: number): number => (params.has(name) ? Number(params.get(name)) : fallback);
     camera.fov = angle('fov', 26);
     camera.updateProjectionMatrix();
@@ -240,11 +224,17 @@ async function boot(): Promise<void> {
       if (!overview) labelItems(ui, camera, items, width, height);
     });
   } else {
+    const testAsset = await assets.model('pipeline_test');
+    sources[testAsset.name] = testAsset.source;
+    fromGlb = testAsset.source === 'glb';
+    dress(testAsset.root);
+    bounds.setFromObject(testAsset.root);
     scene.add(testAsset.root);
     // The ground sits under the model's display base, so the base's painted sides show.
-    ground.position.y = Math.min(0, new Box3().setFromObject(testAsset.root).min.y) - 0.002;
+    ground.position.y = Math.min(0, bounds.min.y) - 0.002;
   }
-  if (studio) renderer.onResize(() => studioBackdrop(scene, camera.position.distanceTo(moon.target.position)));
+  const middle = bounds.getCenter(new Vector3());
+  if (studio) renderer.onResize(() => studioBackdrop(scene, camera.position.distanceTo(middle)));
 
   // --- Temporary Phase 0 label ------------------------------------------------------------
   const tag = document.createElement('header');
@@ -255,7 +245,7 @@ async function boot(): Promise<void> {
   const note = document.createElement('p');
   note.className = 'scaffold-tag__note';
   note.textContent =
-    testAsset.source === 'glb'
+    fromGlb
       ? 'Phase 0 · Blender pipeline test asset loaded from GLB'
       : 'Phase 0 · in-code placeholder (waiting for the laptop Blender build)';
   tag.append(title, note);
@@ -266,7 +256,7 @@ async function boot(): Promise<void> {
     qualitySetting = setting;
     const preset = resolveQuality(setting);
     renderer.applyPreset(preset);
-    moon.castShadow = preset.shadows;
+    moon.applyPreset(preset);
     setSurfaceLevel(preset.relief);
     events.emit('quality:changed', { setting, level: preset.level });
   };
@@ -277,7 +267,12 @@ async function boot(): Promise<void> {
     // Phase 0 has no camera controls yet; drain gestures so they never pile up.
     input.consume();
   });
-  loop.onRender(() => {
+  if (!tableView) bounds.min.y = ground.position.y;
+  const focus = camera.position.distanceTo(target);
+  loop.onRender(({ elapsed }) => {
+    night?.update(view ? focus : camera.position.distanceTo(middle), elapsed);
+    if (tableView) moon.follow(camera, bounds);
+    else moon.cover(bounds);
     renderer.three.render(scene, camera);
   });
   let frames = 0;

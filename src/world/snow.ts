@@ -37,7 +37,7 @@ float snowCrystals( float cell, vec3 halfway ) {
   vec2 spot = 0.2 + 0.6 * vec2( surfHash( id + 0.37 ), surfHash( id + 7.91 ) );
   float size = length( q - id - spot ) * cell / snowPx; // in pixels
   float turn = fract( 9.0 * surfHash( id + 3.3 ) + dot( halfway, vec3( 5.0, 9.0, 4.0 ) ) );
-  return smoothstep( 1.25, 0.35, size ) * smoothstep( 0.9, 1.0, turn );
+  return ( 1.0 - smoothstep( 0.35, 1.25, size ) ) * smoothstep( 0.9, 1.0, turn );
 }
 
 float snowGlints( vec3 halfway ) { // about as many to a stretch of screen, however near or far

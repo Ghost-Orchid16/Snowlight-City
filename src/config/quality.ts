@@ -14,6 +14,8 @@ export interface QualityPreset {
   readonly pixelRatioCap: number;
   readonly shadows: boolean;
   readonly shadowMapSize: number;
+  /** Shadows blur with the distance from what throws them (src/world/moon.ts), instead of evenly. */
+  readonly softShadows: boolean;
   readonly bloom: boolean;
   readonly tiltShift: boolean;
   readonly ambientOcclusion: boolean;
@@ -33,6 +35,7 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     pixelRatioCap: 1,
     shadows: false,
     shadowMapSize: 1024,
+    softShadows: false,
     bloom: true,
     tiltShift: false,
     ambientOcclusion: false,
@@ -47,6 +50,7 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     pixelRatioCap: 1.5,
     shadows: true,
     shadowMapSize: 2048,
+    softShadows: false,
     bloom: true,
     tiltShift: true,
     ambientOcclusion: false,
@@ -61,6 +65,7 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     pixelRatioCap: 2,
     shadows: true,
     shadowMapSize: 4096,
+    softShadows: true,
     bloom: true,
     tiltShift: true,
     ambientOcclusion: true,

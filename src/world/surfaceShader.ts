@@ -4,6 +4,8 @@
  * and puts these pieces into the material.
  */
 
+import { SHEET_PARS } from './noiseSheet';
+
 /** Vertex shader: where a point is and which way it faces, in the model's own space, so that patterns stay put on it. */
 export const VERTEX_PARS = /* glsl */ `
 varying vec3 vSurfPos;
@@ -18,6 +20,8 @@ vSurfNormal = normal;
 mat4 surfModel = modelMatrix;
 #ifdef USE_INSTANCING
   surfModel = modelMatrix * instanceMatrix;
+#elif defined( USE_BATCHING )
+  surfModel = modelMatrix * batchingMatrix;
 #endif
 vSurfWorld = ( surfModel * vec4( position, 1.0 ) ).xyz; // for what runs on from one model to the next
 vSurfView = ( cameraPosition - vSurfWorld ) * mat3( surfModel ); // turned back into the model's space; its length means nothing
@@ -29,7 +33,7 @@ varying vec3 vSurfPos;
 varying vec3 vSurfNormal;
 varying vec3 vSurfView;
 varying vec3 vSurfWorld;
-uniform sampler2D surfSheet; // the noise sheet (noise.ts): clouds, grain, fibres, chips
+${SHEET_PARS}
 
 float surfHash( vec2 p ) {
   p = fract( p * vec2( 123.34, 456.21 ) );
@@ -128,7 +132,7 @@ float surfStitches( vec3 p ) {
   float around = atan( p.x, p.z ) * ( length( p.xz ) > 0.19 ? 27.0 : 15.0 );
   float side = abs( fract( around ) - 0.5 ); // 0 where the legs of a V meet
   float loop = abs( fract( p.y * 88.0 - 1.7 * side ) - 0.5 );
-  return smoothstep( 0.0, 0.13, side ) * smoothstep( 0.5, 0.4, side ) * smoothstep( 0.5, 0.22, loop );
+  return smoothstep( 0.0, 0.13, side ) * ( 1.0 - smoothstep( 0.4, 0.5, side ) ) * ( 1.0 - smoothstep( 0.22, 0.5, loop ) );
 }
 `;
 

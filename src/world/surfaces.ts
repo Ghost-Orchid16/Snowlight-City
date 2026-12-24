@@ -7,17 +7,14 @@
  *   They are packed into two small textures here. The same UV that picks a colour also picks its surface.
  * - surfaceShader.ts draws the relief (look step 2) and the textures (look step 5), snow.ts the snow,
  *   roads.ts the roads and windows.ts the rooms behind the glass. noise.ts draws the sheet of noise that
- *   all the textures are mixed from.
+ *   all the textures are mixed from. night.ts puts the city's night over them.
  * - Patterns are laid out in the model's own space, so they stay put on it. They fade out, or even out,
  *   before they get smaller than a pixel, so nothing shimmers from afar.
  */
 import {
   DataTexture,
   FloatType,
-  LinearFilter,
-  LinearMipmapLinearFilter,
   NearestFilter,
-  RepeatWrapping,
   RGBAFormat,
   UnsignedByteType,
   type Material,
@@ -27,11 +24,14 @@ import {
 } from 'three';
 import paletteJson from '../../blender/palette.json';
 import { maskSheet } from './masks';
-import { drawNoise, NOISE_SIZE } from './noise';
+import { MOON_UNIFORMS } from './moon';
+import { nightfall } from './night';
+import { noiseSheet } from './noiseSheet';
 import { swatchColor } from './palette';
 import { ROAD_PARS } from './roads';
 import { SNOW_LIGHT, SNOW_MAP, SNOW_PARS } from './snow';
 import { MIRROR_LIGHT, NORMAL, PALETTE_MAP, PALETTE_PARS, SURFACE_PARS, VERTEX_MAIN, VERTEX_PARS } from './surfaceShader';
+import { followSwitches, setSwitches } from './switches';
 import { glassCode, windowTable, WINDOW_MAP, WINDOW_PARS, WINDOW_VERTEX, WINDOW_VERTEX_PARS } from './windows';
 
 /** What a colour is made of (palette.json explains the fields). */
@@ -119,19 +119,6 @@ function recipeTable(): DataTexture {
   return nearest(new DataTexture(data, width, RECIPES.length, RGBAFormat, FloatType), 'SurfaceRecipes');
 }
 
-/** The noise sheet, repeating, with smaller levels that even out to a plain 0.5. */
-function noiseTexture(): DataTexture {
-  const texture = new DataTexture(drawNoise(), NOISE_SIZE, NOISE_SIZE, RGBAFormat, UnsignedByteType);
-  texture.name = 'NoiseSheet';
-  texture.wrapS = RepeatWrapping;
-  texture.wrapT = RepeatWrapping;
-  texture.magFilter = LinearFilter;
-  texture.minFilter = LinearMipmapLinearFilter;
-  texture.generateMipmaps = true;
-  texture.needsUpdate = true;
-  return texture;
-}
-
 /** Made on first use, then shared by every material. */
 const textures = new Map<() => Texture, Texture>();
 function shared(make: () => Texture): { value: Texture } {
@@ -144,21 +131,17 @@ function shared(make: () => Texture): { value: Texture } {
 }
 
 const patched = new Set<Material>();
-let level = 1;
-
-function defines(): Record<string, number> {
-  return { SURF_BUMP: level > 0 ? 1 : 0, SURF_STEPS: level >= 2 ? 8 : level === 1 ? 1 : 0 };
-}
 
 function patch(material: Material, kind: 'palette' | 'snow'): void {
   if (patched.has(material)) return;
   patched.add(material);
   const palette = kind === 'palette';
-  material.defines = { ...(material.defines ?? {}), ...defines() };
-  material.customProgramCacheKey = () => `snowlight-surfaces-5-${kind}`;
+  followSwitches(material);
+  material.customProgramCacheKey = () => `snowlight-surfaces-7-${kind}`;
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, {
-      surfSheet: shared(noiseTexture),
+    nightfall(shader, 'vSurfWorld');
+    Object.assign(shader.uniforms, MOON_UNIFORMS, {
+      surfSheet: { value: noiseSheet() },
       snowColour: { value: swatchColor('snow') },
       snowHollow: { value: swatchColor('snow_shadow') },
     });
@@ -198,11 +181,8 @@ export function applySurfaces(root: Object3D): void {
 }
 
 /** From the quality preset: 0 textures only (Low), 1 with relief and simple parallax (Medium), 2 with deep parallax (High). */
-export function setSurfaceLevel(next: number): void {
-  if (next === level) return;
-  level = next;
-  for (const material of patched) {
-    material.defines = { ...(material.defines ?? {}), ...defines() };
-    material.needsUpdate = true;
-  }
+export function setSurfaceLevel(level: number): void {
+  setSwitches({ SURF_BUMP: level > 0 ? 1 : 0, SURF_STEPS: level >= 2 ? 8 : level === 1 ? 1 : 0 });
 }
+setSurfaceLevel(1);
+setSwitches({ NIGHT: 0 });

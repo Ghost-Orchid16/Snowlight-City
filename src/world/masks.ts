@@ -26,8 +26,11 @@ import {
 } from 'three';
 import layout from '../../blender/masks.json';
 import { LEAN, drawMasks, type MaskTile } from './maskShapes';
+import { MOON_UNIFORMS } from './moon';
+import { nightfall } from './night';
 import { swatchColor } from './palette';
 import { SNOW_SHADE } from './snow';
+import { followSwitches } from './switches';
 
 export const CUTOUT_MATERIAL = 'M_Cutout';
 
@@ -115,6 +118,7 @@ float cutSnowy; // how much of this pixel is snow
 /** How well the snow holds here: smooth noise over about half a metre, worked out per corner. */
 const HOLD_PARS = /* glsl */ `
 varying float vCutHold;
+varying vec3 vCutWorld;
 float cutHash( vec3 p ) {
   p = fract( p * 0.1031 );
   p += dot( p, p.zyx + 31.32 );
@@ -131,6 +135,17 @@ float cutNoise( vec3 p ) {
 }
 `;
 
+const HOLD_MAIN = /* glsl */ `
+vCutHold = cutNoise( position * 2.1 + 40.0 );
+mat4 cutModel = modelMatrix;
+#ifdef USE_INSTANCING
+  cutModel = modelMatrix * instanceMatrix;
+#elif defined( USE_BATCHING )
+  cutModel = modelMatrix * batchingMatrix;
+#endif
+vCutWorld = ( cutModel * vec4( position, 1.0 ) ).xyz;
+`;
+
 /** Anti-aliasing would look up the sheet just outside a card, in the neighbouring shape: keep it inside. */
 const inside = (chunk: string): string => chunk.replace('varying vec2 vAlphaMapUv', 'centroid varying vec2 vAlphaMapUv');
 
@@ -142,16 +157,18 @@ function cutOut(material: MeshStandardMaterial, channel: number): MeshStandardMa
   material.alphaToCoverage = true;
   material.transparent = false;
   material.side = DoubleSide;
-  material.customProgramCacheKey = () => 'snowlight-cutout-3';
+  followSwitches(material);
+  material.customProgramCacheKey = () => 'snowlight-cutout-5';
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.cutSnow = { value: swatchColor('snow') };
+    nightfall(shader, 'vCutWorld');
+    Object.assign(shader.uniforms, MOON_UNIFORMS, { cutSnow: { value: swatchColor('snow') } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <uv_pars_vertex>', inside(ShaderChunk.uv_pars_vertex))
       .replace('#include <common>', `#include <common>\n${HOLD_PARS}`)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCutHold = cutNoise( position * 2.1 + 40.0 );');
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${HOLD_MAIN}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <uv_pars_fragment>', inside(ShaderChunk.uv_pars_fragment))
-      .replace('#include <common>', '#include <common>\nuniform vec3 cutSnow;\nvarying float vCutHold;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 cutSnow;\nvarying float vCutHold;\nvarying vec3 vCutWorld;')
       .replace('#include <alphamap_fragment>', CUT)
       .replace('#include <alphatest_fragment>', '')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = cutNormal;')

@@ -11,7 +11,8 @@ This replaces the earlier visual-pass Stages 2 to 4 (colour, texture, light). Ph
   - house types, tall buildings, banks, cafes and restaurants
 - **Separate assets**, to be placed on the map later: street lights, pavement, roads, buildings, lights and people.
 - **The prototype from Blender first**, before Phase 1.
-- **Then 12 look steps, in this order**, each one shown with renders and then a stop for approval. Steps 1 to 4 are approved; step 5 is ready for review (24 Dec):
+- **Then 12 look steps, in this order**, each one shown with renders and then a stop for approval. Steps 1 to 5 are approved.
+- **Steps 6 to 12 in one go (user, 24 Dec):** "do step 5 to 12 at once but dont compromise on the work take ur time". No stops between them, at full quality, then one stop for approval after step 12. The 12 steps:
 
 | # | Step | Browser (three.js) | Blender preview |
 |---|---|---|---|

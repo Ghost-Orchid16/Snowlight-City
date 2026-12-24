@@ -8,7 +8,7 @@ laptop (blender/assets/catalogue_family.py copies the meshes 1:1 and exports the
 import json
 import os
 
-from . import civic, houses, ironwork, people, rowhouses, shops, street, towers, trees
+from . import civic, houses, ironwork, people, rowhouses, shops, street, towers, trees, water
 
 CATALOGUE_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "catalogue.json")
 
@@ -56,6 +56,10 @@ ARCHETYPES = {
     "tree": trees.tree,
     "fir": trees.fir,
     "shrub": trees.shrub,
+    "quay_straight": water.quay_straight,
+    "ice_floe": water.ice_floe,
+    "rocks": water.rocks,
+    "reeds": water.reeds,
 }
 
 

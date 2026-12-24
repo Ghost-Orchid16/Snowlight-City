@@ -1613,6 +1613,156 @@
       "id": "fir_tall_far",
       "family": "trees_far",
       "far_of": "fir_tall"
+    },
+    {
+      "id": "quay_straight",
+      "family": "water",
+      "archetype": "quay_straight",
+      "seed": 0.37,
+      "length": 4.0
+    },
+    {
+      "id": "ice_floe_a",
+      "family": "water",
+      "archetype": "ice_floe",
+      "seed": 0.12,
+      "size": [
+        2.6,
+        1.9
+      ],
+      "corners": 8
+    },
+    {
+      "id": "ice_floe_b",
+      "family": "water",
+      "archetype": "ice_floe",
+      "seed": 0.27,
+      "size": [
+        1.9,
+        1.5
+      ],
+      "corners": 7
+    },
+    {
+      "id": "ice_floe_c",
+      "family": "water",
+      "archetype": "ice_floe",
+      "seed": 0.44,
+      "size": [
+        1.35,
+        1.0
+      ],
+      "corners": 6
+    },
+    {
+      "id": "ice_floe_d",
+      "family": "water",
+      "archetype": "ice_floe",
+      "seed": 0.58,
+      "size": [
+        0.9,
+        0.8
+      ],
+      "corners": 6
+    },
+    {
+      "id": "ice_floe_e",
+      "family": "water",
+      "archetype": "ice_floe",
+      "seed": 0.83,
+      "size": [
+        0.55,
+        0.45
+      ],
+      "corners": 5
+    },
+    {
+      "id": "rock_single",
+      "family": "water",
+      "archetype": "rocks",
+      "seed": 0.19,
+      "stones": [
+        [
+          0.0,
+          0.0,
+          0.16,
+          0.75,
+          0.58,
+          0.5
+        ]
+      ]
+    },
+    {
+      "id": "rock_pair",
+      "family": "water",
+      "archetype": "rocks",
+      "seed": 0.36,
+      "stones": [
+        [
+          -0.32,
+          0.05,
+          0.12,
+          0.6,
+          0.5,
+          0.42
+        ],
+        [
+          0.5,
+          -0.12,
+          0.06,
+          0.36,
+          0.32,
+          0.27
+        ]
+      ]
+    },
+    {
+      "id": "rock_group",
+      "family": "water",
+      "archetype": "rocks",
+      "seed": 0.71,
+      "stones": [
+        [
+          -0.2,
+          0.18,
+          0.2,
+          0.85,
+          0.62,
+          0.6
+        ],
+        [
+          0.72,
+          -0.05,
+          0.08,
+          0.45,
+          0.4,
+          0.33
+        ],
+        [
+          -0.55,
+          -0.5,
+          0.05,
+          0.3,
+          0.26,
+          0.22
+        ]
+      ]
+    },
+    {
+      "id": "reeds_tuft",
+      "family": "water",
+      "archetype": "reeds",
+      "seed": 0.29,
+      "stems": 15,
+      "spread": 0.45
+    },
+    {
+      "id": "reeds_wide",
+      "family": "water",
+      "archetype": "reeds",
+      "seed": 0.66,
+      "stems": 24,
+      "spread": 0.8
     }
   ]
 }

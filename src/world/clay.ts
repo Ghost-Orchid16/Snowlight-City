@@ -13,8 +13,11 @@ import {
   MeshStandardMaterial,
   type Object3D,
   type Scene,
+  Vector3,
 } from 'three';
 import { applyCutouts, CUTOUT_MATERIAL } from './masks';
+import { Moon, MOON_UNIFORMS } from './moon';
+import { followSwitches } from './switches';
 
 const CLAY = new Color('#c8beb1');
 const SNOW = new Color('#f3f5f8');
@@ -26,7 +29,9 @@ export const STUDIO_FLOOR = '#8b9099';
 function clayMaterial(color: Color, name: string): MeshStandardMaterial {
   const material = new MeshStandardMaterial({ color, roughness: 0.86, metalness: 0 });
   material.name = name;
+  followSwitches(material);
   material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, MOON_UNIFORMS);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 _window;\nvarying float vGlass;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlass = _window.x;');
@@ -58,26 +63,14 @@ export function studioBackdrop(scene: Scene, distance: number): void {
   scene.fog = new Fog(new Color(STUDIO_BACKDROP), distance * 1.15, distance * 3.2);
 }
 
-/** Neutral studio light for clay: a soft key from the front left, sky fill and a cool rim. */
-export function clayLights(scene: Scene): DirectionalLight {
+/** Neutral studio light: a soft key from the front left that throws the shadows, sky fill and a cool rim. */
+export function studioLights(scene: Scene): Moon {
   scene.background = new Color(STUDIO_BACKDROP);
   scene.fog = null;
   scene.add(new HemisphereLight(new Color('#e8edf3'), new Color('#6f675e'), 1.15));
-  const key = new DirectionalLight(new Color('#fff6ea'), 2.1);
-  key.position.set(-22, 30, 26);
-  key.castShadow = true;
-  key.shadow.mapSize.set(4096, 4096);
-  key.shadow.camera.left = -18;
-  key.shadow.camera.right = 18;
-  key.shadow.camera.top = 18;
-  key.shadow.camera.bottom = -18;
-  key.shadow.camera.near = 1;
-  key.shadow.camera.far = 120;
-  key.shadow.bias = -0.0003;
-  key.shadow.normalBias = 0.015;
-  key.shadow.radius = 2.5;
+  const key = new Moon(new DirectionalLight(new Color('#fff6ea'), 2.1), new Vector3(-22, 30, 26));
   const rim = new DirectionalLight(new Color('#c9d8ef'), 0.6);
   rim.position.set(18, 14, -20);
-  scene.add(key, key.target, rim);
+  scene.add(key.light, key.light.target, rim);
   return key;
 }

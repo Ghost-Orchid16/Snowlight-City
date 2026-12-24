@@ -375,7 +375,7 @@ void winStained() {
       lead = min( min( bar, 1.0 - bar ) * 0.3, 0.12 - side );
     }
   }
-  float line = clamp( ( 0.011 - lead ) / px + 0.5, 0.0, 1.0 ) * smoothstep( 0.09, 0.02, px );
+  float line = clamp( ( 0.011 - lead ) / px + 0.5, 0.0, 1.0 ) * ( 1.0 - smoothstep( 0.02, 0.09, px ) );
   winAdd( mix( colour * 0.8, WIN_LEAD * 0.6, line ), 1.0 );
 }
 

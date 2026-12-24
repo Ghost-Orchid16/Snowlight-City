@@ -45,7 +45,7 @@ from lib.palette import Palette  # noqa: E402
 
 # Asset families, in build order. Each is a module in blender/assets/ with build(ctx). After the
 # Phase 0 pipeline test come the catalogue families (blender/assets/catalogue.json, built by the kit).
-FAMILIES = ["pipeline_test", "rowhouses", "houses", "shops", "civic", "towers", "apartments", "street", "people", "trees", "trees_far"]
+FAMILIES = ["pipeline_test", "rowhouses", "houses", "shops", "civic", "towers", "apartments", "street", "people", "trees", "trees_far", "water"]
 
 EXPECTED_BLENDER = (5, 3)
 DEV_BRANCH = "claude/compassionate-sagan-xpx6ti"

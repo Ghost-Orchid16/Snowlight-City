@@ -94,7 +94,7 @@ A snowy American city at night, seen like a tilt-shift miniature diorama, with 8
 
 ## Checkpoints
 
-- **Before Phase 1 (user, 22 Dec):** the 12 look steps in `docs/PLAN.md`, one at a time. Show renders after each, then **STOP** for approval.
+- **Before Phase 1 (user, 22 Dec):** the 12 look steps in `docs/PLAN.md`. Steps 1 to 5 are approved. Steps 6 to 12 are done in one go, at full quality (user, 24 Dec): show the renders after step 12, then **STOP** for approval.
 - **Phase 1 needs all of these first** (no. 2 was dropped on 22 Dec, with the laptop builds):
   1. The Phase 0 checks pass.
   2. The first laptop round trip passes `npm run verify-models` on the real `pipeline_test.glb`.
