@@ -98,9 +98,9 @@ function surfaceTable(): DataTexture {
   return nearest(new DataTexture(data, size, size, RGBAFormat, UnsignedByteType), 'SurfaceTable');
 }
 
-/** One row per pattern, five texels of amounts, in the order that surfaceShader.ts reads them. */
+/** One row per pattern, four texels of amounts, in the order that surfaceShader.ts reads them. */
 function recipeTable(): DataTexture {
-  const width = 5;
+  const width = 4;
   const data = new Float32Array(width * RECIPES.length * 4);
   RECIPES.forEach(([, recipe], row) => {
     const { clouds = 0, grain = 0, fibres = 0, chips = 0, sheet = 1, along = false, tones = 0, warm = 0, depth = 0 } = recipe;
@@ -110,9 +110,8 @@ function recipeTable(): DataTexture {
       [
         [clouds, grain, fibres, chips],
         [(along ? -1 : 1) / sheet, tones, warm, depth],
-        [worn, gloss, bump, sheen],
+        [worn, gloss, bump, sheen - mirror], // no pattern has both
         [wide, tall, joint, bevel],
-        [mirror, 0, 0, 0],
       ].flat(),
       4 * width * row,
     );
@@ -129,7 +128,6 @@ function noiseTexture(): DataTexture {
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearMipmapLinearFilter;
   texture.generateMipmaps = true;
-  texture.anisotropy = 4;
   texture.needsUpdate = true;
   return texture;
 }

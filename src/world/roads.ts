@@ -40,7 +40,9 @@ void roadSurface( bool crossing, bool marking, vec2 dx, vec2 dy, vec4 fine, inou
   vec4 drift = textureGrad( surfSheet, world / 11.0, dx / 11.0, dy / 11.0 ) - 0.5;
   // Slush runs together: no lump of it is smaller than a hand.
   vec4 lumps = textureGrad( surfSheet, world.yx / 2.3, ( dx.yx + vec2( 0.05, 0.0 ) ) / 2.3, ( dy.yx + vec2( 0.0, 0.05 ) ) / 2.3 ) - 0.5;
-  vec4 crumbs = textureGrad( surfSheet, world / 0.6, dx / 0.6, dy / 0.6 ) - 0.5;
+  float px = length( abs( dx ) + abs( dy ) );
+  float close = 1.0 - smoothstep( 0.015, 0.03, px );
+  vec4 crumbs = close > 0.0 ? close * ( textureGrad( surfSheet, world / 0.6, dx / 0.6, dy / 0.6 ) - 0.5 ) : vec4( 0.0 );
   vec2 lie = roadDepth( vSurfPos.xz, crossing, marking, drift, lumps );
   float depth = lie.x + 0.2 * crumbs.r + 0.05 * crumbs.a * ( 1.0 - lie.y );
   float slush = smoothstep( 0.1, 0.19, depth ); // a wet film that the road shows through
@@ -51,7 +53,6 @@ void roadSurface( bool crossing, bool marking, vec2 dx, vec2 dy, vec4 fine, inou
   colour *= 0.78;
   rough = 0.46 + 0.5 * fine.r;
   // Tyres leave their tread in what is left in the tracks.
-  float px = length( abs( dx ) + abs( dy ) );
   float tread = step( 0.5, fract( vSurfPos.x / 0.052 + 1.4 * abs( fract( vSurfPos.z / 0.11 ) - 0.5 ) ) ) * step( 0.16, abs( fract( vSurfPos.z / 0.055 ) - 0.5 ) );
   tread *= lie.y * ( 1.0 - slush ) * smoothstep( - 0.05, 0.14, crumbs.r + lumps.g ) * ( 1.0 - smoothstep( 0.006, 0.016, px ) ) * ( crossing ? 0.0 : 1.0 );
 

@@ -20,7 +20,7 @@ mat4 surfModel = modelMatrix;
   surfModel = modelMatrix * instanceMatrix;
 #endif
 vSurfWorld = ( surfModel * vec4( position, 1.0 ) ).xyz; // for what runs on from one model to the next
-vSurfView = ( inverse( surfModel ) * vec4( cameraPosition, 1.0 ) ).xyz - position;
+vSurfView = ( cameraPosition - vSurfWorld ) * mat3( surfModel ); // turned back into the model's space; its length means nothing
 `;
 
 /** Declarations every surface needs. */
@@ -64,7 +64,7 @@ export const NORMAL = /* glsl */ `
 
 export const PALETTE_PARS = /* glsl */ `
 uniform sampler2D surfaceProps; // for each colour: its recipe, scale, relief and roughness
-uniform sampler2D surfRecipes; // for each recipe: five texels of amounts (surfaces.ts)
+uniform sampler2D surfRecipes; // for each recipe: four texels of amounts (surfaces.ts)
 // Where the wind came from, in the model's space: front left, a little from above.
 const vec3 SURF_WIND = vec3( -0.812, 0.287, 0.507 );
 
@@ -107,14 +107,16 @@ vec4 surfUnit( int kind, vec2 p, vec2 size ) {
 }
 
 // How high a point of a unit stands: 0 deep in the joint, 1 on top. make: its size, half its joint and its
-// bevel. soft: the size of a pixel, to smooth edges over (all in metres).
-float surfUnitHeight( int kind, vec2 p, vec4 make, float soft ) {
+// bevel. soft: how much of the unit's length and height a pixel covers, to smooth edges over (all in metres).
+// ends: how much of the joints at its ends still shows.
+float surfUnitHeight( int kind, vec2 p, vec4 make, vec2 soft, float ends ) {
   vec4 unit = surfUnit( kind, p, make.xy );
   vec2 rim = clamp( ( min( unit.zw, 1.0 - unit.zw ) * make.xy - make.z + 0.5 * soft ) / ( make.w + soft + 1e-4 ), 0.0, 1.0 );
   rim *= rim * ( 3.0 - 2.0 * rim );
+  rim.x = mix( 1.0, rim.x, ends );
   if ( kind == SURF_BRICK ) return rim.x * rim.y * ( 0.88 + 0.12 * surfHash( unit.xy ) );
   if ( kind == SURF_PLANKS ) return rim.y;
-  float lap = smoothstep( 0.0, 0.006 + soft, unit.w * make.y ); // boards, shingles and slates lap over the row below
+  float lap = smoothstep( 0.0, 0.006 + soft.y, unit.w * make.y ); // boards, shingles and slates lap over the row below
   if ( kind == SURF_SIDING ) return mix( 0.3, 1.0 - 0.7 * unit.w, lap );
   if ( kind == SURF_SHINGLE ) return mix( 0.35, 1.0 - 0.6 * unit.w, lap ) * rim.x * ( 0.86 + 0.14 * surfHash( unit.xy ) );
   if ( kind == SURF_SLATE ) return mix( 0.35, 1.0 - 0.35 * unit.w, lap ) * rim.x * ( 0.86 + 0.14 * surfHash( unit.xy ) );
@@ -150,13 +152,24 @@ float surfMirror = 0.0;
   bool isRound = curvature > 0.6;
 
   // The surface's own right and up: along a wall and up it, along a ridge and up the slope, or from above.
-  // Rounded things (columns, people) take them from the side that they face most.
+  // Rounded things (columns, people) take them from the side that they face most, T and B. Where they turn
+  // to the next side, T2 and B2, the pattern of the one runs into that of the other.
   vec3 T = vec3( 1.0, 0.0, 0.0 ), B = vec3( 0.0, 0.0, -1.0 );
+  vec3 T2 = T, B2 = B;
+  float turned = 0.0;
   if ( isRound ) {
-    if ( ay < 0.7 ) {
-      T = abs( n.x ) > abs( n.z ) ? vec3( 0.0, 0.0, - sign( n.x ) ) : vec3( sign( n.z ), 0.0, 0.0 );
-      B = vec3( 0.0, 1.0, 0.0 );
+    vec3 a = abs( n ), upright = vec3( 0.0, 1.0, 0.0 );
+    vec3 sideX = vec3( 0.0, 0.0, - sign( n.x ) ), sideZ = vec3( sign( n.z ), 0.0, 0.0 );
+    float most = max( a.x, a.z ), least = min( a.x, a.z );
+    vec3 side = a.x > a.z ? sideX : sideZ;
+    if ( a.y > most ) { T2 = side; B2 = upright; }
+    else {
+      T = side;
+      B = upright;
+      if ( a.y < least ) { T2 = a.x > a.z ? sideZ : sideX; B2 = upright; }
     }
+    vec2 facing = max( vec2( max( most, a.y ), min( most, max( least, a.y ) ) ) - 0.5773, 0.0 );
+    turned = facing.y / max( facing.x + facing.y, 1e-4 );
   } else if ( ay < 0.5 ) {
     T = normalize( vec3( n.z, 0.0, - n.x ) );
     B = vec3( 0.0, 1.0, 0.0 );
@@ -172,9 +185,9 @@ float surfMirror = 0.0;
   // The recipe.
   vec4 mixes = texelFetch( surfRecipes, ivec2( 0, surfKind ), 0 ); // clouds, grain, fibres, chips
   vec4 drifts = texelFetch( surfRecipes, ivec2( 1, surfKind ), 0 ); // sheets to a metre (below 0: fibres along), tones, warm, depth
-  vec4 wear = texelFetch( surfRecipes, ivec2( 2, surfKind ), 0 ); // worn, gloss, bump, sheen
-  vec4 make = texelFetch( surfRecipes, ivec2( 3, surfKind ), 0 ); // a unit's width and height, half its joint, its bevel
-  surfMirror = texelFetch( surfRecipes, ivec2( 4, surfKind ), 0 ).x;
+  vec4 wear = texelFetch( surfRecipes, ivec2( 2, surfKind ), 0 ); // worn, gloss, bump, sheen (below 0: mirror)
+  vec4 make = drifts.w > 0.0 ? texelFetch( surfRecipes, ivec2( 3, surfKind ), 0 ) : vec4( 0.0 ); // a unit's width and height, half its joint, its bevel
+  surfMirror = max( - wear.w, 0.0 );
 
   // Bricks, blocks, boards and tiles: how high this point stands, and which one it is.
   float scale = mix( 0.5, 2.0, surfProps.g );
@@ -184,47 +197,63 @@ float surfMirror = 0.0;
   if ( make.x > 0.0 ) {
     vec2 at = uv / scale;
     if ( isRound ) at.x = surfKind == SURF_PLANKS ? 1.25 * atan( n.x, n.z ) : 0.31; // round a tank; elsewhere only the courses
-    float small = make.y * scale;
-    float soft = footprint / scale;
-    fade = ( 1.0 - smoothstep( small * 0.1, small * 0.32, footprint ) ) * surfProps.b;
-    seen = 1.0 - smoothstep( small * 0.25, small * 0.7, footprint );
-    float depth = drifts.w * surfProps.b * scale;
-    #if SURF_STEPS > 0
-    if ( fade > 0.02 ) {
-      vec3 V = normalize( vSurfView );
-      vec2 dir = - vec2( dot( V, T ), dot( V, B ) ) / max( dot( V, n ), 0.3 ) * depth * 2.5 * fade / scale;
-      float stepH = 1.0 / float( SURF_STEPS );
-      float levelH = 1.0;
-      vec2 off = vec2( 0.0 );
-      for ( int i = 0; i < SURF_STEPS; i ++ ) {
-        if ( surfUnitHeight( surfKind, at + off, make, soft ) >= levelH ) break;
-        levelH -= stepH;
-        off += dir * stepH;
-      }
-      at += off;
-      uv += off * scale;
+    vec2 soft = sqrt( dx * dx + dy * dy ) / scale;
+    if ( surfKind == SURF_PLANKS ) soft = soft.yx;
+    vec2 share = soft / make.xy; // of a unit to a pixel: joints fade out before they are too thin to draw, then tones
+    fade = ( 1.0 - smoothstep( 0.1, 0.3, share.y ) ) * surfProps.b;
+    seen = ( 1.0 - smoothstep( 0.25, 0.7, share.y ) ) * ( 1.0 - smoothstep( 0.25, 0.7, share.x ) );
+    if ( fade > 0.0 ) {
+      float ends = 1.0 - smoothstep( 0.1, 0.3, share.x );
+      float depth = drifts.w * surfProps.b * scale;
+      #if SURF_STEPS > 0
+        vec3 V = normalize( vSurfView );
+        vec2 dir = - vec2( dot( V, T ), dot( V, B ) ) / max( dot( V, n ), 0.3 ) * depth * 2.5 * fade / scale;
+        float stepH = 1.0 / float( SURF_STEPS );
+        float levelH = 1.0;
+        vec2 off = vec2( 0.0 );
+        for ( int i = 0; i < SURF_STEPS; i ++ ) {
+          if ( surfUnitHeight( surfKind, at + off, make, soft, ends ) >= levelH ) break;
+          levelH -= stepH;
+          off += dir * stepH;
+        }
+        at += off;
+        uv += off * scale;
+      #endif
+      high = surfUnitHeight( surfKind, at, make, soft, ends );
+      #if SURF_BUMP > 0
+        vec2 right = dx / scale, up = dy / scale;
+        if ( isRound ) { right.x = 0.0; up.x = 0.0; }
+        vec2 next = vec2( surfUnitHeight( surfKind, at + right, make, soft, ends ), surfUnitHeight( surfKind, at + up, make, soft, ends ) );
+        surfClimb = ( next - high ) * depth * fade;
+      #endif
     }
-    #endif
-    high = surfUnitHeight( surfKind, at, make, soft );
     unit = surfUnit( surfKind, at, make.xy ).xy + 0.5;
-    #if SURF_BUMP > 0
-      vec2 right = dx / scale, up = dy / scale;
-      if ( isRound ) { right.x = 0.0; up.x = 0.0; }
-      surfClimb = ( vec2( surfUnitHeight( surfKind, at + right, make, soft ), surfUnitHeight( surfKind, at + up, make, soft ) ) - high ) * depth * fade;
-    #endif
   }
 
   // The noise sheet, laid on large for soft patches (9 metres wide; paving takes them from the city, as its
-  // pieces repeat) and small for the grain (every unit has its own piece of it).
+  // pieces repeat) and small for the grain (every unit has its own piece of it), but only from near by:
+  // grain that is finer than a pixel evens out.
   vec2 stain = isRound ? vec2( vSurfPos.x + 0.35 * vSurfPos.y - vSurfPos.z, vSurfPos.y ) : uv + 3.7 * dot( vSurfPos, n );
   if ( surfKind == SURF_PAVING ) stain = vSurfWorld.xz;
   vec4 wide = textureGrad( surfSheet, 0.11 * stain, 0.11 * dx, 0.11 * dy ) - 0.5;
   float sheets = abs( drifts.x );
   vec2 piece = uv * sheets + ( make.x > 0.0 ? vec2( surfHash( unit ), surfHash( unit + 9.7 ) ) : vec2( 0.0 ) );
-  if ( drifts.x < 0.0 ) { piece = piece.yx; dx = dx.yx; dy = dy.yx; }
-  dx *= sheets;
-  dy *= sheets;
-  vec4 fine = textureGrad( surfSheet, piece, dx, dy ) - 0.5;
+  if ( drifts.x < 0.0 ) piece = piece.yx;
+  vec2 pieceX = sheets * ( drifts.x < 0.0 ? dx.yx : dx ), pieceY = sheets * ( drifts.x < 0.0 ? dy.yx : dy );
+  float reach = footprint * sheets; // how much of the sheet a pixel covers
+  float close = 1.0 - smoothstep( 0.02, 0.04, reach );
+  vec4 fine = close > 0.0 ? textureGrad( surfSheet, piece, pieceX, pieceY ) - 0.5 : vec4( 0.0 );
+  vec2 piece2 = vec2( 0.0 ), pieceX2 = vec2( 0.0 ), pieceY2 = vec2( 0.0 );
+  vec2 blend = vec2( 1.0 - turned, turned ) / length( vec2( 1.0 - turned, turned ) ); // keeps the contrast
+  bool turning = turned > 0.0 && make.x == 0.0 && close > 0.0;
+  if ( turning ) {
+    piece2 = sheets * vec2( dot( vSurfPos, T2 ), dot( vSurfPos, B2 ) );
+    pieceX2 = sheets * vec2( dot( px, T2 ), dot( px, B2 ) );
+    pieceY2 = sheets * vec2( dot( py, T2 ), dot( py, B2 ) );
+    if ( drifts.x < 0.0 ) { piece2 = piece2.yx; pieceX2 = pieceX2.yx; pieceY2 = pieceY2.yx; }
+    fine = blend.x * fine + blend.y * ( textureGrad( surfSheet, piece2, pieceX2, pieceY2 ) - 0.5 );
+  }
+  fine *= close;
 
   vec3 colour = diffuseColor.rgb;
   vec3 plain = colour;
@@ -247,7 +276,8 @@ float surfMirror = 0.0;
   } else if ( surfKind == SURF_SIDING ) { // where one board ends and the next begins
     vec4 board = surfUnit( surfKind, uv / scale, make.xy );
     float butt = min( board.z, 1.0 - board.z ) * make.x * scale;
-    colour *= 1.0 - 0.45 * fade * ( isRound ? 0.0 : 1.0 - smoothstep( 0.0015, 0.004 + footprint, butt ) );
+    float across = length( vec2( dx.x, dy.x ) );
+    colour *= 1.0 - 0.45 * fade * ( isRound ? 0.0 : ( 1.0 - smoothstep( 0.0015, 0.004 + across, butt ) ) * ( 1.0 - smoothstep( 0.008, 0.03, across ) ) );
   } else if ( surfKind >= SURF_BARK && surfKind <= SURF_NEEDLES ) {
     footprint = length( fwidth( vSurfPos ) );
     float feature = surfKind == SURF_BARK ? 0.05 : ( surfKind == SURF_BIRCH ? 0.2 : 0.035 );
@@ -271,13 +301,18 @@ float surfMirror = 0.0;
 
   // Wool catches the light round its outline.
   float rim = 1.0 - clamp( dot( n, normalize( vSurfView ) ), 0.0, 1.0 );
-  colour *= 1.0 + wear.w * rim * rim * rim;
+  colour *= 1.0 + max( wear.w, 0.0 ) * rim * rim * rim;
 
   surfRough = clamp( surfRough + 2.0 * wear.y * ( fine.r + 0.6 * wide.r ), 0.08, 1.0 );
   #if SURF_BUMP > 0
-  if ( wear.z > 0.0 && footprint < 0.03 ) {
-    vec2 next = vec2( dot( mixes.yzw, textureGrad( surfSheet, piece + dx, dx, dy ).gba - 0.5 ), dot( mixes.yzw, textureGrad( surfSheet, piece + dy, dx, dy ).gba - 0.5 ) );
-    surfClimb += 2.0 * wear.z * ( next - detail );
+  if ( wear.z > 0.0 && reach < 0.016 ) {
+    vec4 right = textureGrad( surfSheet, piece + pieceX, pieceX, pieceY ) - 0.5, up = textureGrad( surfSheet, piece + pieceY, pieceX, pieceY ) - 0.5;
+    if ( turning ) {
+      right = blend.x * right + blend.y * ( textureGrad( surfSheet, piece2 + pieceX2, pieceX2, pieceY2 ) - 0.5 );
+      up = blend.x * up + blend.y * ( textureGrad( surfSheet, piece2 + pieceY2, pieceX2, pieceY2 ) - 0.5 );
+    }
+    vec2 next = vec2( dot( mixes.yzw, right.gba ), dot( mixes.yzw, up.gba ) );
+    surfClimb += 2.0 * wear.z * ( 1.0 - smoothstep( 0.008, 0.016, reach ) ) * ( next - detail );
   }
   #endif
 
@@ -299,6 +334,7 @@ float surfMirror = 0.0;
     surfRough = mix( surfRough - 0.4 * damp, 0.95, left );
     snowy = left;
   }
+  surfClimb *= 1.0 - 0.85 * snowy; // snow covers the grain of what it lies on
   diffuseColor.rgb = colour;
 }
 `;

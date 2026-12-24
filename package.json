@@ -18,6 +18,7 @@
     "shoot": "node scripts/shoot.mjs",
     "fonts": "node scripts/copy-fonts.mjs",
     "check:masks": "node scripts/check-masks.mjs",
+    "check:textures": "node scripts/check-textures.mjs",
     "check:gaps": "node scripts/check-gaps.mjs",
     "check:blender": "node scripts/check-blender-scripts.mjs"
   },

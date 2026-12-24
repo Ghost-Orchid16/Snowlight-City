@@ -22,7 +22,8 @@ vec3 snowLook( vec2 at, vec2 dx, vec2 dy ) {
   const mat2 WIND = mat2( 0.3, - 0.12, 0.09, 0.22 ); // the sheet lies askew, 3 to 4 metres wide: ripples across the wind
   // Snow is soft: nothing in its drifts is smaller than a hand.
   vec4 drift = textureGrad( surfSheet, WIND * at, WIND * ( dx + vec2( 0.09, 0.0 ) ), WIND * ( dy + vec2( 0.0, 0.09 ) ) ) - 0.5;
-  vec4 grain = textureGrad( surfSheet, at * 1.7, dx * 1.7, dy * 1.7 ) - 0.5;
+  float close = 1.0 - smoothstep( 0.012, 0.024, max( length( dx ), length( dy ) ) ); // metres to a pixel
+  vec4 grain = close > 0.0 ? close * ( textureGrad( surfSheet, at * 1.7, dx * 1.7, dy * 1.7 ) - 0.5 ) : vec4( 0.0 );
   float height = 0.055 * drift.r + 0.02 * drift.b + 0.0018 * grain.r + 0.0006 * grain.g;
   return vec3( clamp( 0.26 - 1.5 * drift.r - 0.3 * drift.b, 0.0, 1.0 ), height, 1.0 + 0.09 * grain.g + 0.05 * grain.r );
 }
@@ -51,8 +52,10 @@ export const SNOW_LIGHT = /* glsl */ `
 if ( snowy > 0.0 ) {
   reflectedLight.indirectDiffuse *= mix( vec3( 1.0 ), ${SNOW_SHADE}, snowy );
   #if NUM_DIR_LIGHTS > 0
-    float glints = snowGlints( normalize( directionalLights[ 0 ].direction + geometryViewDir ) );
-    reflectedLight.directDiffuse *= 1.0 + 9.0 * snowy * glints;
+    if ( reflectedLight.directDiffuse.g > 0.001 ) {
+      float glints = snowGlints( normalize( directionalLights[ 0 ].direction + geometryViewDir ) );
+      reflectedLight.directDiffuse *= 1.0 + 9.0 * snowy * glints;
+    }
   #endif
 }
 `;

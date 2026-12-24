@@ -12,8 +12,9 @@
  *   ?view=hero|right|front|game   review views of the hero pipeline asset (no UI overlay)
  *   ?clay                    clay materials under studio light, for form reviews (src/world/clay.ts)
  *   ?view=cat-<family>-<n>   the asset catalogue: page n of a family GLB in a row (src/world/catalogue.ts);
- *                            cat-<family>-<n>-<i> frames item i of that page close up; add yaw= and pitch=
- *                            to look from another angle (yaw=45&pitch=55 is the game camera)
+ *                            cat-<family>-<n>-<i> frames item i of that page close up; add yaw=, pitch= and
+ *                            fov= to look from another angle (yaw=45&pitch=55 is the game camera);
+ *                            cat-samples-<n> shows a sample of every finish (src/world/sampleBoard.ts)
  *   ?studio                  studio light on a review view (colours and surfaces read true)
  *   ?flat                    plain colours: no relief or textures (to compare with look steps 2 and 5)
  */
@@ -192,6 +193,7 @@ async function boot(): Promise<void> {
     console.error('[boot] Could not read the model manifest; every model will use its placeholder.', error);
   }
   const overview = catalogue?.family === 'all';
+  if (catalogue?.family === 'samples') assets.registerPlaceholder('samples', (await import('./world/sampleBoard')).makeSampleBoard);
   const testAsset = await assets.model(catalogue && !overview ? catalogue.family : overview ? OVERVIEW_ROWS[0] : 'pipeline_test');
   sources[testAsset.name] = testAsset.source;
   const dress = (root: Object3D): void => {
@@ -223,10 +225,10 @@ async function boot(): Promise<void> {
     moon.position.copy(moon.target.position).add(new Vector3(-22, 30, 26).normalize().multiplyScalar(reach * 2.5));
     Object.assign(moon.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, far: reach * 6 });
     moon.shadow.camera.updateProjectionMatrix();
-    camera.fov = 26;
+    const angle = (name: string, fallback: number): number => (params.has(name) ? Number(params.get(name)) : fallback);
+    camera.fov = angle('fov', 26);
     camera.updateProjectionMatrix();
     const closeUp = catalogue.item !== undefined;
-    const angle = (name: string, fallback: number): number => (params.has(name) ? Number(params.get(name)) : fallback);
     renderer.onResize((width, height) => {
       if (catalogue.detail) {
         fitCamera(camera, items.map((item) => detailBox(item.box)), angle('yaw', -30), angle('pitch', 7), 0.0);

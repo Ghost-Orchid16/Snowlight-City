@@ -17,7 +17,7 @@ export interface QualityPreset {
   readonly bloom: boolean;
   readonly tiltShift: boolean;
   readonly ambientOcclusion: boolean;
-  /** Procedural surface relief (src/world/surfaces.ts): 0 off, 1 bump + simple parallax, 2 steep parallax. */
+  /** Relief under the textures (src/world/surfaces.ts): 0 textures only, 1 bump + simple parallax, 2 steep parallax. */
   readonly relief: 0 | 1 | 2;
   /** Falling snowflakes across all parallax layers. */
   readonly snowflakes: number;
