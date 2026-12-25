@@ -9,8 +9,8 @@
  * shines there. Neighbouring texels ask at different places, 4 by 4 of them; then it is smoothed, but never
  * across an edge. The result is one number: how many metres of bright haze there are in front of a pixel.
  *
- * Only the haze shows the beams. The ground under them is lit evenly: no spots wander over the snow. From high above
- * they would be mere streaks on the dark river, so they fade with the distance.
+ * Only the haze shows the beams. The ground under them is lit evenly: no spots wander over the snow. Against black
+ * water they would look like scratches, so there are none above it, and from high above they fade.
  */
 import { HalfFloatType, NearestFilter, RGFormat, ShaderMaterial, WebGLRenderTarget, type IUniform, type Texture, type WebGLRenderer } from 'three';
 import { drawFull } from '../core/fullScreen';
@@ -37,6 +37,8 @@ uniform sampler2D moonDepth;
 uniform mat4 moonMatrix;
 uniform vec4 veilField; // where there is haze: x and z of two corners
 uniform vec4 veilAcross; // the way across the beams, square to the view; w: how far away the place in focus is
+uniform sampler2D waterChart;
+uniform vec4 waterRect;
 void main() {
   ivec2 at = ivec2( gl_FragCoord.xy ) * STEP + STEP / 2;
   float metres = depthMetres( texelFetch( depthMap, min( at, textureSize( depthMap, 0 ) - 1 ), 0 ).r );
@@ -59,7 +61,8 @@ void main() {
       bool outside = min( min( spot.x, spot.y ), 1.0 - max( spot.x, spot.y ) ) <= 0.0;
       if ( outside || spot.z < moonMeets( moonDepth, ivec2( spot.xy * vec2( size ) ) ) ) {
         vec2 rim = min( place.xz - veilField.xy, veilField.zw - place.xz );
-        sum += smoothstep( 0.0, 8.0, min( rim.x, rim.y ) ) * exp2( - max( place.y, 0.0 ) / ${THIN.toFixed(1)} );
+        float land = 1.0 - smoothstep( - 4.0, 4.0, textureLod( waterChart, ( place.xz - waterRect.xy ) * waterRect.zw, 0.0 ).b );
+        sum += land * smoothstep( 0.0, 8.0, min( rim.x, rim.y ) ) * exp2( - max( place.y, 0.0 ) / ${THIN.toFixed(1)} );
       }
     }
     // Where along that way are the gaps? They stay with the city when the camera moves, and drift slowly.
