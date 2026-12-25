@@ -14,6 +14,7 @@
 
 export const ROAD_PARS = /* glsl */ `
 const float ROAD_HALF = 3.6; // half as wide as a road, and half as long as a crossing
+float surfWet = 0.0; // how much of this pixel is a wet or icy film that mirrors
 
 // Metres from the nearest wheel track (below 0: towards the middle of the road): two to a lane, on a road 7.2 metres wide.
 float roadBeside( float across ) { return across - ( across < 1.8 ? 1.05 : 2.55 ); }
@@ -86,6 +87,20 @@ void roadSurface( bool crossing, bool marking, vec2 dx, vec2 dy, vec2 ox, vec2 o
   colour = mix( colour, snow, fresh * ( 1.0 - rolled ) );
   colour *= 1.0 - 0.1 * rolled - 0.14 * tread;
   rough = mix( rough, mix( 0.55, 0.95, packed ), slush );
+  surfWet = 0.45 * ( 1.0 - slush );
+  // Here and there meltwater has run together and frozen: a dark smooth sheet with a white rim.
+  vec4 pools = textureGrad( surfSheet, world / 9.3 + 0.37, ( dx + vec2( 0.2, 0.0 ) ) / 9.3, ( dy + vec2( 0.0, 0.2 ) ) / 9.3 ) - 0.5;
+  float pool = pools.r - 0.25 * max( lie.x - 0.35, 0.0 ) - 0.19;
+  float ice = smoothstep( 0.0, 0.02 + 0.2 * px, pool );
+  float rim = 1.0 - smoothstep( 0.02, 0.1, pool ); // white with frost at the edge, clear in the middle
+  vec3 sheet = mix( vec3( 0.012, 0.022, 0.032 ), vec3( 0.07, 0.115, 0.15 ), clamp( 0.3 + 1.2 * fine.g + 1.6 * lumps.b, 0.0, 1.0 ) );
+  sheet = mix( sheet, snow * vec3( 0.5, 0.58, 0.66 ), 0.4 * rim * rim );
+  colour = mix( colour, sheet, ice );
+  rough = mix( rough, 0.15 + 0.4 * rim, ice );
+  surfWet = mix( surfWet, 1.0 - 0.6 * rim, ice );
+  packed *= 1.0 - ice;
+  fresh *= 1.0 - ice;
+  slush *= 1.0 - ice;
   height = height * ( 1.0 - slush ) + 0.03 * clamp( depth, 0.0, 1.0 ) + 0.012 * packed + slush * ( 0.005 * crumbs.a + 0.004 * crumbs.g ) - 0.012 * rolled - 0.008 * tread;
   height = height * ( 1.0 - smoothstep( 0.003, 0.014, px ) ) + fresh * look.y; // from afar its edges are thinner than a pixel and would break up into dots
   snowy = packed;

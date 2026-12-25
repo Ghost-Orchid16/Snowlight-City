@@ -102,7 +102,8 @@ export class Shore {
     this.ponds = ponds.map(({ outline }) => curve(outline, true));
   }
 
-  at(x: number, z: number): Spot {
+  /** `room`: metres that something wide keeps from every rock, so the water carries it round in a wider bend. */
+  at(x: number, z: number, room = 0): Spot {
     let out = -Infinity;
     let flow: [number, number] = [0, 0];
     let pond = false;
@@ -129,7 +130,8 @@ export class Shore {
       const pace = (river.speed * (0.25 + 0.75 * (1 - (2 * across - 1) ** 2))) / (Math.hypot(fx, fz) || 1);
       fx *= pace;
       fz *= pace;
-      for (const [cx, cz, radius] of river.rocks ?? []) {
+      for (const [cx, cz, stone] of river.rocks ?? []) {
+        const radius = stone + room;
         // As round a pillar in a stream: it parts in front, runs along the sides, and closes behind.
         const ox = x - cx;
         const oz = z - cz;

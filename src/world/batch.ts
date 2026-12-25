@@ -38,10 +38,26 @@ function tidy(geometry: BufferGeometry, layout: Record<string, number>): BufferG
   return out;
 }
 
+/** One mesh of a copy inside a batch, to move it about. */
+interface Handle {
+  readonly mesh: BatchedMesh;
+  readonly id: number;
+  /** Where the mesh stands in its model. */
+  readonly own: Matrix4;
+}
+
+const handles = new WeakMap<Group, Handle[][]>();
+const moved = new Matrix4();
+
+/** Move copy number `index` of a batch somewhere else. */
+export function moveCopy(group: Group, index: number, matrix: Matrix4): void {
+  for (const { mesh, id, own } of handles.get(group)?.[index] ?? []) mesh.setMatrixAt(id, moved.multiplyMatrices(matrix, own));
+}
+
 /** All the models in one group: one mesh for each material, named after it. */
 export function batch(placed: readonly Placed[], name = 'Batch'): Group {
-  const parts = new Map<string, { material: Material; copies: Map<BufferGeometry, Matrix4[]> }>();
-  for (const { model, matrix } of placed) {
+  const parts = new Map<string, { material: Material; copies: Map<BufferGeometry, { index: number; own: Matrix4; matrix: Matrix4 }[]> }>();
+  placed.forEach(({ model, matrix }, index) => {
     model.updateMatrixWorld(true);
     model.traverse((object) => {
       const mesh = object as Mesh;
@@ -51,12 +67,14 @@ export function batch(placed: readonly Placed[], name = 'Batch'): Group {
       const part = parts.get(material.name) ?? { material, copies: new Map() };
       parts.set(material.name, part);
       const places = part.copies.get(mesh.geometry) ?? [];
-      places.push(new Matrix4().multiplyMatrices(matrix, mesh.matrixWorld));
+      places.push({ index, own: mesh.matrixWorld.clone(), matrix: new Matrix4().multiplyMatrices(matrix, mesh.matrixWorld) });
       part.copies.set(mesh.geometry, places);
     });
-  }
+  });
   const group = new Group();
   group.name = name;
+  const own: Handle[][] = placed.map(() => []);
+  handles.set(group, own);
   for (const [key, { material, copies }] of parts) {
     const shapes = [...copies.keys()].map((geometry) => tidy(geometry, LAYOUTS[key]!));
     const total = (count: (geometry: BufferGeometry) => number): number => shapes.reduce((sum, geometry) => sum + count(geometry), 0);
@@ -69,7 +87,11 @@ export function batch(placed: readonly Placed[], name = 'Batch'): Group {
     mesh.name = `${name}:${key}`;
     [...copies.values()].forEach((places, i) => {
       const id = mesh.addGeometry(shapes[i]!);
-      for (const matrix of places) mesh.setMatrixAt(mesh.addInstance(id), matrix);
+      for (const place of places) {
+        const copy = mesh.addInstance(id);
+        mesh.setMatrixAt(copy, place.matrix);
+        own[place.index]!.push({ mesh, id: copy, own: place.own });
+      }
     });
     mesh.computeBoundingBox();
     mesh.computeBoundingSphere();

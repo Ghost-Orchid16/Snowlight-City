@@ -22,7 +22,7 @@
  *   ?contact                 only the fine contact shade that High adds (night views)
  *   ?lit=0.5                 how much of the city's own light is on (0 to 1), at night
  *   ?off=shade,lights        leave parts of the look out, for pictures with and without them: shade, contact,
- *                            lights, bloom, tilt
+ *                            lights, bloom, tilt, reflection, flow
  *   ?shoot&t=20              for scripts/shoot.mjs: draw one moment (in seconds), then stop
  */
 import './ui/fonts.css';
@@ -45,6 +45,7 @@ import { Assets, type LoadedModel } from './core/assets';
 import { events } from './core/events';
 import { Input } from './core/input';
 import { Loop } from './core/loop';
+import { Mirror } from './core/mirror';
 import { Post } from './core/post';
 import { Renderer, type FrameStats } from './core/renderer';
 import { GameClock } from './core/time';
@@ -59,6 +60,7 @@ import { applySurfaces, setSurfaceLevel } from './world/surfaces';
 import { swatchColor } from './world/palette';
 import { layGroundShade, setWindowGlow } from './world/shade';
 import { setSwitches } from './world/switches';
+import type { Table } from './world/table';
 import { registerPlaceholders } from './world/placeholders';
 
 /** Hook for automated screenshots (scripts/shoot.mjs) and the dev panel. */
@@ -164,7 +166,12 @@ async function boot(): Promise<void> {
   const night = studio ? null : new Night(scene);
   const moon: Moon = night ? night.moon : studioLights(scene);
   const post = night ? new Post(renderer.three, scene, camera) : null; // the studio shows things as they are
-  if (post) renderer.onResize((width, height) => post.setSize(width, height));
+  const mirror = night && tableView ? new Mirror() : null;
+  renderer.onResize((width, height) => {
+    const ratio = renderer.three.getPixelRatio();
+    post?.setSize(width, height);
+    mirror?.setSize(width * ratio, height * ratio);
+  });
 
   const ground = new Mesh(
     new PlaneGeometry(400, 400).rotateX(-Math.PI / 2),
@@ -199,15 +206,19 @@ async function boot(): Promise<void> {
   };
   const bounds = new Box3();
   let placed: readonly Placed[] = [];
+  /** What moves by itself: everything follows from the time, in seconds. */
+  const moves: ((time: number) => void)[] = [];
   let fromGlb = false;
+  let table: Table | null = null;
   if (tableView) {
-    const table = await tableView.makeTable(assets, dress, sources);
+    table = await tableView.makeTable(renderer.three, assets, dress, sources, off.has('flow'));
     scene.add(table.root);
     scene.remove(ground); // it stands on its own base
     const [x, z, wide, deep] = tableView.TABLE;
     bounds.set(new Vector3(x, -1, z), new Vector3(x + wide, table.top, z + deep));
     layGroundShade(renderer.three, table.placed, tableView.TABLE);
     placed = table.placed;
+    moves.push(table.update);
   } else if (catalogue) {
     const testAsset = await assets.model(overview ? OVERVIEW_ROWS[0] : catalogue.family);
     sources[testAsset.name] = testAsset.source;
@@ -295,6 +306,7 @@ async function boot(): Promise<void> {
       },
       params.has('contact'),
     );
+    mirror?.setShare(off.has('reflection') ? 0 : preset.mirror);
     setSurfaceLevel(preset.relief);
     setLampLevel(lit > 0 ? preset.lamps : 0);
     events.emit('quality:changed', { setting, level: preset.level });
@@ -315,9 +327,11 @@ async function boot(): Promise<void> {
     const away = view ? focus : camera.position.distanceTo(middle);
     setCityTime(time);
     night?.update(away, time);
+    for (const move of moves) move(time);
     post?.setFocus(away);
     if (tableView) moon.follow(camera, bounds);
     else moon.cover(bounds);
+    if (mirror && table) mirror.render(renderer.three, scene, camera, table.mirrorLevel(camera), dt);
     if (post) post.render(dt);
     else renderer.three.render(scene, camera);
   });

@@ -9,12 +9,15 @@
  *
  * Metres, three.js space: the houses face +z, their front line is z = 0, and the river is nearest by.
  */
-import { BufferAttribute, BufferGeometry, Color, ExtrudeGeometry, Group, Matrix4, Mesh, Quaternion, Shape, Vector3, type MeshStandardMaterial, type Object3D, type Vector4Tuple } from 'three';
+import { BufferAttribute, BufferGeometry, Color, ExtrudeGeometry, Group, Matrix4, Mesh, Quaternion, Shape, Vector3, type MeshStandardMaterial, type Object3D, type PerspectiveCamera, type Vector4Tuple, type WebGLRenderer } from 'three';
 import paletteJson from '../../blender/palette.json';
 import { CAMERA } from '../config/game';
 import type { Assets } from '../core/assets';
+import { waterInView } from '../core/mirror';
 import { batch, type Placed } from './batch';
 import { bankHeight, lump, makeLand, Shore, WATER_LEVEL, type Pond, type River } from './shore';
+import { Floes, type LanePlan } from './floes';
+import { makeWater, setFlow } from './water';
 
 export interface TableView {
   readonly target: readonly [number, number, number];
@@ -42,18 +45,28 @@ const RIGHT = LEFT + TABLE[2];
 const FRONT = BACK + TABLE[3];
 /** Where the street ends and the promenade's quay (or the park) begins, and the face of the quay. */
 const STREET_END = 14.4;
+const ROAD_LEVEL = -0.148;
 const QUAY = 15;
 const PARK_END = -12;
 
-const RIVER: River = {
+export const RIVER: River = {
   left: [[36, 24.8], [28, 24.3], [19, 24.6], [10, 26.2], [4.5, 28.6], [2, 32.5]],
   right: [[36, QUAY], [20, QUAY], [4, QUAY], [-8, QUAY], [-11.2, 15.05], [-14.2, 17], [-16.2, 20.4], [-17.2, 25], [-17.8, 33]],
   speed: 0.42,
-  rocks: [[-3.5, 21.6, 1.1], [13.5, 20.6, 0.9]],
+  rocks: [[-3, 22.6, 1.1], [13.5, 20.6, 0.9]],
 };
-const POND: Pond = {
+export const POND: Pond = {
   outline: [[-29.6, 22.4], [-28.3, 19.7], [-25, 18.7], [-21.6, 19.2], [-19.9, 21.4], [-20.4, 24.3], [-22.9, 26.2], [-26.4, 26.1], [-28.9, 24.7]],
 };
+
+/** Floes from the largest to the smallest, with half their width in metres. */
+export const FLOES = [['ice_floe_a', 1.1], ['ice_floe_b', 0.8], ['ice_floe_c', 0.57], ['ice_floe_d', 0.41], ['ice_floe_e', 0.22]] as const;
+/** The lanes that they drift down in, from the quay to the far bank (npm run check:water). */
+export const LANES: readonly LanePlan[] = [
+  { from: [31.4, 16.9], room: 0.6, floes: [[3, 3.6], [4, 1.9], [4, 5.2], [3, 2.6], [3, 6.5], [4, 1.4], [4, 2.8], [3, 7], [3, 2.4], [4, 5.5], [3, 3], [4, 6]] },
+  { from: [31.4, 18.9], room: 1.1, floes: [[1, 4.4], [2, 2.6], [1, 7.5], [3, 2.1], [2, 5.5], [1, 3.2], [4, 6.5], [2, 3], [1, 5.5], [3, 4.5]] },
+  { from: [31.4, 21.8], room: 1.1, floes: [[0, 4.6], [3, 2.2], [1, 5.5], [2, 3], [4, 6], [0, 4.4], [1, 3.4], [4, 1.8], [2, 5.5]] },
+];
 
 /** family/model, then x, z, how far it is turned (degrees), and its height. */
 type Spot = readonly [model: string, x: number, z: number, turn?: number, y?: number];
@@ -130,7 +143,7 @@ const LAYOUT: readonly Spot[] = [
   ['water/rock_group', 7.4, 27.4, 200, WATER_LEVEL + 0.05],
   ['water/rock_pair', 30, 25, 80, WATER_LEVEL],
   ['water/rock_single', -13.7, 17.4, 80, WATER_LEVEL],
-  ['water/rock_group', -3.5, 21.6, 30, WATER_LEVEL - 0.1],
+  ['water/rock_group', -3, 22.6, 30, WATER_LEVEL - 0.1],
   ['water/rock_pair', 13.5, 20.6, 130, WATER_LEVEL - 0.08],
   // People, out for a walk, at the shops and on the ice.
   ['people/person_red_coat', -4.4, 1.5, 100],
@@ -167,9 +180,14 @@ export interface Table {
   readonly placed: readonly Placed[];
   /** The highest thing on it, in metres. */
   readonly top: number;
+  /** Moves what drifts on the river. `time`: seconds. */
+  update(time: number): void;
+  /** The height that should be a mirror for this view: the water if there is some to see, or else the road. */
+  mirrorLevel(camera: PerspectiveCamera): number;
 }
 
-export async function makeTable(assets: Assets, dress: (root: Object3D) => void, sources: Record<string, 'glb' | 'placeholder'>): Promise<Table> {
+/** `still`: the river neither runs nor carries floes, for pictures without look step 9. */
+export async function makeTable(renderer: WebGLRenderer, assets: Assets, dress: (root: Object3D) => void, sources: Record<string, 'glb' | 'placeholder'>, still = false): Promise<Table> {
   const families = await Promise.all(FAMILIES.map((family) => assets.model(family)));
   const models = new Map<string, Object3D>();
   for (const { name, root, source } of families) {
@@ -238,7 +256,11 @@ export async function makeTable(assets: Assets, dress: (root: Object3D) => void,
     board(new Vector3(RIGHT, 0, BACK), new Vector3(LEFT, 0, BACK)),
     board(new Vector3(LEFT, 0, BACK), new Vector3(LEFT, 0, FRONT)),
   );
+  root.add(makeWater(renderer, shore, TABLE));
+  if (still) setFlow(0);
+  const floes = new Floes(FLOES.map(([name]) => models.get(`water/${name}`)!), shore, LANES, TABLE);
+  if (!still) root.add(floes.group);
   dress(root);
   (palette.material as MeshStandardMaterial).color = new Color(0xffffff);
-  return { root, shore, placed, top: 16.5 };
+  return { root, shore, placed, top: 16.5, update: (time) => floes.update(time), mirrorLevel: (camera) => (waterInView(camera, WATER_LEVEL, (x, z) => shore.at(x, z).out > 0.3) > 0.12 ? WATER_LEVEL : ROAD_LEVEL) };
 }

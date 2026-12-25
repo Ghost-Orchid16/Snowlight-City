@@ -135,6 +135,7 @@ export function gatherLamps(placed: readonly Placed[]): Lamp[] {
         const [gain, reach] = strength(kind, power);
         const spot = new Vector3(at[0], at[2], -at[1]).applyMatrix4(matrix);
         const tone = colour ? new Color().fromArray([...colour]) : new Color(LIGHT[kind] ?? LIGHT.home);
+        if (kind !== 'bulbs') tone.lerp(WHITE, PALER); // snow in dim lamplight would turn brown
         lamps.push({
           kind,
           at: spot,
@@ -149,6 +150,10 @@ export function gatherLamps(placed: readonly Placed[]): Lamp[] {
   }
   return lamps;
 }
+
+const WHITE = new Color(1, 1, 1);
+/** How much paler a lamp or window shines on things than it looks itself. */
+const PALER = 0.24;
 
 /** Put the lamps on the chart. */
 export function layLamps(lamps: readonly Lamp[]): void {
@@ -282,7 +287,7 @@ const ON_SURFACE = (world: string, snow: string, glints: string): string => /* g
     vec3 got = lampLight * ( max( turned + soak, 0.0 ) / ( 1.0 + soak ) + 0.05 ); // the last bit comes back from the snow around
     lampSum += got;
     if ( got.r > lampMost ) { lampMost = got.r; lampBest = way; }
-    #if LAMPS > 1
+    #if LAMPS > 1 || defined( SHINY )
       if ( material.roughness < 0.8 && turned > 0.0 ) {
         // The mirror image of the lamp, spread out by the roughness and by its own size.
         vec3 between = normalize( way + lampEye );

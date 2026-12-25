@@ -43,11 +43,12 @@ vec3 nightSky( vec3 way ) {
   return mix( nightLow, nightHigh, smoothstep( - 0.12, 0.5, way.y ) ) * ( 1.0 + 1.6 * glow * glow * glow );
 }
 
-// What the air does to a colour on its way from a place in the city to the camera.
+// What the air does to a colour on its way from a place in the city to the camera. (The mirror's camera is
+// under the water, as far below it as the real one is above: its way through the mist is as long.)
 vec3 nightAir( vec3 colour, vec3 world ) {
   vec3 ray = world - cameraPosition;
   float far = length( ray );
-  float top = max( cameraPosition.y - nightMist.x, 0.0 ) * nightMist.y, foot = max( world.y - nightMist.x, 0.0 ) * nightMist.y;
+  float top = abs( cameraPosition.y - nightMist.x ) * nightMist.y, foot = max( world.y - nightMist.x, 0.0 ) * nightMist.y;
   float drop = top - foot;
   float mist = nightMist.z * far * ( abs( drop ) > 1e-3 ? ( exp( - foot ) - exp( - top ) ) / drop : exp( - foot ) );
   vec2 drift = vec2( nightMist.w, 0.4 * nightMist.w );
@@ -64,7 +65,7 @@ export function nightfall(shader: WebGLProgramParametersWithUniforms, world: str
   Object.assign(shader.uniforms, uniforms);
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>\n#if NIGHT > 0\n${NIGHT_PARS}\n#endif`)
-    .replace('#include <tonemapping_fragment>', `#if NIGHT > 0\n  gl_FragColor.rgb = nightAir( gl_FragColor.rgb, ${world} );\n#endif\n#include <tonemapping_fragment>`)
+    .replace('#include <tonemapping_fragment>', `#if NIGHT > 0\n  gl_FragColor.rgb = nightAir( max( gl_FragColor.rgb, 0.0 ), ${world} );\n#endif\n#include <tonemapping_fragment>`)
     .replace('#include <fog_fragment>', '');
 }
 
@@ -105,9 +106,9 @@ export class Night {
   constructor(scene: Scene) {
     uniforms.surfSheet.value = noiseSheet();
     setSwitches({ NIGHT: 1 });
-    this.moon = new Moon(new DirectionalLight(new Color(0.58, 0.75, 1), 1.12), MOON_WAY);
+    this.moon = new Moon(new DirectionalLight(new Color(0.55, 0.74, 1), 0.86), MOON_WAY);
     scene.add(this.moon.light, this.moon.light.target);
-    scene.add(new HemisphereLight(new Color(0.36, 0.56, 1), new Color(0.2, 0.27, 0.48), 0.2));
+    scene.add(new HemisphereLight(new Color(0.36, 0.56, 1), new Color(0.2, 0.27, 0.48), 0.27));
     scene.add(backdrop());
     scene.background = null;
     scene.fog = null;

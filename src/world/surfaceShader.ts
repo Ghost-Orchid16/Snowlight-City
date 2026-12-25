@@ -338,6 +338,7 @@ float surfMirror = 0.0;
     float left = smoothstep( 0.08, 0.42, wide.r + 0.4 * fine.r + 0.4 * fine.b );
     colour = mix( colour * mix( 1.0, 0.7, damp ), snowColour * 0.94, 0.85 * left );
     surfRough = mix( surfRough - 0.4 * damp, 0.95, left );
+    surfWet = 0.4 * damp * ( 1.0 - left );
     snowy = left;
   }
   surfClimb *= 1.0 - 0.85 * snowy; // snow covers the grain of what it lies on
@@ -345,8 +346,21 @@ float surfMirror = 0.0;
 }
 `;
 
-/** After the lights: metal and glossy paint mirror the sky and the ground, softly. */
+/** After the lights: metal and glossy paint mirror the sky and the ground, softly. Wet and icy ground shows the city in it. */
 export const MIRROR_LIGHT = /* glsl */ `
+#if NIGHT > 0 && LAMPS > 1
+if ( surfWet > 0.0 ) {
+  vec3 up = normalize( mix( vec3( 0.0, 1.0, 0.0 ), inverseTransformDirection( normal, viewMatrix ), 0.35 ) );
+  vec3 look = normalize( vSurfWorld - cameraPosition );
+  vec3 way = reflect( look, up );
+  way.y = max( way.y, 0.02 );
+  float glance = 1.0 - clamp( - dot( look, up ), 0.0, 1.0 );
+  float share = surfWet * mix( 0.17, 0.9, glance * glance * glance );
+  reflectedLight.directDiffuse *= 1.0 - share;
+  reflectedLight.indirectDiffuse *= 1.0 - share;
+  totalEmissiveRadiance += share * mirrorSees( vSurfWorld, way, 5.0, 5.0 * clamp( material.roughness - 0.12, 0.0, 1.0 ) );
+}
+#endif
 #if NUM_HEMI_LIGHTS > 0
 if ( surfMirror > 0.0 ) {
   vec3 bounce = reflect( - geometryViewDir, normal );

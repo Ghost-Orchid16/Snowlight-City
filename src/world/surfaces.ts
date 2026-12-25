@@ -13,12 +13,15 @@
  *   before they get smaller than a pixel, so nothing shimmers from afar.
  */
 import type { Material, Mesh, Object3D } from 'three';
-import { lamplit } from './lamps';
+import { MIRROR_PARS, MIRROR_UNIFORMS } from '../core/mirror';
+import { CITY_PARS, lamplit } from './lamps';
 import { maskSheet } from './masks';
 import { MOON_UNIFORMS } from './moon';
 import { nightfall } from './night';
 import { noiseSheet } from './noiseSheet';
 import { swatchColor } from './palette';
+import { WATER_UNIFORMS } from './water';
+import { WATER_LIGHT, WATER_MAP, WATER_NORMAL, WATER_PARS } from './waterShader';
 import { ROAD_PARS } from './roads';
 import { shaded } from './shade';
 import { SNOW_LIGHT, SNOW_MAP, SNOW_PARS } from './snow';
@@ -29,14 +32,14 @@ import { windowTable, WINDOW_MAP, WINDOW_PARS, WINDOW_VERTEX, WINDOW_VERTEX_PARS
 
 const patched = new Set<Material>();
 
-function patch(material: Material, kind: 'palette' | 'snow'): void {
+function patch(material: Material, kind: 'palette' | 'snow' | 'water'): void {
   if (patched.has(material)) return;
   patched.add(material);
   const palette = kind === 'palette';
+  const water = kind === 'water';
   followSwitches(material);
-  material.customProgramCacheKey = () => `snowlight-surfaces-9-${kind}`;
+  material.customProgramCacheKey = () => `snowlight-surfaces-10-${kind}`;
   material.onBeforeCompile = (shader) => {
-    nightfall(shader, 'vSurfWorld');
     lamplit(shader, 'vSurfWorld', 'snowy', true);
     shaded(shader, 'vSurfWorld');
     Object.assign(shader.uniforms, MOON_UNIFORMS, {
@@ -44,6 +47,8 @@ function patch(material: Material, kind: 'palette' | 'snow'): void {
       snowColour: { value: swatchColor('snow') },
       snowHollow: { value: swatchColor('snow_shadow') },
     });
+    if (kind !== 'snow') Object.assign(shader.uniforms, MIRROR_UNIFORMS);
+    if (water) Object.assign(shader.uniforms, WATER_UNIFORMS);
     if (palette) {
       Object.assign(shader.uniforms, {
         surfaceProps: { value: surfaceTable() },
@@ -53,22 +58,23 @@ function patch(material: Material, kind: 'palette' | 'snow'): void {
       });
     }
     const lines = (...parts: string[]): string => parts.join('\n');
-    const declared = palette ? lines(KINDS, SURFACE_PARS, SNOW_PARS, ROAD_PARS, PALETTE_PARS, WINDOW_PARS) : lines(SURFACE_PARS, SNOW_PARS);
+    const declared = palette ? lines(KINDS, SURFACE_PARS, SNOW_PARS, ROAD_PARS, PALETTE_PARS, MIRROR_PARS, WINDOW_PARS) : lines(SURFACE_PARS, SNOW_PARS, water ? CITY_PARS + WATER_PARS + MIRROR_PARS : '');
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', lines('#include <common>', VERTEX_PARS, palette ? WINDOW_VERTEX_PARS : ''))
       .replace('#include <begin_vertex>', lines('#include <begin_vertex>', VERTEX_MAIN, palette ? WINDOW_VERTEX : ''));
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', lines('#include <common>', declared))
-      .replace('#include <map_fragment>', lines('#include <map_fragment>', palette ? PALETTE_MAP + WINDOW_MAP : SNOW_MAP))
-      .replace('#include <roughnessmap_fragment>', lines('#include <roughnessmap_fragment>', palette ? 'roughnessFactor = surfRough;' : ''))
-      .replace('#include <normal_fragment_maps>', lines('#include <normal_fragment_maps>', NORMAL))
+      .replace('#include <map_fragment>', lines('#include <map_fragment>', palette ? PALETTE_MAP + WINDOW_MAP : water ? WATER_MAP : SNOW_MAP))
+      .replace('#include <roughnessmap_fragment>', lines('#include <roughnessmap_fragment>', palette ? 'roughnessFactor = surfRough;' : water ? 'roughnessFactor = waterRough;' : ''))
+      .replace('#include <normal_fragment_maps>', lines('#include <normal_fragment_maps>', NORMAL, water ? WATER_NORMAL : ''))
       .replace('#include <emissivemap_fragment>', palette ? SHINE : '')
-      .replace('#include <lights_fragment_end>', lines('#include <lights_fragment_end>', SNOW_LIGHT, palette ? MIRROR_LIGHT : ''));
+      .replace('#include <lights_fragment_end>', lines('#include <lights_fragment_end>', SNOW_LIGHT, palette ? MIRROR_LIGHT : water ? WATER_LIGHT : ''));
+    nightfall(shader, 'vSurfWorld'); // the last one in is declared first: the others use its sky
   };
   material.needsUpdate = true;
 }
 
-/** Give every palette and snow material under `root` its surfaces. */
+/** Give every palette, snow and water material under `root` its surfaces. */
 export function applySurfaces(root: Object3D): void {
   root.traverse((object) => {
     const mesh = object as Mesh;
@@ -76,6 +82,7 @@ export function applySurfaces(root: Object3D): void {
     for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
       if (material.name === 'M_Palette' && 'map' in material && material.map) patch(material, 'palette');
       else if (material.name === 'M_Snow') patch(material, 'snow');
+      else if (material.name === 'M_Water') patch(material, 'water');
     }
   });
 }

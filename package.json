@@ -20,6 +20,7 @@
     "check:masks": "node scripts/check-masks.mjs",
     "check:textures": "node scripts/check-textures.mjs",
     "check:gaps": "node scripts/check-gaps.mjs",
+    "check:water": "node scripts/check-water.mjs",
     "check:blender": "node scripts/check-blender-scripts.mjs"
   },
   "dependencies": {

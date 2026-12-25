@@ -64,12 +64,16 @@ uniform sampler2D shadeGround;
 uniform vec4 shadeRect;
 uniform vec3 shadeGlow;
 
+// The numbers of the model. Along the rim of a thin triangle they are read a little beside it, where they
+// can be anything: dark or glaring dots would be left there.
+vec2 shadeOwn() { return clamp( vShade, 0.0, 1.0 ); }
+
 // How much of the sky's light gets to a place, from 0 to 1.
 float shadeOpen( vec3 world, vec3 facing ) {
   float low = 1.0 - smoothstep( 0.0, 1.5, world.y );
   vec2 at = ( world.xz + 0.3 * facing.xz - shadeRect.xy ) * shadeRect.zw;
   float ground = textureLod( shadeGround, at, 0.0 ).r * low * mix( 0.45, 1.0, clamp( facing.y, 0.0, 1.0 ) );
-  return ( 1.0 - 0.94 * vShade.x ) * ( 1.0 - 0.9 * ground );
+  return ( 1.0 - 0.94 * shadeOwn().x ) * ( 1.0 - 0.9 * ground );
 }
 
 // What is left of it on a colour: light that bounces about in a corner takes on the colour of its walls, and snow keeps most of it.
@@ -87,7 +91,7 @@ const LIGHT = (world: string): string => /* glsl */ `
   reflectedLight.indirectSpecular *= open;
   reflectedLight.directDiffuse *= mix( 1.0, open, 0.3 ); // small dents that the moon's shadow map does not see
   reflectedLight.directSpecular *= open;
-  reflectedLight.directDiffuse += diffuseColor.rgb * shadeGlow * vShade.y; // from the lit windows right beside it
+  reflectedLight.directDiffuse += diffuseColor.rgb * shadeGlow * shadeOwn().y; // from the lit windows right beside it
 }
 #endif
 `;
@@ -117,7 +121,7 @@ export function shaded(shader: WebGLProgramParametersWithUniforms, world?: strin
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>\n${own}${PARS}`)
     .replace('#include <aomap_fragment>', `${LIGHT(world ?? 'vShadeWorld')}\n#include <aomap_fragment>`)
-    .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n#if SHADE == 2\n  gl_FragColor.rgb = vec3( 1.0 - vShade.x, vec2( 1.0 - vShade.x ) * ( 1.0 - vShade.y ) ); // `?shade`: the baked numbers alone\n#endif');
+    .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n#if SHADE == 2\n  gl_FragColor.rgb = vec3( 1.0 - shadeOwn().x, vec2( 1.0 - shadeOwn().x ) * ( 1.0 - shadeOwn().y ) ); // `?shade`: the baked numbers alone\n#endif');
 }
 
 /** The pictures of the ground are laid over each other: what one leaves open, the next may still hide. */

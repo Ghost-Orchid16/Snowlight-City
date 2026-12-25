@@ -1,0 +1,127 @@
+/**
+ * The mirror (look step 8): what ice, open water and wet road show upside down, on Medium and High.
+ *
+ * It is the `Reflector` of three.js, driven by hand: it draws the city once more, as seen from under the
+ * mirror, at a part of the size. Only one height can be a mirror at a time (docs/PLAN.md): the water where
+ * there is some in view, the road elsewhere. When that changes, the one picture fades out before the other
+ * fades in. Shaders look into it with mirrorSees(), which also bends the view on ripples and blurs it on frost.
+ */
+import { HalfFloatType, LinearMipmapLinearFilter, Matrix4, PlaneGeometry, Vector3, Vector4, type IUniform, type PerspectiveCamera, type Scene, type Texture, type WebGLRenderer } from 'three';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+import { setSwitches } from '../world/switches';
+import { LAYER } from './layers';
+
+/** Seconds for one picture to fade out, and for the next to fade in. */
+const FADE = 0.35;
+
+const uniforms = {
+  mirrorMap: { value: null } as IUniform<Texture | null>,
+  mirrorMatrix: { value: new Matrix4() },
+  /** The height of the mirror in metres, and how much of its picture shows (0 to 1). */
+  mirrorPlane: { value: new Vector4(0, 0, 0, 0) },
+};
+
+export const MIRROR_UNIFORMS: Readonly<Record<string, IUniform>> = uniforms;
+
+/** It needs nightSky() of night.ts. Without a mirror there is still the sky. */
+export const MIRROR_PARS = /* glsl */ `
+#if NIGHT > 0
+#if MIRROR > 0
+  uniform sampler2D mirrorMap;
+  uniform mat4 mirrorMatrix;
+  uniform vec4 mirrorPlane;
+#endif
+
+// What a mirror at a place shows in a direction. away: how far the mirrored things are, about; that decides
+// how much a tilt of the surface shifts them. level: how blurred (0 sharp, every 1 more twice as wide).
+vec3 mirrorSees( vec3 place, vec3 way, float away, float level ) {
+  vec3 sky = nightSky( way );
+  #if MIRROR > 0
+    if ( mirrorPlane.y > 0.0 && abs( place.y - mirrorPlane.x ) < 0.12 ) {
+      vec4 at = mirrorMatrix * vec4( place.x + way.x * away, mirrorPlane.x + way.y * away, place.z + way.z * away, 1.0 );
+      return mix( sky, textureLod( mirrorMap, clamp( at.xy / at.w, vec2( 0.003 ), vec2( 0.997 ) ), level ).rgb, mirrorPlane.y );
+    }
+  #endif
+  return sky;
+}
+#endif
+`;
+
+const ray = new Vector3();
+
+/** How much of the picture is water: the share of 7 by 7 looks at the ground that end on some. */
+export function waterInView(camera: PerspectiveCamera, level: number, wet: (x: number, z: number) => boolean): number {
+  camera.updateMatrixWorld();
+  const { position } = camera;
+  let found = 0;
+  for (let i = 0; i < 49; i += 1) {
+    ray.set(((i % 7) - 3) / 3.4, (Math.floor(i / 7) - 3) / 3.4, 0.5).unproject(camera).sub(position);
+    if (ray.y >= 0) continue;
+    const far = (level - position.y) / ray.y;
+    if (wet(position.x + far * ray.x, position.z + far * ray.z)) found += 1;
+  }
+  return found / 49;
+}
+
+export class Mirror {
+  private readonly reflector = new Reflector(new PlaneGeometry(1, 1), { multisample: 4 });
+  private share = 0;
+  private width = 1;
+  private height = 1;
+  private shown = 1;
+  private level: number | null = null;
+
+  constructor() {
+    const { texture } = this.reflector.getRenderTarget();
+    texture.type = HalfFloatType;
+    texture.generateMipmaps = true;
+    texture.minFilter = LinearMipmapLinearFilter;
+    uniforms.mirrorMap.value = texture;
+    this.reflector.rotation.x = -Math.PI / 2;
+    setSwitches({ MIRROR: 0 });
+  }
+
+  /** `share`: its size against the picture's (from the quality preset). 0: no mirror. */
+  setShare(share: number): void {
+    this.share = share;
+    setSwitches({ MIRROR: share > 0 ? 1 : 0 });
+    this.fit();
+  }
+
+  /** The size of the whole picture, in pixels. */
+  setSize(width: number, height: number): void {
+    this.width = width;
+    this.height = height;
+    this.fit();
+  }
+
+  private fit(): void {
+    if (this.share > 0) this.reflector.getRenderTarget().setSize(Math.ceil(this.width * this.share), Math.ceil(this.height * this.share));
+  }
+
+  /** Draw what it shows, before the picture itself. `level`: the height that should be a mirror now. */
+  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, level: number, dt: number): void {
+    if (this.share <= 0) return;
+    this.level ??= level;
+    if (level !== this.level) {
+      this.shown = Math.max(0, this.shown - dt / FADE);
+      if (this.shown === 0) this.level = level;
+    } else this.shown = Math.min(1, this.shown + dt / FADE);
+    uniforms.mirrorPlane.value.set(this.level, this.shown * this.shown * (3 - 2 * this.shown), 0, 0);
+
+    const { reflector } = this;
+    camera.updateMatrixWorld();
+    reflector.position.set(camera.position.x, this.level, camera.position.z);
+    reflector.updateMatrixWorld();
+    reflector.getReflectionCamera(camera).layers.set(LAYER.solid);
+    (reflector.onBeforeRender as any)(renderer, scene, camera);
+    // three gives the matrix for places on the mirror itself; shaders want it for places in the city.
+    const { textureMatrix } = (reflector.material as unknown as { uniforms: { textureMatrix: IUniform<Matrix4> } }).uniforms;
+    uniforms.mirrorMatrix.value.copy(textureMatrix.value).multiply(reflector.matrixWorld.clone().invert());
+  }
+
+  dispose(): void {
+    this.reflector.dispose();
+    this.reflector.geometry.dispose();
+  }
+}
