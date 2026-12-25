@@ -176,6 +176,8 @@ export function layGroundShade(renderer: WebGLRenderer, placed: readonly Placed[
   const fine = Math.min(10, 2048 / Math.max(wide, deep)); // texels to a metre
   const target = new WebGLRenderTarget(Math.ceil(wide * fine), Math.ceil(deep * fine), { format: RedFormat, type: UnsignedByteType, depthBuffer: false });
   target.texture.name = 'GroundShade';
+  target.scissor.set(1, 1, target.width - 2, target.height - 2); // no shade on its rim: that is what all the land beyond it gets
+  target.scissorTest = true;
   uniforms.shadeRect.value.set(x, z, 1 / wide, 1 / deep);
 
   const pictures = new Map<Object3D, { picture: GroundPicture; places: Matrix4[] }>();

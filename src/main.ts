@@ -346,6 +346,7 @@ async function boot(): Promise<void> {
     const [step, looks, beams] = preset.veil;
     veil?.setLevel(step, looks, off.has('volume') ? 0 : beams);
     snowfall?.setCount(preset.snowflakes, calm ? 0.5 : 1);
+    city?.chunks.setReach(preset.reach);
     life?.applyPreset(preset);
     setSurfaceLevel(preset.relief);
     setLampLevel(lit > 0 ? preset.lamps : 0);

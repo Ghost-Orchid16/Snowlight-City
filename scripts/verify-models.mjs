@@ -3,12 +3,13 @@
 //   npm run verify-models                     every model: raw export, optimised copy, browser
 //   npm run verify-models -- --self-test      the same checks on a synthetic stand-in, plus a
 //                                             deliberately broken copy that must fail
-//   npm run verify-models -- --draft          the kit's cloud drafts (`npm run draft` first): general static checks
+//   npm run verify-models -- --draft          all that the kit has built (`npm run draft` first): general static checks
 //   npm run verify-models -- --skip-browser   static checks only
 //   npm run verify-models -- --only name      one model
 //
-// (a) The raw GLB in blender/export, read with gltf-transform: validator, _WINDOW and _PART types,
-//     counts, values and placement, the marker node, the palette texture and UVs.
+// (a) The raw GLB in blender/export, or .cache/draft/export if the laptop has built nothing, read with
+//     gltf-transform: validator, _WINDOW and _PART types, counts, values and placement, the marker node, the
+//     palette texture and UVs.
 // (b) The same after `npm run models` (public/models), plus meshopt and float positions. The
 //     manifest must match the raw file, or it is stale.
 // (c, d) pipeline_test in Chromium: GLTFLoader must see _window and _part with the right values,
@@ -17,7 +18,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { collectProblems, launchChromium, loadPlaywright } from './lib/browser.mjs';
-import { buildModels, createIO, listGlbs, readManifest, repoRelative, sha256, validateGlb } from './lib/gltf.mjs';
+import { buildModels, createIO, KIT_EXPORT, listGlbs, modelSource, readManifest, repoRelative, sha256, validateGlb } from './lib/gltf.mjs';
 import { Report, checkGeneral, checkPipeline } from './lib/model-checks.mjs';
 import {
   PALETTE_PATH,
@@ -53,16 +54,16 @@ const exp = expectations(spec);
 const io = await createIO();
 const reports = [];
 
-let rawDir = join(ROOT, 'blender', 'export');
+let { dir: rawDir, kit } = modelSource();
 let optDir = join(ROOT, 'public', 'models');
 if (args.draft) {
-  rawDir = join(ROOT, '.cache', 'draft', 'export');
+  [rawDir, kit] = [KIT_EXPORT, true];
   optDir = join(ROOT, '.cache', 'draft', 'models');
 }
 if (args.selfTest) {
   const base = join(ROOT, '.cache', 'selftest');
   rmSync(base, { recursive: true, force: true });
-  rawDir = join(base, 'export');
+  [rawDir, kit] = [join(base, 'export'), false];
   optDir = join(base, 'models');
   mkdirSync(rawDir, { recursive: true });
   const synthetic = await buildSyntheticPipelineGlb(io, spec, paletteData);
@@ -74,10 +75,12 @@ if (args.selfTest) {
 
 const manifestPath = join(optDir, 'manifest.json');
 const manifest = readManifest(manifestPath);
-const raws = listGlbs(rawDir).filter((path) => !args.only || basename(path, '.glb') === args.only);
+/** The kit's test model is not part of the game (`npm run models`), so it is only among all that the kit has built. */
+const shipped = (name) => !kit || args.draft || name !== PIPELINE_ASSET;
+const raws = listGlbs(rawDir).filter((path) => shipped(basename(path, '.glb')) && (!args.only || basename(path, '.glb') === args.only));
 if (!raws.length) {
-  console.log(`verify-models: no Blender exports in ${repoRelative(rawDir)}/ yet, so there is nothing to verify.`);
-  console.log('verify-models: run the laptop build first, or try `npm run verify-models -- --self-test`.');
+  console.log(`verify-models: no models in ${repoRelative(rawDir)}/ yet, so there is nothing to verify.`);
+  console.log('verify-models: run `npm run draft` first, or try `npm run verify-models -- --self-test`.');
   process.exit(0);
 }
 
@@ -98,8 +101,8 @@ async function staticChecks(report, bytes, name, optimised) {
     report.warn('glTF validator', `could not run: ${error.message}`);
     validation = false;
   }
-  checkGeneral(report, { document, validation, palette, optimised, kit: args.draft });
-  if (name === PIPELINE_ASSET && !args.draft) checkPipeline(report, document, exp, palette);
+  checkGeneral(report, { document, validation, palette, optimised, kit });
+  if (name === PIPELINE_ASSET && !kit) checkPipeline(report, document, exp, palette);
 }
 
 const rawNames = new Set();
@@ -107,7 +110,7 @@ for (const raw of raws) {
   const name = basename(raw, '.glb');
   rawNames.add(name);
   const bytes = readFileSync(raw);
-  const rawReport = new Report(`${name}: raw Blender export (${repoRelative(raw)}, ${kb(bytes.length)})`);
+  const rawReport = new Report(`${name}: raw export (${repoRelative(raw)}, ${kb(bytes.length)})`);
   await staticChecks(rawReport, bytes, name, false);
   reports.push(rawReport);
 

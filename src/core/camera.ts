@@ -15,7 +15,7 @@ import type { Input } from './input';
 
 /** Metres from the target: near enough to see faces, and far enough to see the whole town. */
 const NEAREST = 26;
-const FARTHEST = 400;
+const FARTHEST = 600;
 /** Degrees that it looks down at these two distances. At its usual distance: CAMERA.pitchDeg. */
 const FLATTEST = 50;
 const STEEPEST = 60;

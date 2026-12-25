@@ -12,6 +12,18 @@ import { ROOT } from './vite-server.mjs';
 
 export const MANIFEST_VERSION = 1;
 
+/** Where the kit writes its models (`npm run draft`). */
+export const KIT_EXPORT = join(ROOT, '.cache', 'draft', 'export');
+
+/** What the game ships: the laptop's Blender exports if there are any, or else what the kit has built. */
+export function modelSource() {
+  const laptop = join(ROOT, 'blender', 'export');
+  return listGlbs(laptop).length ? { dir: laptop, kit: false } : { dir: KIT_EXPORT, kit: true };
+}
+
+/** Steps to a metre that positions are rounded to: finer than a pixel at the closest zoom, and a fifth less to download. */
+const POSITION_STEPS = 1024;
+
 /** Only UVs are quantized (12-bit). See optimizeDocument for why positions and custom attributes are not. */
 const QUANTIZE_PATTERN = /^TEXCOORD_\d+$/;
 
@@ -33,11 +45,16 @@ export async function createIO() {
  * longer matches the Blender mesh space that _PART pivots are written in: shader animation would
  * rotate parts about the wrong point, and baking meshes for instancing would get harder. Custom
  * attributes stay float too (exact window seeds and pivots); meshopt still compresses them all.
+ * Positions are only rounded to a millimetre, as floats: digits beyond that are noise that does not compress.
  *
  * Safe for our conventions: no simplify, no join/flatten/instance (object names and transforms
  * stay), and prune keeps empty marker nodes (keepLeaves), custom attributes and extras.
  */
 export async function optimizeDocument(document) {
+  const primitives = document.getRoot().listMeshes().flatMap((mesh) => mesh.listPrimitives());
+  for (const accessor of new Set(primitives.map((primitive) => primitive.getAttribute('POSITION')))) {
+    accessor.setArray(accessor.getArray().map((v) => Math.round(v * POSITION_STEPS) / POSITION_STEPS));
+  }
   await document.transform(
     dedup({ keepUniqueNames: true }),
     prune({ keepLeaves: true, keepAttributes: true, keepIndices: true, keepSolidTextures: true, keepExtras: true }),
@@ -74,17 +91,17 @@ export function repoRelative(path) {
 }
 
 /**
- * Optimise every GLB in srcDir into outDir and rewrite outDir/manifest.json.
+ * Optimise every GLB in srcDir (but those named in `skip`) into outDir and rewrite outDir/manifest.json.
  * Removes outputs that the previous manifest listed but whose source GLB is gone (never other files).
  */
-export async function buildModels({ srcDir, outDir, log = console.log }) {
+export async function buildModels({ srcDir, outDir, skip = [], log = console.log }) {
   const io = await createIO();
   const manifestPath = join(outDir, 'manifest.json');
   const previous = readManifest(manifestPath);
   const manifest = { version: MANIFEST_VERSION, models: {} };
   mkdirSync(outDir, { recursive: true });
 
-  const sources = listGlbs(srcDir);
+  const sources = listGlbs(srcDir).filter((path) => !skip.includes(basename(path, '.glb')));
   for (const source of sources) {
     const name = basename(source, '.glb');
     const sourceBytes = readFileSync(source);
@@ -112,7 +129,7 @@ export async function buildModels({ srcDir, outDir, log = console.log }) {
     const stale = join(outDir, basename(entry.file));
     if (existsSync(stale) && statSync(stale).isFile()) {
       unlinkSync(stale);
-      log(`  removed ${repoRelative(stale)} (its Blender export is gone)`);
+      log(`  removed ${repoRelative(stale)} (its source is gone)`);
     }
   }
 

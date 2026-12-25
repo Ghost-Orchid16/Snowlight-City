@@ -79,6 +79,7 @@ export class Life {
     this.walkers.setCount(preset.maxPeople - this.city.standing.length);
     for (let n = this.traffic.cars.length; n < this.first.people; n += 1) this.movers.hide(n);
     for (let n = this.first.people + this.walkers.people.length; n < this.first.standing; n += 1) this.movers.hide(n);
+    this.movers.setReach(preset.reach);
     this.snow.setSize(preset.snowMaskSize);
     this.glow.setSize(glowSize(preset));
   }
@@ -134,8 +135,8 @@ export class Life {
       const e = this.city.signals[n]!.matrix.elements;
       const [r, g, b, shade] = SIGNAL[signalAt(at, across, this.traffic.time).light];
       const under = (dx: number, dz: number): [number, number] => [e[12]! + e[0]! * dx + e[8]! * dz, e[14]! + e[2]! * dx + e[10]! * dz];
-      glow.add(Spot.round, ...under(-4.4, 2.6), 0, 5.2, 5.2, r, g, b, shade);
-      glow.add(Spot.round, ...under(-0.2, 1.4), 0, 2.4, 2.4, r, g, b, shade);
+      glow.add(Spot.round, ...under(-4.4, 1.9), 0, 2.7, 2.7, r, g, b, shade);
+      glow.add(Spot.round, ...under(-0.2, 1), 0, 1.6, 1.6, r, g, b, shade);
     });
   }
 
@@ -175,7 +176,7 @@ function place(x: number, y: number, z: number, turn: number): void {
 /** Light on the ground, linear. Red and amber also take some of the blue night away, or snow would turn pink. */
 const HEADLIGHT = [1.25, 1.12, 0.86] as const;
 const BRIGHT = [1.6, 1.44, 1.12] as const;
-const SIGNAL = { red: [0.2, 0.03, 0.002, 0.45], amber: [0.19, 0.09, 0.004, 0.3], green: [0.012, 0.12, 0.04, 0.1] } as const;
+const SIGNAL = { red: [0.2, 0.026, 0, 0.62], amber: [0.17, 0.08, 0.003, 0.4], green: [0.01, 0.1, 0.036, 0.12] } as const;
 
 /** An amber lamp behind a mirror that goes round. */
 const beacon = (time: number, turn: number): number => 0.12 + 1.9 * Math.max(0, Math.sin(2 * Math.PI * (1.15 * time + turn))) ** 3;

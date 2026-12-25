@@ -16,7 +16,7 @@ import { merge, type Placed, type Standing } from './batch';
 import { blockSpots, standingPeople } from './blocks';
 import { Chunks, QUARTERS, quarterAt } from './chunks';
 import { Floes, type LanePlan } from './floes';
-import { Land, layCountry, QUAY, RIM, TOWN, WATER_FIELD } from './land';
+import { Land, layCountry, QUAY, RIM, TOWN, WATER_FIELD, woods } from './land';
 import { PARKED_SPOTS, ROAD_LEVEL, START, STREETS_X, streetSpots, type Spot } from './layout';
 import { swatchPlace } from './palette';
 import { WATER_LEVEL, type Shore } from './shore';
@@ -31,7 +31,7 @@ const { yawDeg: yaw, pitchDeg: pitch, fovDeg: fov, defaultDistance } = CAMERA;
 export const CITY_VIEWS: Record<string, TableView> = {
   city: { target: [X, 0, Z], yaw, pitch, distance: defaultDistance, fov },
   'city-near': { target: [7, 0, 25], yaw, pitch: 48, distance: 30, fov },
-  'city-whole': { target: [0, 0, 6], yaw, pitch: 60, distance: 400, fov },
+  'city-whole': { target: [0, 0, 2], yaw, pitch: 60, distance: 600, fov },
   'city-half': { target: [-20, 0, 10], yaw, pitch: 57, distance: 190, fov },
   'city-square': { target: [-40.6, 2, 0], yaw, pitch: 44, distance: 62, fov },
   'city-park': { target: [-113, 0, 2], yaw, pitch: 48, distance: 66, fov },
@@ -58,6 +58,9 @@ export const FLOE_LANES: readonly LanePlan[] = [
   { from: [236, 151], room: 1.1, floes: again([[0, 9.2], [3, 4.4], [1, 12], [2, 6], [4, 13], [0, 8.8], [1, 6.8], [4, 3.6], [2, 12]], 5) },
   { from: [236, 158], room: 0.6, floes: again([[3, 8], [4, 4], [2, 12], [4, 9], [3, 6], [4, 13]], 8) },
 ];
+
+/** When the camera is higher than this (metres), nobody could tell what ice and wet road reflect. */
+const MIRROR_TOP = 130;
 
 /** What a parked car's lamps look like when they are off. */
 const DARK: Record<number, string> = { 20: 'chrome', 21: 'fire_red', 22: 'awning_yellow' };
@@ -130,8 +133,8 @@ export interface City {
   readonly bounds: Box3;
   /** Moves what drifts on the river. `time`: seconds. */
   update(time: number): void;
-  /** The height that should be a mirror for this view: the water if there is some to see, or else the road. */
-  mirrorLevel(camera: PerspectiveCamera): number;
+  /** The height that should be a mirror for this view: the water if there is some to see, or else the road. From high up, nothing. */
+  mirrorLevel(camera: PerspectiveCamera): number | null;
 }
 
 const FAMILIES = ['rowhouses', 'houses', 'shops', 'civic', 'towers', 'apartments', 'street', 'trees', 'vehicles', 'people'] as const;
@@ -171,7 +174,7 @@ export async function makeCity(renderer: WebGLRenderer, assets: Assets, dress: (
   const isCar = ({ model: id }: Spot): boolean => id.startsWith('vehicles/');
   const cars = [...PARKED_SPOTS, ...blockSpots().filter(isCar)];
   const placed: Standing[] = [
-    ...[...streets.filter((spot) => !isRoad(spot) && !isSignal(spot)), ...blockSpots().filter((spot) => !isCar(spot)), ...quay(), ...riverside(shore)].map(put),
+    ...[...streets.filter((spot) => !isRoad(spot) && !isSignal(spot)), ...blockSpots().filter((spot) => !isCar(spot)), ...quay(), ...riverside(shore), ...woods(land)].map(put),
     ...cars.map(put).map((car) => ({ model: dark(car.model)!, far: dark(car.far), matrix: car.matrix })),
   ];
 
@@ -213,7 +216,7 @@ export async function makeCity(renderer: WebGLRenderer, assets: Assets, dress: (
     model,
     bounds,
     update: (time) => floes.update(time),
-    mirrorLevel: (camera) => (waterInView(camera, WATER_LEVEL, (x, z) => shore.at(x, z).out > 0.3) > 0.12 ? WATER_LEVEL : ROAD_LEVEL),
+    mirrorLevel: (camera) => (camera.position.y > MIRROR_TOP ? null : waterInView(camera, WATER_LEVEL, (x, z) => shore.at(x, z).out > 0.3) > 0.12 ? WATER_LEVEL : ROAD_LEVEL),
   };
 }
 

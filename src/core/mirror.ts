@@ -122,15 +122,16 @@ export class Mirror {
     if (this.share > 0) this.reflector.getRenderTarget().setSize(Math.ceil(this.width * this.share), Math.ceil(this.height * this.share));
   }
 
-  /** Draw what it shows, before the picture itself. `level`: the height that should be a mirror now. */
-  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, level: number, dt: number): void {
+  /** Draw what it shows, before the picture itself. `level`: the height that should be a mirror now, or null for none. */
+  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, level: number | null, dt: number): void {
     if (this.share <= 0) return;
     this.level ??= level;
     if (level !== this.level) {
       this.shown = Math.max(0, this.shown - dt / FADE);
       if (this.shown === 0) this.level = level;
     } else this.shown = Math.min(1, this.shown + dt / FADE);
-    uniforms.mirrorPlane.value.set(this.level, this.shown * this.shown * (3 - 2 * this.shown), 0, 0);
+    uniforms.mirrorPlane.value.set(this.level ?? 0, this.level === null ? 0 : this.shown * this.shown * (3 - 2 * this.shown), 0, 0);
+    if (this.level === null) return;
 
     const { reflector } = this;
     camera.updateMatrixWorld();

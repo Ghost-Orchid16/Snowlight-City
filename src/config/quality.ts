@@ -30,6 +30,8 @@ export interface QualityPreset {
   readonly lamps: 1 | 2 | 3;
   /** Relief under the textures (src/world/surfaces.ts): 0 textures only, 1 bump + simple parallax, 2 steep parallax. */
   readonly relief: 0 | 1 | 2;
+  /** How far things are drawn in full detail (src/world/chunks.ts), against the usual distance. */
+  readonly reach: number;
   /** Falling snowflakes across all parallax layers. */
   readonly snowflakes: number;
   /** Resolution of the snow-depth mask render target. */
@@ -52,6 +54,7 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     veil: [0, 0, 0],
     lamps: 1,
     relief: 0,
+    reach: 0.7,
     snowflakes: 1500,
     snowMaskSize: 512,
     maxCars: 24,
@@ -70,6 +73,7 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     veil: [3, 5, 0],
     lamps: 2,
     relief: 1,
+    reach: 1,
     snowflakes: 4000,
     snowMaskSize: 1024,
     maxCars: 40,
@@ -88,6 +92,7 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     veil: [2, 8, 12],
     lamps: 3,
     relief: 2,
+    reach: 1.3,
     snowflakes: 7000,
     snowMaskSize: 2048,
     maxCars: 50,

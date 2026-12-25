@@ -8,7 +8,7 @@
  */
 import type { BufferGeometry, Vector4Tuple } from 'three';
 import { BUILDINGS, footprint, outside, PATHS, plaza, POND_OUTLINE } from './blocks';
-import { EDGE, STREETS_X, STREETS_Z } from './layout';
+import { chance, EDGE, STREETS_X, STREETS_Z, type Spot } from './layout';
 import { bankHeight, layLand, lump, makeLand, Shore, type Pond, type River } from './shore';
 
 /** The rectangle inside the outermost pavements: x and z of two corners. */
@@ -128,6 +128,27 @@ export class Land {
 
   /** The hills at the sides stay back from the river: how far south it is there, about. */
   private readonly valley = (x: number): number => 100 + 0.55 * Math.max(0, Math.abs(x) - 190);
+}
+
+/** Fir woods on the hills round the town: thick patches with a ragged edge, and open fields between them. */
+export function woods(land: Land): Spot[] {
+  const CELL = 6.4;
+  const [OPEN, END] = [26, 165]; // metres from the outermost pavements
+  const houses = BUILDINGS.filter(({ model }) => !model.startsWith('street/')).map((spot) => footprint(spot));
+  const out: Spot[] = [];
+  for (let i = Math.floor((WEST - END) / CELL); i * CELL < EAST + END; i += 1) {
+    for (let j = Math.floor((NORTH - END) / CELL); j * CELL < SOUTH + END; j += 1) {
+      const x = CELL * (i + chance(i, j, 1));
+      const z = CELL * (j + chance(i, j, 2));
+      const off = outside([WEST, EAST, NORTH, SOUTH], x, z);
+      const deep = lump(x / 44, z / 44, 11) + 0.3 * lump(x / 13, z / 13, 12) - 0.3; // in the wood: above 0
+      if (off < OPEN || off > END || deep < 0.25 * chance(i, j, 6)) continue;
+      if (land.shore.at(x, z).out > -10 || houses.some((rect) => outside(rect, x, z) < 10)) continue;
+      const tall = chance(i, j, 3) < 3 * deep;
+      out.push({ model: tall ? 'trees/fir_tall' : 'trees/fir_medium', x, z, turn: 360 * chance(i, j, 4), size: (tall ? 0.8 : 0.9) + 0.5 * chance(i, j, 5) });
+    }
+  }
+  return out;
 }
 
 /** Lines that are near to each other at one end and get further apart towards the other. */
