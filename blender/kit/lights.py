@@ -12,6 +12,7 @@ down by hand: find() looks for the colours that glow and the panes that are lit 
 - power  how much light it gives; the globe of a street lamp is about 1
 - colour lamps and bulbs: three numbers from 0 to 1 (linear light)
 - half   windows: half their width, the light comes from all along it
+- tall   windows near the ground: half their height, for the shaft of light that falls out of them
 - way    windows and lamps under a roof: where they shine; without it, all round
 """
 
@@ -108,7 +109,7 @@ def _windows(mesh, palette):
             else:
                 groups.append(list(pane))
         for left, right, foot, head, depth, area in groups:
-            yield _window(kind, way, left, right, 0.5 * (foot + head), depth, SHARES[kind] * area)
+            yield dict(_window(kind, way, left, right, 0.5 * (foot + head), depth, SHARES[kind] * area), tall=0.5 * (head - foot))
     for way, found in sorted(upstairs.items()):
         light = sum(share for share, _ in found)
         depth = max(pane[4] for _, pane in found)
@@ -136,8 +137,9 @@ def find(mesh, palette):
         for key in ("colour", "way"):
             if key in source:
                 source[key] = [round(v, 3) + 0.0 for v in source[key]]
-        if "half" in source:
-            source["half"] = round(source["half"], 3)
+        for key in ("half", "tall"):
+            if key in source:
+                source[key] = round(source[key], 3)
     return found[:MOST]
 
 

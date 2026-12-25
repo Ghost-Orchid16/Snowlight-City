@@ -8,7 +8,7 @@
  * - The filter replaces the one in three.js for every material. It follows the slope of the surface that
  *   the shadow falls on, so that folds in the snow and thin cables do not break up into dots.
  */
-import { DirectionalLight, ShaderChunk, ShaderLib, Vector3, Vector4, type Box3, type IUniform, type Material, type PerspectiveCamera, type Texture } from 'three';
+import { DirectionalLight, Matrix4, ShaderChunk, ShaderLib, Vector3, Vector4, type Box3, type IUniform, type Material, type PerspectiveCamera, type Texture } from 'three';
 import type { QualityPreset } from '../config/quality';
 import { shaded } from './shade';
 import { followSwitches, setSwitches } from './switches';
@@ -24,6 +24,8 @@ const STEP = 1.1;
 const uniforms = {
   /** The shadow map as a picture, read with moonMeets(). */
   moonDepth: { value: null } as IUniform<Texture | null>,
+  /** From a place in the city to its place on that map (x, y) and how deep it is (z), all from 0 to 1. */
+  moonMatrix: { value: new Matrix4() },
   /** Metres from the front to the back of the shadow box, then blur per metre, least and most (shares of its width). */
   moonSoft: { value: new Vector4(1, 0, 0, 0) },
 };
@@ -129,6 +131,7 @@ export class Moon {
     this.right = new Vector3().crossVectors(new Vector3(0, 1, 0), this.toward).normalize(); // as the shadow camera has them
     this.up = new Vector3().crossVectors(this.toward, this.right);
     light.castShadow = true;
+    uniforms.moonMatrix.value = light.shadow.matrix; // three keeps it up to date
   }
 
   applyPreset(preset: QualityPreset): void {

@@ -102,7 +102,6 @@ export class Mirror {
     texture.minFilter = LinearMipmapLinearFilter;
     uniforms.mirrorMap.value = texture;
     this.reflector.rotation.x = -Math.PI / 2;
-    setSwitches({ MIRROR: 0 });
   }
 
   /** `share`: its size against the picture's (from the quality preset). 0: no mirror. */

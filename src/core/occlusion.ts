@@ -133,15 +133,34 @@ float occlusionOpen( vec2 uv, float metres ) {
 
 const target = (): WebGLRenderTarget => new WebGLRenderTarget(1, 1, { type: HalfFloatType, format: RGFormat, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false });
 
+/** Smooths a picture (R a value, G metres from the camera) that was drawn with a pattern of 4 by 4 texels. */
+export class DepthSmoother {
+  private readonly material = new ShaderMaterial({ name: 'DepthSmoother', fragmentShader: SMOOTH, uniforms: { rough: { value: null }, way: { value: new Vector2() } } });
+
+  /** The result is in `picture` again. `spare` is a target of the same kind and size. */
+  run(renderer: WebGLRenderer, picture: WebGLRenderTarget, spare: WebGLRenderTarget): void {
+    const { rough, way } = this.material.uniforms;
+    for (const [from, to, x, y] of [[picture, spare, 1, 0], [spare, picture, 0, 1]] as const) {
+      rough!.value = from.texture;
+      way!.value.set(x, y);
+      drawFull(renderer, this.material, to);
+    }
+  }
+
+  dispose(): void {
+    this.material.dispose();
+  }
+}
+
 export class Occlusion {
   private readonly rough = target();
-  private readonly smooth = target();
+  private readonly spare = target();
   private readonly look = new ShaderMaterial({
     name: 'Occlusion',
     fragmentShader: LOOK,
     uniforms: { depthMap: { value: null }, depthLens: { value: new Vector4() }, fullTexel: { value: new Vector2() }, pixelsPerMetre: { value: 1 } },
   });
-  private readonly soften = new ShaderMaterial({ name: 'OcclusionSmooth', fragmentShader: SMOOTH, uniforms: { rough: { value: null }, way: { value: new Vector2() } } });
+  private readonly smoother = new DepthSmoother();
 
   /** R how open, G metres from the camera. */
   get texture(): Texture {
@@ -152,24 +171,20 @@ export class Occlusion {
   setSize(width: number, height: number): void {
     const [w, h] = [Math.ceil(width / 2), Math.ceil(height / 2)];
     this.rough.setSize(w, h);
-    this.smooth.setSize(w, h);
+    this.spare.setSize(w, h);
     this.look.uniforms.fullTexel!.value.set(1 / width, 1 / height);
   }
 
   render(renderer: WebGLRenderer, depth: Texture, camera: PerspectiveCamera, height: number): void {
-    const { look, soften, rough, smooth } = this;
+    const { look, rough } = this;
     look.uniforms.depthMap!.value = depth;
     lensOf(camera, look.uniforms.depthLens!.value as Vector4);
     look.uniforms.pixelsPerMetre!.value = 0.5 * height * camera.projectionMatrix.elements[5]!;
     drawFull(renderer, look, rough);
-    for (const [from, to, x, y] of [[rough, smooth, 1, 0], [smooth, rough, 0, 1]] as const) {
-      soften.uniforms.rough!.value = from.texture;
-      soften.uniforms.way!.value.set(x, y);
-      drawFull(renderer, soften, to);
-    }
+    this.smoother.run(renderer, rough, this.spare);
   }
 
   dispose(): void {
-    for (const thing of [this.rough, this.smooth, this.look, this.soften]) thing.dispose();
+    for (const thing of [this.rough, this.spare, this.look, this.smoother]) thing.dispose();
   }
 }

@@ -71,6 +71,9 @@ void main() {
   #if CONTACT == 2
     colour = vec3( 0.5 * open * open );
   #endif
+  #if VEIL > 0 && defined( VEIL_ALONE )
+    colour = 4.0 * veil.rgb;
+  #endif
   gl_FragColor = vec4( colour, 1.0 );
 }`;
 
@@ -85,8 +88,7 @@ class AirPass extends Pass {
   });
   private contact = false;
   private tall = 1;
-  /** The mist and the light in it. */
-  veil: AirVeil | null = null;
+  private veil: AirVeil | null = null;
 
   constructor(private readonly city: Scene, private readonly eye: PerspectiveCamera) {
     super('AirPass');
@@ -97,6 +99,13 @@ class AirPass extends Pass {
   setContact(on: boolean, alone: boolean): void {
     this.contact = on;
     this.material.defines.CONTACT = on ? (alone ? 2 : 1) : 0;
+    this.material.needsUpdate = true;
+  }
+
+  /** The mist and the light in it. */
+  setVeil(veil: AirVeil, alone: boolean): void {
+    this.veil = veil;
+    if (alone) this.material.defines.VEIL_ALONE = 1;
     this.material.needsUpdate = true;
   }
 
@@ -179,9 +188,9 @@ export class Post {
     this.composer.addPass(this.look);
   }
 
-  /** Hang mist, and the light in it, between the city and the lens. */
-  hang(veil: AirVeil): void {
-    this.air.veil = veil;
+  /** Hang mist, and the light in it, between the city and the lens. `alone`: show nothing but that, four times as bright (?veil). */
+  hang(veil: AirVeil, alone = false): void {
+    this.air.setVeil(veil, alone);
   }
 
   /** `focus`: how far away the place is that the camera looks at, in metres. */

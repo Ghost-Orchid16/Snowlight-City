@@ -44,6 +44,12 @@ vec3 nightSky( vec3 way ) {
   return mix( nightLow, nightHigh, smoothstep( - 0.12, 0.5, way.y ) ) * ( 1.0 + 1.6 * glow * glow * glow );
 }
 
+// How much of a light gets through the haze that lies far behind the place in view.
+float nightClear( float far ) {
+  float deep = max( far - nightFar.x, 0.0 ) * nightFar.y;
+  return exp( - deep * deep );
+}
+
 // What the air does to a colour on its way from a place in the city to the camera. (The mirror's camera is
 // under the water, as far below it as the real one is above: its way through the mist is as long.)
 vec3 nightAir( vec3 colour, vec3 world ) {
@@ -56,8 +62,7 @@ vec3 nightAir( vec3 colour, vec3 world ) {
   float patches = textureLod( surfSheet, world.xz / 47.0 - drift / 47.0, 2.0 ).r + textureLod( surfSheet, world.zx / 19.0 + drift / 31.0, 2.0 ).b;
   mist *= clamp( 2.6 * patches - 1.6, 0.25, 2.2 );
   colour = mix( colour, nightHaze, 1.0 - exp( - mist ) );
-  float deep = max( far - nightFar.x, 0.0 ) * nightFar.y;
-  return mix( colour, nightSky( ray / far ), 1.0 - exp( - deep * deep ) );
+  return mix( nightSky( ray / far ), colour, nightClear( far ) );
 }
 `;
 
@@ -70,7 +75,7 @@ export function nightfall(shader: WebGLProgramParametersWithUniforms, world: str
     .replace('#include <fog_fragment>', '');
 }
 
-/** The sky, drawn behind everything. */
+/** The sky, drawn behind everything, with the moon in it: larger than a real one, as in a picture book, and with a soft corona. */
 function backdrop(): Mesh {
   const geometry = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const material = new ShaderMaterial({
@@ -87,7 +92,18 @@ function backdrop(): Mesh {
       varying vec3 way;
       ${NIGHT_PARS}
       void main() {
-        gl_FragColor = vec4( nightSky( normalize( way ) ), 1.0 );
+        vec3 to = normalize( way );
+        vec3 sky = nightSky( to );
+        float off = length( to - nightMoon ) / 0.032; // 1 at the rim of the moon
+        if ( off < 24.0 ) {
+          vec3 across = normalize( cross( vec3( 0.0, 1.0, 0.0 ), nightMoon ) );
+          vec2 at = vec2( dot( to, across ), dot( to, cross( nightMoon, across ) ) ) / 0.032;
+          float seas = textureLod( surfSheet, 0.09 * at + 0.37, 3.0 ).r + 0.5 * textureLod( surfSheet, 0.21 * at.yx + 0.6, 2.5 ).b;
+          vec3 face = vec3( 0.92, 0.97, 1.0 ) * mix( 1.05, 2.0, smoothstep( 0.55, 0.95, seas ) ) * ( 1.0 - 0.25 * off * off );
+          sky += vec3( 0.045, 0.066, 0.108 ) * ( exp( - 0.75 * max( off - 1.0, 0.0 ) ) + 0.35 * exp( - 0.16 * off ) - 0.0075 );
+          sky = mix( sky, face, 1.0 - smoothstep( 1.0 - fwidth( off ), 1.0, off ) );
+        }
+        gl_FragColor = vec4( sky, 1.0 );
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

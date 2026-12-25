@@ -20,9 +20,10 @@
  *   ?flat                    plain colours: no relief or textures (to compare with look steps 2 and 5)
  *   ?shade                   only the shade and window light that the kit has stored in the models (look step 7)
  *   ?contact                 only the fine contact shade that High adds (night views)
+ *   ?veil                    only the mist and the light in the air, four times as bright (night views)
  *   ?lit=0.5                 how much of the city's own light is on (0 to 1), at night
  *   ?off=shade,lights        leave parts of the look out, for pictures with and without them: shade, contact,
- *                            lights, bloom, tilt, reflection, flow, snowfall, spray, mist
+ *                            lights, bloom, tilt, reflection, flow, snowfall, spray, mist, volume
  *   ?shoot&t=20              for scripts/shoot.mjs: draw one moment (in seconds), then stop
  */
 import './ui/fonts.css';
@@ -170,8 +171,8 @@ async function boot(): Promise<void> {
   const night = studio ? null : new Night(scene);
   const moon: Moon = night ? night.moon : studioLights(scene);
   const post = night ? new Post(renderer.three, scene, camera) : null; // the studio shows things as they are
-  const veil = night && !off.has('mist') ? new Veil() : null;
-  if (veil) post?.hang(veil);
+  const veil = night ? new Veil() : null;
+  if (veil) post?.hang(veil, params.has('veil'));
   const mirror = night && tableView ? new Mirror() : null;
   // Who asks their computer for less motion gets fewer flakes, and no gusts.
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -229,7 +230,7 @@ async function boot(): Promise<void> {
     bounds.set(new Vector3(x, -1, z), new Vector3(x + wide, table.top, z + deep));
     layGroundShade(renderer.three, table.placed, tableView.TABLE);
     placed = table.placed;
-    veil?.setMist(tableView.TABLE);
+    veil?.setMist(tableView.TABLE, off.has('mist') ? 0 : 1);
     moves.push(table.update);
   } else if (catalogue) {
     const testAsset = await assets.model(overview ? OVERVIEW_ROWS[0] : catalogue.family);
@@ -278,11 +279,14 @@ async function boot(): Promise<void> {
     const at = [bounds.min.x - 4, bounds.min.z - 4, bounds.max.x - bounds.min.x + 8, bounds.max.z - bounds.min.z + 8] as const;
     placed = scene.children.map((model) => ({ model, matrix: new Matrix4() }));
     layGroundShade(renderer.three, placed, at);
+    veil?.setMist([at[0] - 12, at[1] - 12, at[2] + 24, at[3] + 24], off.has('mist') ? 0 : 1);
   }
   setSwitches({ SHADE: off.has('shade') ? 0 : params.has('shade') ? 2 : 1 });
   // The studio shows things by its own light: there the city's stays off.
   const lit = studio || off.has('lights') ? 0 : MathUtils.clamp(Number(params.get('lit') ?? 1), 0, 1);
-  layLamps(gatherLamps(placed));
+  const lamps = gatherLamps(placed);
+  layLamps(lamps);
+  if (!off.has('volume')) veil?.setLamps(lamps);
   const spray = night && !off.has('spray') ? new Spray(findEdges(placed)) : null;
   if (spray) scene.add(spray.points);
   setLitAmount(lit);
@@ -321,7 +325,8 @@ async function boot(): Promise<void> {
       params.has('contact'),
     );
     mirror?.setShare(off.has('reflection') ? 0 : preset.mirror);
-    veil?.setLevel(...preset.veil);
+    const [step, looks, beams] = preset.veil;
+    veil?.setLevel(step, looks, off.has('volume') ? 0 : beams);
     snowfall?.setCount(preset.snowflakes, calm ? 0.5 : 1);
     setSurfaceLevel(preset.relief);
     setLampLevel(lit > 0 ? preset.lamps : 0);
@@ -345,6 +350,7 @@ async function boot(): Promise<void> {
     night?.update(away, time);
     for (const move of moves) move(time);
     post?.setFocus(away);
+    veil?.setFocus(away);
     const tall = renderer.three.domElement.height;
     snowfall?.update(camera, view ? target : middle, away, time, tall);
     spray?.setView(tall, camera.fov);

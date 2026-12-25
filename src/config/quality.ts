@@ -21,8 +21,11 @@ export interface QualityPreset {
   readonly bloom: boolean;
   readonly tiltShift: boolean;
   readonly ambientOcclusion: boolean;
-  /** Mist and light in the air (src/world/veil.ts): one texel for so many pixels each way (0: none), and looks along a line of sight. */
-  readonly veil: readonly [step: number, looks: number];
+  /**
+   * Mist and light in the air (src/world/veil.ts): one texel for so many pixels each way (0: none), looks
+   * along a line of sight, and looks for moonbeams (0: none).
+   */
+  readonly veil: readonly [step: number, looks: number, beams: number];
   /** Lamps that a pixel looks at (src/world/lamps.ts), times four. From 2 on they also glint in what is wet. */
   readonly lamps: 1 | 2 | 3;
   /** Relief under the textures (src/world/surfaces.ts): 0 textures only, 1 bump + simple parallax, 2 steep parallax. */
@@ -46,7 +49,7 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     bloom: true,
     tiltShift: false,
     ambientOcclusion: false,
-    veil: [0, 0],
+    veil: [0, 0, 0],
     lamps: 1,
     relief: 0,
     snowflakes: 1500,
@@ -64,7 +67,7 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     bloom: true,
     tiltShift: true,
     ambientOcclusion: false,
-    veil: [3, 5],
+    veil: [3, 5, 0],
     lamps: 2,
     relief: 1,
     snowflakes: 4000,
@@ -82,7 +85,7 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     bloom: true,
     tiltShift: true,
     ambientOcclusion: true,
-    veil: [2, 8],
+    veil: [2, 8, 12],
     lamps: 3,
     relief: 2,
     snowflakes: 7000,

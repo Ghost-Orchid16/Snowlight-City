@@ -92,5 +92,3 @@ export function applySurfaces(root: Object3D): void {
 export function setSurfaceLevel(level: number): void {
   setSwitches({ SURF_BUMP: level > 0 ? 1 : 0, SURF_STEPS: level >= 2 ? 8 : level === 1 ? 1 : 0 });
 }
-setSurfaceLevel(1);
-setSwitches({ NIGHT: 0, SHADE: 1 });

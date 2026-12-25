@@ -68,7 +68,7 @@ class Lights(unittest.TestCase):
     def test_only_lit_windows_shine(self):
         self.assertEqual(panes((0, 1, 1, 2.5, "window_glass", False)), [])
         (one,) = panes((0, 1, 1, 2.5, "window_glass", True))
-        self.assertEqual((one["kind"], one["at"], one["half"], one["way"]), ("home", [0.5, 0.0, 1.75], 0.5, [0.0, -1.0, 0.0]))
+        self.assertEqual((one["kind"], one["at"], one["half"], one["tall"], one["way"]), ("home", [0.5, 0.0, 1.75], 0.5, 0.75, [0.0, -1.0, 0.0]))
 
     def test_panes_side_by_side_are_one_source(self):
         (one,) = panes((0, 1, 1, 3, "glass_bakery", True), (1.1, 2.1, 1, 3, "glass_bakery", True))
@@ -83,6 +83,7 @@ class Lights(unittest.TestCase):
         (above,) = panes(*((2 * i, 2 * i + 1, 6, 8, "window_glass", True) for i in range(4)))
         self.assertEqual(above["kind"], "upstairs")
         self.assertAlmostEqual(above["at"][0], 3.5)
+        self.assertNotIn("tall", above, "only windows near the ground throw a shaft of light on to it")
 
     def test_every_model(self):
         """Plain numbers that fit into a file, few enough, inside the model, and the same every time."""

@@ -35,6 +35,7 @@ interface Source {
   readonly power: number;
   readonly colour?: readonly [number, number, number];
   readonly half?: number;
+  readonly tall?: number;
   readonly way?: readonly [number, number, number];
 }
 
@@ -43,12 +44,14 @@ export interface Lamp {
   /** "lamp", "bulbs", or what lies behind a window: "shop", "home"... */
   readonly kind: string;
   readonly at: Vector3;
-  /** How much light it gives, linear. */
+  /** How much light it gives, linear, and the same in the fuller colour that it has itself. */
   readonly colour: Color;
+  readonly own: Color;
   /** Metres: beyond this it does nothing. */
   readonly reach: number;
-  /** Windows: half their width. */
+  /** Windows: half their width, and those near the ground also half their height (0: it does not matter). */
   readonly half: number;
+  readonly tall: number;
   /** Which way it shines; (0, 0, 0): all round. */
   readonly way: Vector3;
   /** When it goes on, as `litAmount` rises from 0 to 1. */
@@ -104,13 +107,12 @@ export function setCityTime(elapsed: number): void {
 export function setLampLevel(level: number): void {
   setSwitches({ LAMPS: level });
 }
-setSwitches({ LAMPS: 0 });
 
 const LIGHT = paletteJson.surfaces.light as Record<string, string>;
 
 /** How strongly each kind shines and how far that reaches, by its power. */
 function strength(kind: string, power: number): [gain: number, reach: number] {
-  if (kind === 'lamp') return [11 * power, MathUtils.clamp(11.5 * Math.sqrt(power), 3.6, 11)];
+  if (kind === 'lamp') return [17 * power, MathUtils.clamp(9.8 * Math.sqrt(power), 3.6, 9.5)];
   if (kind === 'bulbs') return [1.8 * power, MathUtils.clamp(4 * Math.sqrt(power), 1.8, 5)];
   if (kind === 'upstairs') return [3 * power, 11];
   return [2.4 * Math.min(power, 7), MathUtils.clamp(3.4 + 1.5 * Math.sqrt(power), 3.4, 7.5)];
@@ -132,17 +134,19 @@ export function gatherLamps(placed: readonly Placed[]): Lamp[] {
       const sources = object.userData.lights as readonly Source[] | undefined;
       if (!sources) return;
       matrix.multiplyMatrices(place, object.matrixWorld);
-      for (const { kind, at, power, colour, half = 0, way } of sources) {
+      for (const { kind, at, power, colour, half = 0, tall = 0, way } of sources) {
         const [gain, reach] = strength(kind, power);
         const spot = new Vector3(at[0], at[2], -at[1]).applyMatrix4(matrix);
         const tone = colour ? new Color().fromArray([...colour]) : new Color(LIGHT[kind] ?? LIGHT.home);
-        if (kind !== 'bulbs') tone.lerp(WHITE, PALER); // snow in dim lamplight would turn brown
+        if (kind === 'lamp') tone.multiply(AMBER);
         lamps.push({
           kind,
           at: spot,
-          colour: tone.multiplyScalar(gain),
+          colour: tone.clone().lerp(WHITE, kind === 'bulbs' ? 0 : PALER).multiplyScalar(gain), // snow in dim lamplight would turn brown
+          own: tone.multiplyScalar(gain),
           reach,
           half,
+          tall,
           way: way ? new Vector3(way[0], way[2], -way[1]).transformDirection(matrix) : new Vector3(),
           turn: 0.9 * lot(spot),
         });
@@ -154,7 +158,9 @@ export function gatherLamps(placed: readonly Placed[]): Lamp[] {
 
 const WHITE = new Color(1, 1, 1);
 /** How much paler a lamp or window shines on things than it looks itself. */
-const PALER = 0.24;
+const PALER = 0.12;
+/** Lamplight is a little redder than the globe it comes from: dim yellow light would look green. */
+const AMBER = new Color(1, 0.9, 0.86);
 
 /** Put the lamps on the chart. */
 export function layLamps(lamps: readonly Lamp[]): void {
