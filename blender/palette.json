@@ -153,7 +153,9 @@
     { "name": "ice_pale", "hex": "#B9D6E8" },
     { "name": "rock_grey", "hex": "#666C78" },
     { "name": "reed_straw", "hex": "#B89B62" },
-    { "name": "sign_lamp", "hex": "#FFD79A" }
+    { "name": "sign_lamp", "hex": "#FFD79A" },
+    { "name": "sign_lit", "hex": "#FFF0D8" },
+    { "name": "flood_lamp", "hex": "#FFE1B4" }
   ],
   "surfaces": {
     "about": [
@@ -362,7 +364,9 @@
       "ice_pale": { "pattern": "enamel", "roughness": 0.3 },
       "rock_grey": { "pattern": "concrete", "roughness": 0.9 },
       "reed_straw": { "pattern": "wood", "roughness": 0.85 },
-      "sign_lamp": { "pattern": "none", "roughness": 0.5, "glow": 1 }
+      "sign_lamp": { "pattern": "none", "roughness": 0.5, "glow": 1 },
+      "sign_lit": { "pattern": "none", "roughness": 0.5, "glow": 0.32 },
+      "flood_lamp": { "pattern": "none", "roughness": 0.5, "glow": 0.6 }
     }
   }
 }

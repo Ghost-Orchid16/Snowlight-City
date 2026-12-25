@@ -11,6 +11,7 @@ import unittest
 from kit import catalogue, shade, shapes
 from kit.mesh import Builder, Mesh, m_translate
 from kit.palette import Palette
+from kit.parts import Kit
 from kit.shapes import box_between as cube
 
 PALETTE = Palette()
@@ -97,6 +98,23 @@ class Shade(unittest.TestCase):
         self.assertEqual(len(picture), g["wide"] * g["deep"])
         self.assertLess(max(picture[:g["wide"]]), 0.1 * g["steps"], "it must have faded out at its border")
         self.assertNotIn("ground", built(((-2.0, -2.0, -0.1), (2.0, 2.0, 0.05))).extras, "paving shades nothing")
+
+    def test_floodlights(self):
+        """Bright at the foot of the wall that they shine on, less further up, and nothing on top or on other things."""
+        mesh = Mesh("Test", ["M_Palette"])
+        b = Builder(mesh, PALETTE)
+        kit = Kit(b)
+        kit.put(cube((-1.0, -1.0, 0.0), (1.0, 1.0, 2.0)), "limestone")
+        with kit.floodlit(2.0, 8.0):
+            kit.put(cube((-0.5, -0.5, 2.0), (0.5, 0.5, 6.0)), "limestone")
+        shade.bake([mesh], PALETTE)
+        glow = lambda where: {g for _, g in values(mesh, where)}  # noqa: E731
+        steps = lambda v: round(v * shade.STEPS) / shade.STEPS  # noqa: E731
+        side = lambda p, n: abs(n[2]) < 0.1  # noqa: E731
+        self.assertEqual(glow(lambda p, n: side(p, n) and abs(p[0]) > 0.9), {0.0})
+        self.assertEqual(glow(lambda p, n: side(p, n) and abs(p[0]) < 0.6 and p[2] < 2.1), {steps(shade.FLOOD)})
+        self.assertEqual(glow(lambda p, n: side(p, n) and p[2] > 5.9), {steps(shade.FLOOD / 2.0)})
+        self.assertEqual(glow(lambda p, n: n[2] > 0.9), {0.0})
 
     def test_real_models(self):
         """Every corner has its two numbers between 0 and 1, and the same ones every time."""

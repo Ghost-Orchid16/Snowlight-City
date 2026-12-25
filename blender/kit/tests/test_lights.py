@@ -15,7 +15,7 @@ from kit.palette import Palette
 
 PALETTE = Palette()
 ENTRIES = {e["id"]: e for e in catalogue.load()["assets"]}
-KINDS = {"lamp", "bulbs", "sign", "upstairs"} | set(PALETTE.surfaces["lit"])
+KINDS = {"lamp", "bulbs", "sign", "board", "upstairs"} | set(PALETTE.surfaces["lit"])
 
 
 def found(asset):
@@ -72,6 +72,20 @@ class Lights(unittest.TestCase):
         self.assertEqual(sign["way"], [0.0, 0.447, -0.894])
         self.assertNotIn("tall", sign)
         self.assertEqual([s for s in found("shop_bakery") if s["kind"] == "lamp"], [], "it is no globe")
+
+    def test_boards_lit_from_inside(self):
+        """The cinema's marquee shines out over the pavement on three sides, and somebody sits in the ticket booth."""
+        cinema = found("cinema_starlight")
+        front, *sides = [s for s in cinema if s["kind"] == "board"]
+        self.assertEqual(front["way"], [0.0, -0.8, -0.6])
+        self.assertGreater(front["half"], 4.0)
+        self.assertEqual(sorted(s["way"][0] for s in sides), [-0.8, 0.8])
+        self.assertEqual([s for s in cinema if s["kind"] == "lamp"], [])
+        self.assertTrue([s for s in cinema if s["kind"] == "plain" and math.dist(s["at"][:2], (0.0, -ENTRIES["cinema_starlight"]["d"] / 2.0 - 1.5)) < 0.8])
+
+    def test_floodlights_are_no_sources(self):
+        """What they shine on is baked into the model (kit/shade.py)."""
+        self.assertEqual([s for s in found("deco_tower_cream") if s["kind"] in ("lamp", "sign", "board")], [])
 
     def test_only_lit_windows_shine(self):
         self.assertEqual(panes((0, 1, 1, 2.5, "window_glass", False)), [])

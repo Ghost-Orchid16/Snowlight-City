@@ -7,7 +7,8 @@ works that out here, so that the browser only has to read it.
 bake() gives a finished mesh
 - `_SHADE` = (shade, glow) on every corner:
     shade  how much of its sky is hidden by things near it (0 open, 1 shut in)
-    glow   how much of what it sees are the model's own lit windows and lamps (0 to 1)
+    glow   how much of what it sees are the model's own lit windows and lamps (0 to 1), and the light of
+           floodlights that shine up its walls (Kit.floodlit in kit/parts.py)
 - `ground` in its extras: a small picture of the shade that the model lays on the ground around it, for
   the browser to put on the map wherever the model stands (src/world/shade.ts).
 
@@ -33,6 +34,7 @@ STEPS = 64  # values are rounded to steps of 1 / 64: they pack better, and nobod
 RAYS = 36  # directions over the whole sphere; a corner uses those on its side
 LEAFY = {"fir_green": 0.35, "fir_light": 0.35, "fir_core": 0.35, "garland_green": 0.35}  # how much a cut-out card covers
 SPARSE = 0.2  # any other card: twigs, railings
+FLOOD = 0.45  # the glow at the foot of a floodlit wall
 
 
 def _sphere(count):
@@ -285,6 +287,11 @@ def _solids(mesh, palette):
     return solid, lamps
 
 
+def _flooded(z, n, foot, reach):
+    """The light from lamps along the foot of a wall: most of it down there, none on top of things."""
+    return FLOOD * max(0.0, 1.0 - max(0.0, z - foot) / reach) * min(1.0, max(0.0, 1.0 - 1.6 * n[2]))
+
+
 def _corners(mesh, grid):
     """`_SHADE` for every corner. Corners that share a point and a normal share their values, too.
 
@@ -297,6 +304,7 @@ def _corners(mesh, grid):
         for k in range(3):
             around.setdefault((tri[k], mesh.normals[3 * t + k]), []).append(middle)
     small = 5.0 * grid.cell
+    floods = {i: (foot, reach) for first, end, foot, reach in mesh.floods for tri in mesh.triangles[first:end] for i in tri}
     shades = {}
     for key, middles in around.items():
         (x, y, z), n = mesh.positions[key[0]], key[1]
@@ -318,7 +326,10 @@ def _corners(mesh, grid):
                         shade, glow, weight = shade + seen[0], glow + seen[1], weight + 1.0
             if weight:
                 break
-        shades[key] = (round(shade / weight * STEPS) / STEPS, round(glow / weight * STEPS) / STEPS) if weight else (1.0, 0.0)
+        shade, glow = (shade / weight, glow / weight) if weight else (1.0, 0.0)
+        if key[0] in floods:
+            glow = min(1.0, glow + _flooded(z, n, *floods[key[0]]))
+        shades[key] = (round(shade * STEPS) / STEPS, round(glow * STEPS) / STEPS)
     return [shades[(tri[k], mesh.normals[3 * t + k])] for t, tri in enumerate(mesh.triangles) for k in range(3)]
 
 

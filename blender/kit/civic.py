@@ -8,6 +8,7 @@ import math
 from . import letters, parts, roofs, shapes
 from .building import Building
 from .mesh import m_rotate, m_translate
+from .shade import is_lit
 from .shapes import box_between as cube
 
 IRON = "iron_black"
@@ -414,14 +415,16 @@ def cinema(spec, palette):
         k.put(cube((x0 + 0.6, my, mz0), (x1 - 0.6, 0.0, mz1), 0.03, ("+y",)), accent)
         for side_x in (x0 + 0.6, x1 - 0.6):
             k.put(shapes.tube([(side_x, my + 0.2, mz1), (side_x, -0.05, mz1 + 2.2)], 0.03, segments=4), IRON)
-        board = spec.get("marquee", "HOLIDAY CLASSICS")
-        k.put(cube((x0 + 0.9, my - 0.08, mz0 + 0.18), (x1 - 0.9, my, mz1 - 0.18), 0.0, ("+y",)), "paint_white")
-        k.puts(letters.text_pieces(board, 0.0, mz0 + 0.38, 0.4, depth=0.03, y_face=my - 0.08), "iron_black")
-        bulbs = int((w - 1.2) / 0.32)
-        for i in range(bulbs + 1):
-            bx = x0 + 0.6 + (w - 1.2) * i / bulbs
-            for bz in (mz0 + 0.07, mz1 - 0.07):
-                k.put(shapes.ellipsoid((bx, my - 0.05, bz), (0.05, 0.05, 0.05), 4, 3), "bulb_warm")
+        # Boards lit from inside, on all three sides, between two rows of bulbs.
+        for turn, place, half, text in ((0.0, (0.0, my, 0.0), w / 2.0 - 0.6, spec.get("marquee", "HOLIDAY CLASSICS")),
+                                        (-90.0, (x0 + 0.6, my / 2.0, 0.0), -my / 2.0, "TONIGHT"), (90.0, (x1 - 0.6, my / 2.0, 0.0), -my / 2.0, "TONIGHT")):
+            with k.b.at(m_translate(place), m_rotate("z", turn)):
+                k.put(cube((-half + 0.3, -0.08, mz0 + 0.18), (half - 0.3, 0.0, mz1 - 0.18), 0.0, ("+y",)), "sign_lit")
+                k.puts(letters.text_pieces(text, 0.0, mz0 + 0.38, 0.4, depth=0.03, y_face=-0.08), "iron_black")
+                bulbs = int(2.0 * half / 0.32)
+                for i in range(bulbs + 1) if turn == 0.0 else range(1, bulbs):  # the corners belong to the front
+                    for bz in (mz0 + 0.07, mz1 - 0.07):
+                        k.put(shapes.ellipsoid((-half + 2.0 * half * i / bulbs, -0.05, bz), (0.05, 0.05, 0.05), 4, 3), "bulb_warm")
         k.snow(shapes.snow_field(x0 + 0.63, x1 - 0.63, my + 0.03, -0.03, mz1, 0.12, cell=0.4, seed=B.iseed + 3, edges={"+y": "wall"}))
         k.icicles(x0 + 0.8, x1 - 0.8, my + 0.02, mz0, 10, 0.3, B.iseed + 4)
         # Vertical blade sign over the marquee.
@@ -430,6 +433,8 @@ def cinema(spec, palette):
         # Ticket booth under the marquee.
         k.put(shapes.cylinder((0.0, -1.5, 0.0), 0.75, 0.9, segments=12), accent)
         booth = B.window_seed()
+        while not is_lit(palette.surfaces, "glass_plain", booth):  # someone sells the tickets
+            booth = B.window_seed()
         for i in range(8):  # glazed all round, lit as one
             with k.b.at(m_translate((0.0, -1.5, 0.0)), m_rotate("z", 45.0 * i)):
                 with k.panes("glass_plain"):

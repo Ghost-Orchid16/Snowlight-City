@@ -7,6 +7,7 @@ apartments simple punched windows, with full sills and lintels on the street fro
 """
 
 import math
+from contextlib import nullcontext
 
 from . import letters, parts, roofs, shapes
 from .building import Building
@@ -14,6 +15,14 @@ from .mesh import m_translate
 from .shapes import box_between as cube
 
 IRON = "iron_black"
+
+
+def lamp_line(k, x0, x1, y0, y1, z):
+    """A slim line of floodlights round the foot of walls (x0 to x1, y0 to y1). Put the walls inside k.floodlit()."""
+    out, high = 0.1, 0.16
+    for lo, hi, back in (((x0, y0 - out, z), (x1, y0, z + high), "+y"), ((x0, y1, z), (x1, y1 + out, z + high), "-y"),
+                         ((x0 - out, y0, z), (x0, y1, z + high), "+x"), ((x1, y0, z), (x1 + out, y1, z + high), "-x")):
+        k.put(cube(lo, hi, 0.0, (back,)), "flood_lamp")
 
 
 def simple_window(k, x0, x1, z0, z1, seed, *, recess=0.16, frame="wood_white", reveal="brick_red", sill=None):
@@ -139,12 +148,16 @@ def deco_tower(spec, palette):
             for c in range(bays):
                 xc = u0 + (u1 - u0) * (c + 0.5) / bays
                 blk.hole(side, xc - 0.65, xc + 0.65, z + 0.4, z1 - 0.4)
-        B.walls(blk)
-        for side in ("front", "right", "back", "left"):
-            slots(B, blk, side, z + 0.4, z1 - 0.4, bays, 1.3, (z1 - z - 0.8) / floors, reveal=brick, spandrel=trim, pier=brick)
-            u0, u1 = blk.span(side)
-            with B.facade(blk, side):
-                parts.band(k, u0 - 0.06, u1 + 0.06, z1 + 0.25, 0.35, 0.12, trim)
+        lit = n > 0 and n == len(stages) - 1  # lamps on the last setback shine up the top of the tower
+        with k.floodlit(z, z1 - z + 1.0) if lit else nullcontext():
+            B.walls(blk)
+            for side in ("front", "right", "back", "left"):
+                slots(B, blk, side, z + 0.4, z1 - 0.4, bays, 1.3, (z1 - z - 0.8) / floors, reveal=brick, spandrel=trim, pier=brick)
+                u0, u1 = blk.span(side)
+                with B.facade(blk, side):
+                    parts.band(k, u0 - 0.06, u1 + 0.06, z1 + 0.25, 0.35, 0.12, trim)
+        if lit:
+            lamp_line(k, bx0, bx1, by0, by1, z)
         next_inset = inset + (2.2 if n < len(stages) - 1 else 0.0)
         if n < len(stages) - 1:
             above = (x0 + next_inset, x1 - next_inset, y0 + next_inset, y1 - next_inset)
@@ -157,25 +170,30 @@ def deco_tower(spec, palette):
     top = z
     k.put(shapes.quad((cx0, cy0, top), (cx1, cy0, top), (cx1, cy1, top), (cx0, cy1, top)), trim)
     roofs.snow_ring(k, cx0, cx1, cy0, cy1, top, 0.3, B.iseed + 15)
-    k.put(cube((cx0 + 0.3, cy0 + 0.3, top), (cx1 - 0.3, cy1 - 0.3, top + 2.6), 0.03, ("-z",)), crown_c)
-    k.put(cube((cx0 + 0.9, cy0 + 0.9, top + 2.6), (cx1 - 0.9, cy1 - 0.9, top + 4.4), 0.03, ("-z",)), crown_c)
-    k.put(cube((cx0 + 1.5, cy0 + 1.5, top + 4.4), (cx1 - 1.5, cy1 - 1.5, top + 5.6), 0.03, ("-z",)), gold)
-    for side in range(4):
-        for i in range(3):
-            t = (i + 1) / 4.0
-            if side in (0, 2):
-                x = cx0 + 0.3 + (cx1 - cx0 - 0.6) * t
-                y = cy0 + 0.1 if side == 0 else cy1 - 0.1
-                k.put(cube((x - 0.12, y - 0.2, top), (x + 0.12, y + 0.2, top + 3.6 + 0.6 * (i == 1)), 0.02), gold)
-            else:
-                y = cy0 + 0.3 + (cy1 - cy0 - 0.6) * t
-                x = cx0 + 0.1 if side == 3 else cx1 - 0.1
-                k.put(cube((x - 0.2, y - 0.12, top), (x + 0.2, y + 0.12, top + 3.6 + 0.6 * (i == 1)), 0.02), gold)
     ccx, ccy = (cx0 + cx1) / 2.0, (cy0 + cy1) / 2.0
-    k.put(shapes.lathe([(0.55, 0.0), (0.45, 3.0), (0.06, 9.0), (0.0, 9.1)], 8, (ccx, ccy, top + 5.6), smooth=False), gold)
+    for inner, foot, high, swatch in ((0.3, top, 2.6, crown_c), (0.9, top + 2.6, 1.8, crown_c), (1.5, top + 4.4, 1.2, gold)):
+        bx0, bx1, by0, by1 = cx0 + inner, cx1 - inner, cy0 + inner, cy1 - inner
+        with k.floodlit(foot, 1.7 * high):  # a line of lamps at the foot of every step
+            k.put(cube((bx0, by0, foot), (bx1, by1, foot + high), 0.03, ("-z",)), swatch)
+        lamp_line(k, bx0, bx1, by0, by1, foot + 0.1)
+    with k.floodlit(top, 5.6):
+        for side in range(4):
+            for i in range(3):
+                t = (i + 1) / 4.0
+                if side in (0, 2):
+                    x = cx0 + 0.3 + (cx1 - cx0 - 0.6) * t
+                    y = cy0 + 0.1 if side == 0 else cy1 - 0.1
+                    k.put(cube((x - 0.12, y - 0.2, top), (x + 0.12, y + 0.2, top + 3.6 + 0.6 * (i == 1)), 0.02), gold)
+                else:
+                    y = cy0 + 0.3 + (cy1 - cy0 - 0.6) * t
+                    x = cx0 + 0.1 if side == 3 else cx1 - 0.1
+                    k.put(cube((x - 0.2, y - 0.12, top), (x + 0.2, y + 0.12, top + 3.6 + 0.6 * (i == 1)), 0.02), gold)
+    with k.floodlit(top + 5.6, 10.0):
+        k.put(shapes.lathe([(0.55, 0.0), (0.45, 3.0), (0.06, 9.0), (0.0, 9.1)], 8, (ccx, ccy, top + 5.6), smooth=False), gold)
+    roofs.beacon(k, ccx, ccy, top + 14.75)
     for zz, w0 in ((top + 2.6, 0.3), (top + 4.4, 0.9), (top + 5.6, 1.5)):
-        k.snow(shapes.snow_field(cx0 + w0 - 0.25, cx1 - w0 + 0.25, cy0 + w0 - 0.25, cy1 - w0 + 0.25, zz, 0.12, cell=0.5,
-                                 seed=B.iseed + int(zz), skip=lambda x, y, w0=w0: abs(x - ccx) < (cx1 - cx0) / 2 - w0 - 0.7 and abs(y - ccy) < (cy1 - cy0) / 2 - w0 - 0.7))
+        under = None if w0 == 1.5 else lambda x, y, w0=w0: abs(x - ccx) < (cx1 - cx0) / 2 - w0 - 0.7 and abs(y - ccy) < (cy1 - cy0) / 2 - w0 - 0.7  # the next step
+        k.snow(shapes.snow_field(cx0 + w0 - 0.25, cx1 - w0 + 0.25, cy0 + w0 - 0.25, cy1 - w0 + 0.25, zz, 0.12, cell=0.5, seed=B.iseed + int(zz), skip=under))
     return B.finish()
 
 
@@ -261,6 +279,7 @@ def office_tower(spec, palette):
         k.put(cube((pen[0] - 0.05, pen[2] - 0.05, zz), (pen[1] + 0.05, pen[3] + 0.05, zz + 0.08), 0.0, ("-z", "+z")), spandrel)
     k.snow(shapes.snow_field(pen[0] - 0.03, pen[1] + 0.03, pen[2] - 0.03, pen[3] + 0.03, z_roof + 3.2, 0.14, cell=0.5, seed=B.iseed + 7))
     blocks = [pen, roofs.antenna(k, pen[1] - 0.6, pen[3] - 0.6, z_roof + 3.2, height=5.5), roofs.antenna(k, pen[0] + 0.8, pen[2] + 0.5, z_roof + 3.2, height=3.5)]
+    roofs.beacon(k, pen[1] - 0.6, pen[3] - 0.6, z_roof + 8.8)
     k.put(cube((x0, y0, z_roof - 0.02), (x1, y1, z_roof), 0.0, ("-z",)), "tar_black")
     roofs.flat_roof(k, x0, x1, y0, y1, z_roof, z_roof + 0.9, wall=mullion, coping=mullion, thick=0.2, blocks=blocks, seed=B.iseed + 9)
     return B.finish()

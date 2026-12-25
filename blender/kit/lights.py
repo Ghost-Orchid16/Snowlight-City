@@ -7,8 +7,8 @@ down by hand: find() looks for the colours that glow and the panes that are lit 
 
 `lights` in the object's extras is a list of sources, in the model's own space (Blender's axes, metres):
 - kind   "lamp" (a globe or lantern), "bulbs" (a cluster of small ones), "sign" (the slim lamp over a sign
-         board), or what lies behind a lit window: "home", "shop", "cafe"... ("upstairs": the higher
-         windows of a front, taken together)
+         board), "board" (a sign lit from inside), or what lies behind a lit window: "home", "shop",
+         "cafe"... ("upstairs": the higher windows of a front, taken together)
 - at     its middle
 - power  how much light it gives; the globe of a street lamp is about 1
 - colour lamps and bulbs: three numbers from 0 to 1 (linear light)
@@ -25,9 +25,11 @@ LAMP_REACH = 0.5  # metres: glowing faces nearer than this to a lamp's middle be
 BULB_REACH = 1.3  # the same for strings of bulbs
 LOW = 4.2  # metres: windows below this light the ground one by one, those above it together
 WIDEST = 4.4  # metres of window that one source stands for
-SHARES = {"home": 0.4, "plain": 0.22, "office": 0.5, "cafe": 0.85, "hall": 0.8, "stained": 0.7, "shop": 1.0}  # light per square metre
+SHARES = {"home": 0.4, "plain": 0.22, "office": 0.5, "cafe": 0.85, "hall": 0.8, "stained": 0.7, "shop": 1.0, "board": 0.5}  # light per square metre
 MOST = 24  # sources a model may have; the weakest go first
 SIGN_LAMP = "sign_lamp"  # the colour of the lamps over sign boards
+LIT_BOARD = "sign_lit"  # the colour of boards that are lit from inside
+FLOOD_LAMP = "flood_lamp"  # the colour of floodlights. They are no sources: kit/shade.py bakes what they shine on
 
 
 def _faces(mesh, wanted):
@@ -62,7 +64,7 @@ def _clusters(faces, reach):
 
 def _lamps(mesh, palette):
     swatches = palette.surfaces["swatches"]
-    glowing = {name: s["glow"] for name, s in swatches.items() if s.get("glow") and name in palette.index and name != SIGN_LAMP}
+    glowing = {name: s["glow"] for name, s in swatches.items() if s.get("glow") and name in palette.index and name not in (SIGN_LAMP, LIT_BOARD, FLOOD_LAMP)}
     faces = list(_faces(mesh, glowing))
     for kind, reach in (("lamp", LAMP_REACH), ("bulbs", BULB_REACH)):
         for middle, near in _clusters([f for f in faces if (kind == "bulbs") == f[1].startswith("bulb_")], reach):
@@ -75,10 +77,10 @@ def _lamps(mesh, palette):
             yield source
 
 
-def _signs(mesh, palette):
-    """The slim lamps over sign boards. They shine down, and back on to the board."""
+def _strips(mesh, swatch):
+    """Slim things of one colour on a wall, without a back: (their middle (x, y), bottom, top, half the width, the way they look, area)."""
     strips = []  # (corners, faces) of each: what touches belongs together
-    for face in _faces(mesh, {SIGN_LAMP}):
+    for face in _faces(mesh, {swatch}):
         corners, faces = set(face[5]), [face]
         for strip in [s for s in strips if s[0] & corners]:
             strips.remove(strip)
@@ -93,8 +95,18 @@ def _signs(mesh, palette):
         across = [-fy * p[0] + fx * p[1] for p in corners]
         out = sum(fx * p[0] + fy * p[1] for p in corners) / len(corners)
         middle, half = 0.5 * (min(across) + max(across)), 0.5 * (max(across) - min(across))
-        yield {"kind": "sign", "at": (fx * out - fy * middle, fy * out + fx * middle, min(p[2] for p in corners)), "power": area ** 0.6,
-               "colour": list(palette.linear(SIGN_LAMP)), "half": half, "way": (-0.447 * fx, -0.447 * fy, -0.894)}
+        yield (fx * out - fy * middle, fy * out + fx * middle), min(p[2] for p in corners), max(p[2] for p in corners), half, (fx, fy), area
+
+
+def _signs(mesh, palette):
+    """The slim lamps over sign boards shine down, and back on to the board. Boards that are lit from inside
+    shine out and down."""
+    for (x, y), low, _, half, (fx, fy), area in _strips(mesh, SIGN_LAMP):
+        yield {"kind": "sign", "at": (x, y, low), "power": area ** 0.6, "colour": list(palette.linear(SIGN_LAMP)), "half": half,
+               "way": (-0.447 * fx, -0.447 * fy, -0.894)}
+    for (x, y), low, high, half, (fx, fy), area in _strips(mesh, LIT_BOARD):
+        yield {"kind": "board", "at": (x, y, 0.5 * (low + high)), "power": SHARES["board"] * area, "colour": list(palette.linear(LIT_BOARD)), "half": half,
+               "way": (0.8 * fx, 0.8 * fy, -0.6)}
 
 
 def _windows(mesh, palette):

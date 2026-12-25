@@ -241,6 +241,11 @@ def vent(k, x, y, z, height=0.7):
     return (x - 0.1, x + 0.1, y - 0.1, y + 0.1)
 
 
+def beacon(k, x, y, z):
+    """The red light on the tip of anything tall, for aeroplanes."""
+    k.put(shapes.ellipsoid((x, y, z), (0.17, 0.17, 0.17), 6, 4), "bulb_red")
+
+
 def antenna(k, x, y, z, height=2.4):
     """A TV antenna: a mast with a few crossbars."""
     k.put(shapes.cylinder((x, y, z), 0.025, height, segments=5, caps=(None, "flat")), "steel")

@@ -65,6 +65,14 @@ class Kit:
         finally:
             self.pane = before
 
+    @contextmanager
+    def floodlit(self, foot, reach):
+        """What is built inside this block has lamps along its foot, at the height `foot`, that shine up it:
+        bright down there, gone `reach` metres higher. The light is baked into the model (kit/shade.py)."""
+        first = len(self.b.mesh.triangles)
+        yield
+        self.b.mesh.floods.append((first, len(self.b.mesh.triangles), foot, reach))
+
     def put(self, piece, swatch, **kw):
         with self.b.using(swatch=swatch):
             self.b.add(piece, **kw)
