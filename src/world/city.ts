@@ -52,11 +52,11 @@ export const FLOE_FIELD: Vector4Tuple = [-238, 96, 476, 84];
 const again = (floes: LanePlan['floes'], times: number): LanePlan['floes'] => Array.from({ length: times }, () => floes).flat();
 /** The lanes that they drift down in, from the quay to the far bank (npm run check:water). */
 export const FLOE_LANES: readonly LanePlan[] = [
-  { from: [236, 129.6], room: 0.6, floes: again([[3, 7.2], [4, 3.9], [4, 10.4], [3, 5.2], [3, 13], [4, 2.8], [4, 5.6], [3, 14], [3, 4.8], [4, 11]], 6) },
-  { from: [236, 134], room: 1.1, floes: again([[1, 8.8], [2, 5.2], [1, 15], [3, 4.2], [2, 11], [0, 6.8], [4, 13], [2, 6], [1, 11], [3, 9]], 5) },
-  { from: [236, 142], room: 1.1, floes: again([[0, 11], [3, 5], [1, 17], [2, 6], [4, 14], [1, 7], [3, 12]], 6) },
-  { from: [236, 151], room: 1.1, floes: again([[0, 9.2], [3, 4.4], [1, 12], [2, 6], [4, 13], [0, 8.8], [1, 6.8], [4, 3.6], [2, 12]], 5) },
-  { from: [236, 158], room: 0.6, floes: again([[3, 8], [4, 4], [2, 12], [4, 9], [3, 6], [4, 13]], 8) },
+  { from: [236, 130.4], room: 0.6, floes: again([[3, 7.2], [4, 3.9], [4, 10.4], [3, 5.2], [3, 13], [4, 2.8], [4, 5.6], [3, 14], [3, 4.8], [4, 11]], 6) },
+  { from: [236, 134.5], room: 1.1, floes: again([[1, 8.8], [2, 5.2], [1, 15], [3, 4.2], [2, 11], [0, 6.8], [4, 13], [2, 6], [1, 11], [3, 9]], 5) },
+  { from: [236, 140.5], room: 1.1, floes: again([[0, 11], [3, 5], [1, 17], [2, 6], [4, 14], [1, 7], [3, 12]], 6) },
+  { from: [236, 148], room: 1.1, floes: again([[0, 9.2], [3, 4.4], [1, 12], [2, 6], [4, 13], [0, 8.8], [1, 6.8], [4, 3.6], [2, 12]], 5) },
+  { from: [236, 155.5], room: 0.6, floes: again([[3, 8], [4, 4], [2, 12], [4, 9], [3, 6], [4, 13]], 8) },
 ];
 
 /** When the camera is higher than this (metres), nobody could tell what ice and wet road reflect. */

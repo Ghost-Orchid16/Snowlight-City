@@ -1,4 +1,4 @@
-// Check the river (look step 9) without a browser.
+// Check the river of the night table (look step 9) and that of the city (Phase 1) without a browser.
 //
 //   npm run check:water    every lane of ice floes leads out of the city; no floe ever touches another one,
 //                          a rock or a bank; and the floes are as wide as their models
@@ -11,12 +11,14 @@ import { ROOT } from './lib/vite-server.mjs';
 
 const problems = [];
 const vite = await createServer({ root: ROOT, logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true } });
-try {
-  const { FLOES, LANES, POND, RIVER, TABLE } = await vite.ssrLoadModule('/src/world/table.ts');
-  const { floeSpot, layFloes } = await vite.ssrLoadModule('/src/world/floes.ts');
-  const { Shore } = await vite.ssrLoadModule('/src/world/shore.ts');
+const load = (file) => vite.ssrLoadModule(`/src/world/${file}.ts`);
+
+/** `field`: where the floes come up and sink. `slowest`: seconds that one may take on its way. */
+async function check({ FLOES, LANES, RIVER, POND, field, slowest }) {
+  const { floeSpot, layFloes } = await load('floes');
+  const { Shore } = await load('shore');
   const shore = new Shore({ rivers: [RIVER], ponds: [POND] });
-  const floes = layFloes(shore, LANES, TABLE);
+  const floes = layFloes(shore, LANES, field);
   const wide = floes.map(({ model }) => FLOES[model][1]);
 
   // The drafts say how wide the models really are (`npm run draft`).
@@ -44,7 +46,7 @@ try {
   LANES.forEach((plan, n) => {
     const own = floes.findIndex((_, i) => i === LANES.slice(0, n).reduce((sum, { floes: f }) => sum + f.length, 0));
     const { points, seconds } = floes[own].lane;
-    if (seconds > 600) problems.push(`lane ${n}: a floe gets stuck in it`);
+    if (seconds > slowest) problems.push(`lane ${n}: a floe gets stuck in it`);
     const widest = Math.max(...plan.floes.map(([model]) => FLOES[model][1]));
     let bank = Infinity;
     let rock = Infinity;
@@ -71,6 +73,15 @@ try {
   }
   console.log(`closest: ${(100 * least).toFixed(0)} cm between ${when}`);
   if (least < 0) problems.push(`${when} touch`);
+}
+
+try {
+  const table = await load('table');
+  console.log('the night table');
+  await check({ ...table, field: table.TABLE, slowest: 600 });
+  const [city, land] = [await load('city'), await load('land')];
+  console.log('the city');
+  await check({ ...land, FLOES: city.FLOES, LANES: city.FLOE_LANES, field: city.FLOE_FIELD, slowest: 1800 });
 } finally {
   await vite.close();
 }

@@ -72,19 +72,19 @@ vec3 icePlates( vec2 p, float size ) {
   return vec3( rim * size, p + own * size );
 }
 
-// The arcs that skates have cut.
+// The arcs that skates have cut: long sweeps, hardly ever a whole ring.
 float iceSkates( vec2 p, float px ) {
   float sum = 0.0;
   for ( int i = 0; i < 10; i ++ ) {
     float f = float( i );
-    float cell = 2.1 + 0.42 * f, c = cos( 1.7 * f ), s = sin( 1.7 * f );
+    float cell = 3.4 + 0.9 * f, c = cos( 1.7 * f ), s = sin( 1.7 * f );
     vec2 q = mat2( c, s, - s, c ) * p / cell + 5.3 * f;
     vec2 id = floor( q );
     vec2 lot = vec2( surfHash( id + f ), surfHash( id + f + 11.1 ) );
-    float r = 0.18 + 0.28 * lot.x;
+    float r = 0.24 + 0.24 * lot.x;
     vec2 to = q - id - 0.5 - ( 0.5 - r ) * ( 2.0 * vec2( lot.y, fract( 7.0 * lot.x ) ) - 1.0 );
     float off = abs( length( to ) - r ) * cell;
-    float part = smoothstep( 0.0, 0.5, sin( atan( to.y, to.x ) + 6.2832 * lot.y ) + 0.25 );
+    float part = smoothstep( 0.0, 0.5, sin( atan( to.y, to.x ) + 6.2832 * lot.y ) - 0.45 );
     const float WIDE = 0.013;
     sum += part * WIDE / max( px, WIDE ) * ( 1.0 - smoothstep( 0.0, 1.4 * max( px, WIDE ), off ) );
   }
@@ -126,7 +126,7 @@ vec2 surfClimb = vec2( 0.0 );
     vec3 eye = normalize( cameraPosition - vSurfWorld );
     vec2 lean = - 0.75 * eye.xz / max( eye.y, 0.3 );
     // The snow on it: along the banks, and in drifts that the wind has drawn out.
-    vec4 blown = textureGrad( surfSheet, vec2( 0.30 * at.x + 0.11 * at.y, 0.13 * at.y - 0.08 * at.x ) + 0.17, 0.3 * dx + vec2( 0.04, 0.0 ), 0.3 * dy + vec2( 0.0, 0.03 ) ) - 0.5;
+    vec4 blown = textureGrad( surfSheet, vec2( 0.12 * at.x + 0.044 * at.y, 0.052 * at.y - 0.032 * at.x ) + 0.17, 0.12 * dx + vec2( 0.016, 0.0 ), 0.12 * dy + vec2( 0.0, 0.012 ) ) - 0.5;
     float bank = pond ? 1.0 - smoothstep( 0.1, 1.5, far + 2.6 * big.r + 0.8 * mid.r ) : 1.0 - 0.9 * smoothstep( 0.1, 0.34, blown.r + 0.5 * mid.r );
     float drifts = smoothstep( 0.1, 0.3, blown.r + 0.45 * big.g + 0.25 * mid.r ) * ( pond ? 1.0 - 0.7 * smoothstep( 1.4, 2.8, far ) : 1.0 );
     float deep = clamp( max( bank, drifts ) + 0.12 * mid.g * ( bank + drifts ), 0.0, 1.0 );

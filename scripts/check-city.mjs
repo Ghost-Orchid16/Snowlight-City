@@ -1,7 +1,8 @@
 // Check the map of the city (Phase 1) without a browser.
 //
 //   npm run check:city              every building fits its lot and stands on its own ground; nothing stands in
-//                                   a road, a crossing, a doorway, a path or another thing; the roads have no gaps
+//                                   a road, a crossing, a doorway, a path or another thing; the roads have no gaps;
+//                                   half an hour of traffic, in which nobody is run over or stands about for ever
 //   npm run check:city -- --map x.json   also write every thing with its real size, to draw a plan from
 //
 // Cloud-only: it runs the game's own TypeScript through Vite and measures the draft models (`npm run draft`).
@@ -186,6 +187,44 @@ try {
   const twice = count.filter(([, , n]) => n > 1);
   if (holes.length) problems.push(`${holes.length} places in the road without a road piece, such as ${holes[0].slice(0, 2).map((v) => v.toFixed(1))}`);
   if (twice.length > 4) problems.push(`${twice.length} places in the road with two road pieces, such as ${twice[0].slice(0, 2).map((v) => v.toFixed(1))}`);
+
+  // 6. Half an hour with as many cars and people as there can be (Quality: High).
+  const { Traffic } = await vite.ssrLoadModule('/src/world/traffic.ts');
+  const { Walkers } = await vite.ssrLoadModule('/src/world/walkers.ts');
+  const { PLOUGHS } = await vite.ssrLoadModule('/src/world/life.ts');
+  const { maxCars, maxPeople } = (await vite.ssrLoadModule('/src/config/quality.ts')).QUALITY_PRESETS.high;
+  const traffic = new Traffic(PLOUGHS, maxCars - PLOUGHS);
+  const walkers = new Walkers(traffic, maxPeople - people.length);
+  const STEP = 0.1;
+  const stands = new Map(); // for how long already
+  const longest = { car: 0, person: 0 };
+  const places = new Map();
+  for (let time = 0; time < 30 * 60; time += STEP) {
+    traffic.step(STEP);
+    walkers.step(STEP);
+    for (const [kind, movers] of [['car', traffic.cars], ['person', walkers.people]]) {
+      for (const one of movers) {
+        stands.set(one, one.speed < 0.1 ? (stands.get(one) ?? 0) + STEP : 0);
+        longest[kind] = Math.max(longest[kind], stands.get(one));
+        const [x, z] = places.get(one) ?? [one.x, one.z];
+        const far = Math.hypot(one.x - x, one.z - z);
+        if (far > (kind === 'car' ? 1.6 : 0.35)) problems.push(`${one.model} jumps ${far.toFixed(1)} m at ${x.toFixed(1)}, ${z.toFixed(1)} after ${time.toFixed(0)} s`);
+        places.set(one, [one.x, one.z]);
+      }
+    }
+    for (const car of traffic.cars) {
+      const [s, c] = [Math.sin(car.turn), Math.cos(car.turn)];
+      for (const { x, z, model } of walkers.people) {
+        const along = (x - car.x) * s + (z - car.z) * c;
+        const aside = Math.abs((z - car.z) * s - (x - car.x) * c);
+        if (along < car.front + 0.25 && along > -car.back - 0.25 && aside < 1.25) problems.push(`${car.model} runs over ${model} at ${x.toFixed(1)}, ${z.toFixed(1)} after ${time.toFixed(0)} s`);
+      }
+    }
+  }
+  if (traffic.cars.length !== maxCars || walkers.people.length !== maxPeople - people.length) problems.push(`only ${traffic.cars.length} cars and ${walkers.people.length} people are on their way`);
+  if (longest.car > 150) problems.push(`a car stands for ${longest.car.toFixed(0)} s`);
+  if (longest.person > 90) problems.push(`somebody stands for ${longest.person.toFixed(0)} s`);
+  console.log(`${traffic.cars.length} cars and ploughs and ${walkers.people.length} people on their way for half an hour; the longest waits: ${longest.car.toFixed(0)} s and ${longest.person.toFixed(0)} s`);
 
   const count2 = (test) => all.filter(({ model }) => test.test(model)).length;
   console.log(`${buildings.length} buildings (the nearest twins are ${nearest.toFixed(0)} m apart), ${count2(/^trees/)} trees and shrubs, ${count2(/streetlight|festoon_post/)} lamps, ${L.PARKED_SPOTS.length} parked cars, ${people.length} people standing, ${streets.length} street pieces and things, ${all.length} in all`);

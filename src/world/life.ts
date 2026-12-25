@@ -16,7 +16,7 @@ import { SnowMap } from './snowMap';
 import { signalAt, Traffic, type Car } from './traffic';
 import { Walkers } from './walkers';
 
-const PLOUGHS = 3;
+export const PLOUGHS = 3;
 /** The longest step that the city takes at once, in seconds. */
 const LONGEST = 0.1;
 const MOST_CARS = Math.max(...Object.values(QUALITY_PRESETS).map(({ maxCars }) => maxCars));
