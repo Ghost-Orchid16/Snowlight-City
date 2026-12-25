@@ -49,6 +49,9 @@ Updated at the end of every work session. Newest entries first.
 - **The pond's ice:** skates had cut rings into it that looked stamped, and its snow drifts repeated every 3 m.
 - **People who were run over,** cars that jumped, touched or waited for each other for ever: `check:city` now lets half an hour of full traffic pass and fails if any of this happens.
 - **A warning on every frame, but only on laptops:** most graphics chips allow a shader fewer textures than this machine does. `npm run shoot` now pretends to have a laptop's limits, and fails above them.
+- **Flicker on steep snowy roofs and on the river when the camera was turned:** six textures took a pixel for smaller than it is, on slopes and at angles where two numbers cancelled out. The same helper (`surfWider`) serves all of them now.
+- **Snowbanks looked like little tents,** and the moon's glitter on the river lay in neat rows. The banks are round heaps now, and the ripples bend.
+- **Moonbeams on High** drew pale streaks on the river when one looked from far above. They fade with the distance.
 
 ### Check results (25 Dec, cloud)
 
@@ -57,7 +60,7 @@ Updated at the end of every work session. Newest entries first.
 - **`npm run check:blender`:** 67 kit tests in 7 files passed. **`check:gaps`:** 288 models from up to 24 sides, no see-through holes. **`check:masks`** and **`check:textures`:** no problems.
 - **`npm run check:city`:** 140 buildings and about 1,700 things, none in another's way. In half an hour of full traffic (50 cars and ploughs, 103 people) nobody is run over, no car drives into another, and the longest waits are 105 s for a car and 35 s for a person.
 - **`npm run check:camera`:** 12 checks passed. **`check:water`:** no floe touches another one, a rock or a bank, in the city either.
-- **`npm run shoot`, 14 views, dev and production:** no errors or warnings in the console, 48 to 69 draw calls (limit: 300), 0.4 to 5.9 million triangles.
+- **`npm run shoot`, 14 views, dev and production:** no errors or warnings in the console, 34 (Low) to 69 (High) draw calls (limit: 300), 0.4 to 5.9 million triangles.
 
 ### Not verified, and honest notes
 

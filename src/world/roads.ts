@@ -83,7 +83,8 @@ void roadSurface( bool crossing, bool marking, vec2 dx, vec2 dy, vec2 ox, vec2 o
   }
   vec4 drift = textureGrad( surfSheet, world / 11.0, dx / 11.0, dy / 11.0 ) - 0.5;
   // Slush runs together: no lump of it is smaller than a hand.
-  vec4 lumps = textureGrad( surfSheet, world.yx / 2.3, ( dx.yx + vec2( 0.05, 0.0 ) ) / 2.3, ( dy.yx + vec2( 0.0, 0.05 ) ) / 2.3 ) - 0.5;
+  float wider = surfWider( dx, dy, 0.05, 1.0 );
+  vec4 lumps = textureGrad( surfSheet, world.yx / 2.3, dx.yx * wider / 2.3, dy.yx * wider / 2.3 ) - 0.5;
   float px = length( abs( dx ) + abs( dy ) );
   float close = 1.0 - smoothstep( 0.015, 0.03, px );
   vec4 crumbs = close > 0.0 ? close * ( textureGrad( surfSheet, world / 0.6, dx / 0.6, dy / 0.6 ) - 0.5 ) : vec4( 0.0 );
@@ -124,7 +125,8 @@ void roadSurface( bool crossing, bool marking, vec2 dx, vec2 dy, vec2 ox, vec2 o
   rough = mix( rough, mix( 0.55, 0.95, packed ), slush );
   surfWet = 0.45 * ( 1.0 - slush );
   // Here and there meltwater has run together and frozen: a dark smooth sheet with a white rim.
-  vec4 pools = textureGrad( surfSheet, world / 9.3 + 0.37, ( dx + vec2( 0.2, 0.0 ) ) / 9.3, ( dy + vec2( 0.0, 0.2 ) ) / 9.3 ) - 0.5;
+  wider = surfWider( dx, dy, 0.2, 1.0 );
+  vec4 pools = textureGrad( surfSheet, world / 9.3 + 0.37, dx * wider / 9.3, dy * wider / 9.3 ) - 0.5;
   float pool = pools.r - 0.25 * max( lie.x - 0.35, 0.0 ) - 0.19;
   #if CITY > 0
   pool -= 0.05 + 0.9 * max( lie.x - 0.5, 0.0 ) + 0.25 * map.a; // under deep snow there is none to be seen, and salt melts it

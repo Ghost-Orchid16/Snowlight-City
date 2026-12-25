@@ -146,7 +146,7 @@ void main() {
   // Between the lanes and beside them it has lain for a while; nobody drives where cars park.
   float across = abs( street.y );
   float deep = mix( 0.62, 0.95, smoothstep( 3.0, 3.9, across ) ) + 0.5 * wide.r + 0.35 * small.r;
-  float bank = smoothstep( 3.0, 3.6, across ) * ( 1.0 - smoothstep( 4.0, 5.2, across ) ) * smoothstep( 9.0, 12.0, street.z ) * clamp( 0.42 + 1.1 * wide.b + 0.8 * small.r, 0.0, 1.0 );
+  float bank = smoothstep( 3.0, 3.6, across ) * ( 1.0 - smoothstep( 4.0, 5.2, across ) ) * smoothstep( 9.0, 12.0, street.z ) * clamp( 0.42 + 1.1 * wide.r + 0.8 * small.r, 0.0, 1.0 );
   gl_FragColor = vec4( across < 6.0 || street.z < 6.0 ? clamp( deep, 0.0, 1.0 ) : 1.0, 0.0, bank, 0.0 );
 }`;
 

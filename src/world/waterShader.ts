@@ -103,8 +103,9 @@ vec2 surfClimb = vec2( 0.0 );
   shore.rg *= waterRuns;
   float far = shore.b;
   // Snow and ice have soft outlines: nothing in them is smaller than a hand (or a finger, in mid).
-  vec4 big = textureGrad( surfSheet, at / 7.0, ( dx + vec2( 0.2, 0.0 ) ) / 7.0, ( dy + vec2( 0.0, 0.2 ) ) / 7.0 ) - 0.5;
-  vec4 mid = textureGrad( surfSheet, at.yx / 1.9, ( dx.yx + vec2( 0.06, 0.0 ) ) / 1.9, ( dy.yx + vec2( 0.0, 0.06 ) ) / 1.9 ) - 0.5;
+  float hand = surfWider( dx, dy, 0.2, 1.0 ), finger = surfWider( dx, dy, 0.06, 1.0 );
+  vec4 big = textureGrad( surfSheet, at / 7.0, dx * hand / 7.0, dy * hand / 7.0 ) - 0.5;
+  vec4 mid = textureGrad( surfSheet, at.yx / 1.9, dx.yx * finger / 1.9, dy.yx * finger / 1.9 ) - 0.5;
   // Metres from the edge of the ice; below 0 is open water. A pond has none. A river's ice ends in broken
   // plates: whole ones belong to it or not, and water shows between the last of them.
   float edge = pond ? 9.0 : 1.2 + 2.3 * big.r + 0.3 * mid.r - far;
@@ -126,7 +127,7 @@ vec2 surfClimb = vec2( 0.0 );
     vec3 eye = normalize( cameraPosition - vSurfWorld );
     vec2 lean = - 0.75 * eye.xz / max( eye.y, 0.3 );
     // The snow on it: along the banks, and in drifts that the wind has drawn out.
-    vec4 blown = textureGrad( surfSheet, vec2( 0.12 * at.x + 0.044 * at.y, 0.052 * at.y - 0.032 * at.x ) + 0.17, 0.12 * dx + vec2( 0.016, 0.0 ), 0.12 * dy + vec2( 0.0, 0.012 ) ) - 0.5;
+    vec4 blown = textureGrad( surfSheet, vec2( 0.12 * at.x + 0.044 * at.y, 0.052 * at.y - 0.032 * at.x ) + 0.17, 0.12 * dx * hand, 0.12 * dy * hand ) - 0.5;
     float bank = pond ? 1.0 - smoothstep( 0.1, 1.5, far + 2.6 * big.r + 0.8 * mid.r ) : 1.0 - 0.9 * smoothstep( 0.1, 0.34, blown.r + 0.5 * mid.r );
     float drifts = smoothstep( 0.1, 0.3, blown.r + 0.45 * big.g + 0.25 * mid.r ) * ( pond ? 1.0 - 0.7 * smoothstep( 1.4, 2.8, far ) : 1.0 );
     float deep = clamp( max( bank, drifts ) + 0.12 * mid.g * ( bank + drifts ), 0.0, 1.0 );
@@ -161,11 +162,13 @@ vec2 surfClimb = vec2( 0.0 );
     float beat = cityTime / ${DRIFT.toFixed(1)} + 0.7 * big.b;
     float a = fract( beat ), b = fract( beat + 0.5 );
     vec2 shares = vec2( 1.0 - abs( 2.0 * a - 1.0 ), 1.0 - abs( 2.0 * b - 1.0 ) );
-    vec2 one = at - shore.rg * ( ${DRIFT.toFixed(1)} * ( a - 0.5 ) ), two = at - shore.rg * ( ${DRIFT.toFixed(1)} * ( b - 0.5 ) );
+    vec2 bent = at + 3.0 * textureLod( surfSheet, at / 23.0, 5.0 ).rb; // gently, over metres, or one would see that the ripples repeat
+    vec2 one = bent - shore.rg * ( ${DRIFT.toFixed(1)} * ( a - 0.5 ) ), two = bent - shore.rg * ( ${DRIFT.toFixed(1)} * ( b - 0.5 ) );
     vec2 jump = vec2( 0.37, 0.61 ) * floor( beat ), jump2 = vec2( 0.37, 0.61 ) * floor( beat + 0.5 ) + 0.5;
     float even = 1.0 / length( shares );
     // Ripples finer than a finger only make noise of what is mirrored.
-    vec2 rx = dx + vec2( 0.045, 0.0 ), ry = dy + vec2( 0.0, 0.045 );
+    float wider = surfWider( dx, dy, 0.045, 1.0 );
+    vec2 rx = dx * wider, ry = dy * wider;
     vec2 slope = shares.x * ( textureGrad( waterRipples, one / 3.3 + jump, rx / 3.3, ry / 3.3 ).rg - 0.5 ) + shares.y * ( textureGrad( waterRipples, two / 3.3 + jump2, rx / 3.3, ry / 3.3 ).rg - 0.5 );
     vec2 small = shares.x * ( textureGrad( waterRipples, one.yx / 1.1 + jump, rx.yx / 1.1, ry.yx / 1.1 ).gr - 0.5 ) + shares.y * ( textureGrad( waterRipples, two.yx / 1.1 + jump2, rx.yx / 1.1, ry.yx / 1.1 ).gr - 0.5 );
     float pace = length( shore.rg );

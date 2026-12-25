@@ -9,7 +9,8 @@
  * shines there. Neighbouring texels ask at different places, 4 by 4 of them; then it is smoothed, but never
  * across an edge. The result is one number: how many metres of bright haze there are in front of a pixel.
  *
- * Only the haze shows the beams. The ground under them is lit evenly: no spots wander over the snow.
+ * Only the haze shows the beams. The ground under them is lit evenly: no spots wander over the snow. From high above
+ * they would be mere streaks on the dark river, so they fade with the distance.
  */
 import { HalfFloatType, NearestFilter, RGFormat, ShaderMaterial, WebGLRenderTarget, type IUniform, type Texture, type WebGLRenderer } from 'three';
 import { drawFull } from '../core/fullScreen';
@@ -22,6 +23,8 @@ const THIN = 7;
 const TOP = 24;
 /** Metres from one gap in the clouds to the next, about. */
 const APART = 19;
+/** They are all there up to so many metres from the camera, and gone beyond. */
+const SEEN = [150, 300] as const;
 
 const LOOK = /* glsl */ `
 precision highp float;
@@ -47,7 +50,7 @@ void main() {
   float start = max( max( min( a, b ), 0.0 ), max( into.x, into.y ) ), end = min( min( max( a, b ), metres ), min( out_.x, out_.y ) );
   end = min( end, start + 110.0 / longer );
   float sum = 0.0;
-  if ( end > start ) {
+  if ( end > start && start * longer < ${SEEN[1].toFixed(1)} ) {
     ivec2 cell = ivec2( gl_FragCoord.xy ) & 3, size = textureSize( moonDepth, 0 );
     float first = ( float( ( cell.x * 5 + cell.y * 4 ) & 15 ) + 0.5 ) / 16.0, part = ( end - start ) / float( BEAM_LOOKS );
     for ( int i = 0; i < BEAM_LOOKS; i ++ ) {
@@ -75,7 +78,7 @@ void main() {
     float mid = mix( start, end, 0.6 );
     vec3 half_ = from + ray * mid;
     float haze = textureLod( surfSheet, ( half_.xz - vec2( 0.8, - 0.6 ) * 0.3 * nightMist.w ) / 83.0, 3.0 ).r + 0.5 * textureLod( surfSheet, half_.zx / 37.0, 2.5 ).b - 0.75;
-    sum *= part * longer * nightClear( longer * mid ) * beam * smoothstep( - 0.3, 0.26, haze ) * smoothstep( - 0.1, 0.16, rays );
+    sum *= part * longer * nightClear( longer * mid ) * ( 1.0 - smoothstep( ${SEEN[0].toFixed(1)}, ${SEEN[1].toFixed(1)}, longer * mid ) ) * beam * smoothstep( - 0.3, 0.26, haze ) * smoothstep( - 0.1, 0.16, rays );
   }
   gl_FragColor = vec4( sum, metres, 0.0, 1.0 );
 }`;

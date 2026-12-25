@@ -56,6 +56,11 @@ float surfNoise( vec2 p ) {
               mix( surfHash( i + vec2( 0.0, 1.0 ) ), surfHash( i + vec2( 1.0, 1.0 ) ), u.x ), u.y );
 }
 
+// How many times wider than a pixel to look at a picture, so that nothing in it is finer than so many metres (and pixels).
+float surfWider( vec2 dx, vec2 dy, float metres, float pixels ) {
+  return max( pixels, metres / max( max( length( dx ), length( dy ) ), 1e-4 ) );
+}
+
 // Tilt the normal by a relief. climb: how many metres it rises to the next pixel on the right and above.
 vec3 surfTilt( vec3 at, vec3 facing, vec2 climb, float faceDir ) {
   vec3 right = dFdx( at ), up = dFdy( at );

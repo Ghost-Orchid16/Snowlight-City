@@ -3,7 +3,7 @@
  * ripples, blue in the hollows and in the shade, fine grains up close, and crystals that flash now and
  * then as the view moves. All of it is mixed from the noise sheet (noise.ts).
  *
- * GLSL only. It needs `surfSheet`, surfHash() and the varyings of surfaces.ts.
+ * GLSL only. It needs `surfSheet`, surfHash(), surfWider() and the varyings of surfaces.ts.
  */
 
 /** What the light of the sky turns into on snow: snow in the shade is blue. */
@@ -20,8 +20,9 @@ float snowPx = 1.0; // metres to a pixel
 // A place on the snow: x how deep in a hollow (0 to 1), y how high (metres), z how light its grains are.
 vec3 snowLook( vec2 at, vec2 dx, vec2 dy ) {
   const mat2 WIND = mat2( 0.3, - 0.12, 0.09, 0.22 ); // the sheet lies askew, 3 to 4 metres wide: ripples across the wind
-  // Snow is soft: nothing in its drifts is smaller than a hand.
-  vec4 drift = textureGrad( surfSheet, WIND * at, WIND * ( dx + vec2( 0.09, 0.0 ) ), WIND * ( dy + vec2( 0.0, 0.09 ) ) ) - 0.5;
+  // Snow is soft: nothing in its drifts is smaller than a hand, nor than three pixels, or its light would jump from one to the next.
+  float wider = surfWider( dx, dy, 0.09, 3.0 );
+  vec4 drift = textureGrad( surfSheet, WIND * at, WIND * dx * wider, WIND * dy * wider ) - 0.5;
   float close = 1.0 - smoothstep( 0.012, 0.024, max( length( dx ), length( dy ) ) ); // metres to a pixel
   vec4 grain = close > 0.0 ? close * ( textureGrad( surfSheet, at * 1.7, dx * 1.7, dy * 1.7 ) - 0.5 ) : vec4( 0.0 );
   float height = 0.055 * drift.r + 0.02 * drift.b + 0.0018 * grain.r + 0.0006 * grain.g;
@@ -75,8 +76,8 @@ const vec2 surfClimb = vec2( 0.0 );
   if ( steep * ( 1.0 - side ) > 0.0 ) look += steep * ( 1.0 - side ) * snowLook( vSurfPos.xy, px.xy, py.xy );
   diffuseColor.rgb = snowPaint( look );
   surfHeight = look.y;
-  #if BANK > 0 // it has been on the road, and is dark at its foot
-  float bankUp = smoothstep( - 0.15, 0.25, vSurfWorld.y );
+  #if BANK > 0 // it has been on the road, and is dark at its foot, until snow has covered that
+  float bankUp = max( smoothstep( - 0.15, 0.25, vSurfWorld.y ), snowOnGround( vSurfWorld.xz ).r );
   diffuseColor.rgb *= mix( vec3( 0.62, 0.69, 0.78 ), vec3( 0.95, 0.97, 1.0 ), bankUp ) * ( 1.0 + 0.7 * ( textureLod( surfSheet, vSurfWorld.xz / 1.3, 1.0 ).r - 0.5 ) );
   #endif
   #if CITY > 0

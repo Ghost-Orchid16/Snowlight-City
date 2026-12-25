@@ -13,9 +13,9 @@ const HIDDEN = 0.03;
 
 export const BANK_PARS = /* glsl */ `
 #if BANK > 0
-// Metres. Ploughed snow lies in clods.
+// Metres. Ploughed snow lies in clods, none finer than the strip can show: single points would stick out of it.
 float bankHeight( vec2 at ) {
-  vec4 heaps = textureLod( surfSheet, at / 7.3, 1.0 ) - 0.5, clods = textureLod( surfSheet, at / 2.6, 1.0 ) - 0.5;
+  vec4 heaps = textureLod( surfSheet, at / 7.3, 3.5 ) - 0.5, clods = textureLod( surfSheet, at / 2.6, 5.0 ) - 0.5;
   float high = snowOnGround( at ).b;
   return smoothstep( 0.0, 1.0, high ) * ( 0.78 + 1.2 * heaps.r + 0.9 * clods.r );
 }
