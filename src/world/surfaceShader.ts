@@ -357,3 +357,18 @@ if ( surfMirror > 0.0 ) {
 }
 #endif
 `;
+
+/**
+ * What gives light itself: rooms behind glass, the globes of lamps, and bulbs (pattern "none" with a
+ * `glow`). A globe is brightest where it faces us; small bulbs shimmer slowly, each in its own time.
+ */
+export const SHINE = /* glsl */ `
+totalEmissiveRadiance += winShine;
+if ( surfKind == SURF_NONE && surfProps.g > 0.0 ) {
+  float glow = 2.55 * surfProps.g;
+  float front = abs( dot( normalize( vSurfNormal ), normalize( vSurfView ) ) );
+  vec2 one = floor( vSurfPos.xz * 7.0 ) + floor( vSurfPos.y * 7.0 ) * 1.7;
+  float shimmer = glow > 1.5 ? 0.8 + 0.2 * sin( cityTime * mix( 0.6, 1.5, surfHash( one ) ) + 6.2832 * surfHash( one + 4.7 ) ) : 1.0;
+  totalEmissiveRadiance += diffuseColor.rgb * ( 4.6 * glow * shimmer * mix( 0.45, 1.1, front ) * smoothstep( 0.0, 0.3, cityLit ) );
+}
+`;

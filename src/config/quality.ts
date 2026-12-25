@@ -19,6 +19,8 @@ export interface QualityPreset {
   readonly bloom: boolean;
   readonly tiltShift: boolean;
   readonly ambientOcclusion: boolean;
+  /** Lamps that a pixel looks at (src/world/lamps.ts), times four. From 2 on they also glint in what is wet. */
+  readonly lamps: 1 | 2 | 3;
   /** Relief under the textures (src/world/surfaces.ts): 0 textures only, 1 bump + simple parallax, 2 steep parallax. */
   readonly relief: 0 | 1 | 2;
   /** Falling snowflakes across all parallax layers. */
@@ -39,6 +41,7 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     bloom: true,
     tiltShift: false,
     ambientOcclusion: false,
+    lamps: 1,
     relief: 0,
     snowflakes: 1500,
     snowMaskSize: 512,
@@ -54,6 +57,7 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     bloom: true,
     tiltShift: true,
     ambientOcclusion: false,
+    lamps: 2,
     relief: 1,
     snowflakes: 4000,
     snowMaskSize: 1024,
@@ -69,6 +73,7 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     bloom: true,
     tiltShift: true,
     ambientOcclusion: true,
+    lamps: 3,
     relief: 2,
     snowflakes: 7000,
     snowMaskSize: 2048,

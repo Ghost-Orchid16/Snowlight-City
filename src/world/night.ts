@@ -20,9 +20,9 @@ const uniforms = {
   nightMist: { value: new Vector4(0, 1 / 2.6, 0.018, 0) },
   /** The far haze: where it begins, and one over how far it takes to swallow things (metres). */
   nightFar: { value: new Vector4(1e6, 1 / 120, 0, 0) },
-  nightHaze: { value: new Color(0.045, 0.078, 0.165) },
-  nightLow: { value: new Color(0.03, 0.052, 0.125) },
-  nightHigh: { value: new Color(0.006, 0.011, 0.034) },
+  nightHaze: { value: new Color(0.0155, 0.0255, 0.0515) },
+  nightLow: { value: new Color(0.0092, 0.0146, 0.0318) },
+  nightHigh: { value: new Color(0.0026, 0.0041, 0.0098) },
   nightMoon: { value: MOON_WAY },
 };
 
@@ -105,9 +105,9 @@ export class Night {
   constructor(scene: Scene) {
     uniforms.surfSheet.value = noiseSheet();
     setSwitches({ NIGHT: 1 });
-    this.moon = new Moon(new DirectionalLight(new Color(0.63, 0.77, 1), 2.8), MOON_WAY);
+    this.moon = new Moon(new DirectionalLight(new Color(0.58, 0.75, 1), 1.12), MOON_WAY);
     scene.add(this.moon.light, this.moon.light.target);
-    scene.add(new HemisphereLight(new Color(0.4, 0.58, 1), new Color(0.2, 0.27, 0.48), 0.42));
+    scene.add(new HemisphereLight(new Color(0.36, 0.56, 1), new Color(0.2, 0.27, 0.48), 0.2));
     scene.add(backdrop());
     scene.background = null;
     scene.fog = null;
@@ -120,6 +120,6 @@ export class Night {
   /** `focus`: how far away the place is that the camera looks at. `elapsed`: seconds. */
   update(focus: number, elapsed: number): void {
     uniforms.nightFar.value.set(focus * 1.05 + 6, 1 / (40 + 0.9 * focus), 0, 0);
-    uniforms.nightMist.value.w = (elapsed * 0.35) % 1457; // both of its pictures come round together (47 times 31 metres)
+    uniforms.nightMist.value.w = (elapsed * 0.35) % 7285; // both of its pictures come round together (5 times 47 times 31 metres)
   }
 }

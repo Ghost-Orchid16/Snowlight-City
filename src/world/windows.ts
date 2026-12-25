@@ -11,10 +11,16 @@
  *   edges are smoothed over one pixel, and fine patterns turn into plain tones from afar.
  * - Pictures (lace, candles, cakes, toys) come from the mask sheet, coloured from the palette.
  *
- * Nothing glows yet: the light in the rooms comes with look step 12.
+ * - The light in the rooms (look step 12): most windows are lit, which ones follows from the seed by the
+ *   rule that the kit uses too (blender/kit/shade.py). A lamp hangs in every room, so walls are brighter
+ *   near it. Curtains and blinds let some of its light through, plants and cats stand dark against it,
+ *   goods in a shop are lit from the front, and candles and paper stars glow by themselves. In a few of
+ *   the dark rooms somebody watches television.
  */
-import { DataTexture, FloatType, NearestFilter, RGBAFormat } from 'three';
+import { Color, DataTexture, FloatType, NearestFilter, RGBAFormat } from 'three';
 import layout from '../../blender/masks.json';
+import paletteJson from '../../blender/palette.json';
+import { CITY_PARS } from './lamps';
 import { swatchColor } from './palette';
 
 const PICTURES = Object.entries(layout.tiles).flatMap(([name, tile]) => ('metres' in tile ? [{ name, tile }] : []));
@@ -36,6 +42,13 @@ const BASICS = {
 const FABRICS = PICTURES.length;
 const STAINED = FABRICS + 1;
 const ROOM = FABRICS + 2;
+const LIGHTS = FABRICS + 3;
+
+const { light: LIGHT, lit: LIT, swatches: SURFACES } = paletteJson.surfaces as unknown as {
+  readonly light: Record<string, string>;
+  readonly lit: Record<string, number>;
+  readonly swatches: Record<string, { readonly glow?: number }>;
+};
 
 /** How a glass swatch is stored in the surface-properties texture: what is behind it, and which goods or cloth. */
 export function glassCode(behind = 'plain', goods?: string, cloth?: string): [number, number] {
@@ -47,15 +60,19 @@ export function glassCode(behind = 'plain', goods?: string, cloth?: string): [nu
 
 let table: DataTexture | null = null;
 
-/** One row per picture (its rectangle on the sheet, its width in metres, its three colours), then fabrics, stained glass and room colours. */
+/**
+ * One row per picture (its rectangle on the sheet, its width in metres, its three colours; alpha: this one
+ * glows), then fabrics, stained glass, room colours, and the light behind each kind of window (alpha: how
+ * many of them are lit).
+ */
 export function windowTable(): DataTexture {
   if (table) return table;
   const basics = Object.values(BASICS);
-  const width = Math.max(5, layout.fabrics.length, layout.stained.length, basics.length);
-  const data = new Float32Array(width * (ROOM + 1) * 4);
+  const width = Math.max(5, layout.fabrics.length, layout.stained.length, basics.length, BEHIND.length);
+  const data = new Float32Array(width * (LIGHTS + 1) * 4);
   const put = (row: number, column: number, values: readonly number[]): void => data.set(values, 4 * (row * width + column));
   const colours = (row: number, first: number, names: readonly string[]): void =>
-    names.forEach((name, i) => put(row, first + i, swatchColor(name).toArray()));
+    names.forEach((name, i) => put(row, first + i, [...swatchColor(name).toArray(), SURFACES[name]?.glow ? 1 : 0]));
   PICTURES.forEach(({ tile }, row) => {
     put(row, 0, tile.at.map((texels) => texels / layout.size));
     put(row, 1, [tile.metres]);
@@ -64,7 +81,8 @@ export function windowTable(): DataTexture {
   colours(FABRICS, 0, layout.fabrics);
   colours(STAINED, 0, layout.stained);
   colours(ROOM, 0, basics);
-  table = new DataTexture(data, width, ROOM + 1, RGBAFormat, FloatType);
+  BEHIND.forEach((kind, i) => put(LIGHTS, i, [...new Color(LIGHT[kind]).toArray(), LIT[kind] ?? 0]));
+  table = new DataTexture(data, width, LIGHTS + 1, RGBAFormat, FloatType);
   table.name = 'WindowTable';
   table.magFilter = NearestFilter;
   table.minFilter = NearestFilter;
@@ -78,6 +96,7 @@ const NAMES = [
   `#define WIN_FABRIC_COUNT ${layout.fabrics.length.toFixed(1)}`,
   `#define WIN_STAINED ${STAINED}`,
   ...Object.keys(BASICS).map((name, column) => `#define WIN_${name} winData( ${ROOM}, ${column} ).rgb`),
+  `#define WIN_LIGHTS ${LIGHTS}`,
   `#define WIN_SHEET ${layout.size.toFixed(1)}`,
 ].join('\n');
 
@@ -94,9 +113,10 @@ if ( _window.x > 0.5 ) {
 }
 `;
 
-/** Declarations for the palette shader. It needs surfHash(), `surfKind`, the noise sheet and the defines of surfaces.ts, and the colours of snow.ts. */
+/** Declarations for the palette shader. It needs surfHash(), `surfKind`, the noise sheet, the colours of snow.ts, and `cityLit` and `cityTime` of lamps.ts. */
 export const WINDOW_PARS = /* glsl */ `
 ${NAMES}
+${CITY_PARS}
 uniform sampler2D winMask;
 uniform sampler2D winTable;
 varying vec4 vWindow;
@@ -105,8 +125,13 @@ varying vec4 vWindow;
 // slants into the room (metres sideways and up per metre inwards), and the size of a pixel.
 vec2 winAt, winSize, winSlope, winDx, winDy, winPx;
 float winSeed, winFine;
-vec3 winSum;
+vec3 winSum; // what the street's light falls on
+vec3 winGlow; // what the room's lamp shines on or through
+vec3 winOwn; // what glows by itself
+vec3 winShine = vec3( 0.0 ); // the light that comes out in the end
 float winLeft; // how much of the view is still open
+float winThrough; // how much of the room's light the next layer gives off towards the street
+vec4 winLampAt; // where in the room the lamp is, and how sharply its light falls off
 
 float winRand( float n ) { return surfHash( vec2( winSeed + 0.13, n * 17.31 + 0.71 ) ); }
 vec4 winData( int row, int column ) { return texelFetch( winTable, ivec2( column, row ), 0 ); }
@@ -117,7 +142,21 @@ float winWithin( float v, float lo, float hi, float px ) { return clamp( ( v - l
 
 void winAdd( vec3 colour, float cover ) {
   winSum += colour * ( cover * winLeft );
+  winGlow += colour * ( cover * winLeft * winThrough );
   winLeft *= 1.0 - cover;
+}
+
+// How much of the lamp's light gets to a place in the room.
+float winLampOn( vec3 at ) {
+  vec3 to = at - winLampAt.xyz;
+  return 1.45 / ( 1.0 + winLampAt.w * dot( to, to ) );
+}
+
+// The end of the view: a wall, floor or ceiling. day: how much of the street's light falls on it.
+void winEnd( vec3 colour, float day, vec4 hit ) {
+  winSum += colour * ( day * winLeft );
+  winGlow += colour * ( winLampOn( hit.xyz ) * winLeft );
+  winLeft = 0.0;
 }
 
 vec3 winFabric( float n ) { // two in five are cream or white
@@ -135,7 +174,9 @@ void winPicture( int row, vec2 q, float size, float light ) {
   vec4 t = textureGrad( winMask, rect.xy + vec2( q.x, tall - q.y ) * scale, winDx * k, winDy * k );
   float texels = WIN_SHEET * scale * max( length( winDx ), length( winDy ) );
   float cover = clamp( ( t.g - 0.5 ) * clamp( 3.0 / texels, 1.0, 9.0 ) + 0.5, 0.0, 1.0 );
-  vec3 colour = mix( mix( winData( row, 2 ).rgb, winData( row, 3 ).rgb, t.r ), winData( row, 4 ).rgb, t.b );
+  vec4 last = winData( row, 4 );
+  vec3 colour = mix( mix( winData( row, 2 ).rgb, winData( row, 3 ).rgb, t.r ), last.rgb, t.b );
+  winOwn += colour * ( last.a * t.b * t.a * cover * winLeft );
   winAdd( colour * ( t.a * 1.4 * light ), cover );
 }
 
@@ -149,7 +190,9 @@ void winLace( vec2 q, float top, float light ) {
   float thread = 0.0;
   if ( q.y > 0.0 ) thread = textureGrad( winMask, rect.xy + vec2( texel.x, 128.0 - texel.y ) / WIN_SHEET, winDx * scale, winDy * scale ).g;
   float gather = 0.86 + 0.14 * cos( q.x * 58.0 ) * winFine;
+  winThrough = 0.2;
   winAdd( WIN_BRASS * 0.8, winY( 0.012 - abs( q.y - top ) ) );
+  winThrough = 0.72 * winLampOn( vec3( q, 0.4 ) );
   winAdd( WIN_WHITE * gather * light, winY( top - q.y ) * mix( 0.3, 0.95, thread ) );
 }
 
@@ -168,6 +211,7 @@ void winDrapes( vec2 q, vec3 cloth, float tied, float open, float light ) {
   colour = mix( colour, mix( cloth, WIN_CREAM, 0.7 ), step( 0.93, s ) * winFine * step( 0.5, winRand( 22.0 ) ) ); // a trimmed edge
   float tie = tied * winY( 0.022 - abs( q.y - ( 0.38 + 0.03 * s ) * winSize.y ) );
   colour = mix( colour, WIN_BRASS * 0.8, tie );
+  winThrough = 0.85 * winLampOn( vec3( q, 0.4 ) ) * ( 1.0 - 0.7 * tie );
   winAdd( colour * light, winX( ( reach - aside ) * middle ) );
 }
 
@@ -176,6 +220,7 @@ void winBlind( vec3 colour, float foot, float slats ) {
   vec2 q = winLayer( 0.03 );
   float slat = mix( 0.8, 0.58 + 0.46 * fract( q.y / 0.055 ), winFine );
   float shade = mix( 0.93, slat, slats );
+  winThrough = 0.95 * winLampOn( vec3( q, 0.5 ) );
   shade = mix( shade, 0.62, winY( 0.012 - abs( q.y - foot - 0.03 ) ) * winFine );
   if ( slats < 0.5 ) {
     float ring = abs( length( q - vec2( 0.5 * winSize.x, foot - 0.045 ) ) - 0.02 );
@@ -190,6 +235,7 @@ void winBlind( vec3 colour, float foot, float slats ) {
 // The window board, seen from above, up to deep metres behind the glass.
 void winBoard( float deep ) {
   if ( winSlope.y > - 0.01 ) return;
+  winThrough = 0.6;
   winAdd( WIN_WHITE * 0.72, clamp( ( - winSlope.y * deep - winAt.y ) / winPx.y + 0.5, 0.0, 1.0 ) );
 }
 
@@ -200,12 +246,15 @@ void winOrnament() {
   if ( r < 0.2 ) {
     float size = min( 0.6, 0.62 * winSize.x );
     float top = winSize.y - 0.2 * ( winSize.y - size );
+    winThrough = 0.2;
     winAdd( WIN_LEAD, winX( 0.004 - abs( q.x - 0.5 * winSize.x ) ) * step( top - 0.02 * size, q.y ) );
+    winThrough = 1.0;
     winPicture( PIC_PAPER_STAR, q - vec2( 0.5 * ( winSize.x - size ), top - size ), size, 1.0 );
     return;
   }
   int row = r < 0.46 ? PIC_CANDLE : ( r < 0.62 ? PIC_POINSETTIA : ( r < 0.78 ? PIC_LITTLE_TREE : ( r < 0.9 ? PIC_LAMP : PIC_CAT ) ) );
   float size = min( winData( row, 1 ).x, 0.8 * winSize.x );
+  winThrough = 0.28; // it stands against the light
   float place = row == PIC_CANDLE ? 0.5 : mix( 0.12, 0.88, winRand( 6.0 ) );
   winPicture( row, q - vec2( place * ( winSize.x - size ), 0.0 ), size, 0.96 );
 }
@@ -225,7 +274,7 @@ float winDeeper() { return winPx.y / max( - winSlope.y, 0.2 ); } // the size of 
 void winPlain() {
   if ( winSize.y > 0.75 && winRand( 1.0 ) < 0.45 ) winLace( winLayer( 0.03 ), winSize.y * 0.97, 0.85 );
   vec4 hit = winRoom( 1.0, 0.5, 0.8, 2.5 );
-  winAdd( ( hit.w > 1.5 && hit.w < 2.5 ? WIN_WOOD * 1.2 : WIN_CREAM ) * ( 0.2 / ( 1.0 + 0.8 * hit.z ) ), 1.0 );
+  winEnd( hit.w > 1.5 && hit.w < 2.5 ? WIN_WOOD * 1.2 : WIN_CREAM, 0.2 / ( 1.0 + 0.8 * hit.z ), hit );
 }
 
 void winHome() {
@@ -245,6 +294,7 @@ void winHome() {
     if ( ! small && winRand( 11.0 ) < 0.4 ) { // a gathered valance along the top
       float hem = winSize.y - 0.2 - 0.05 * abs( sin( q.x * 3.1416 / 0.26 ) );
       float fold = 0.84 + 0.16 * cos( q.x * 6.2832 / 0.065 ) * winFine;
+      winThrough = 0.8;
       winAdd( cloth * ( 0.72 * fold ), winY( q.y - hem ) );
     }
     float tied = step( style, 0.36 );
@@ -263,7 +313,7 @@ void winHome() {
     colour = mix( colour, WIN_WOOD, winX( 0.36 - f.x ) * winY( 0.27 - f.y ) );
     colour = mix( colour, winFabric( 15.0 ), winX( 0.31 - f.x ) * winY( 0.22 - f.y ) );
   }
-  winAdd( colour * ( 0.3 / ( 1.0 + 0.7 * hit.z ) ), 1.0 );
+  winEnd( colour, 0.3 / ( 1.0 + 0.7 * hit.z ), hit );
 }
 
 void winOffice() {
@@ -277,6 +327,7 @@ void winOffice() {
     float paper = winWithin( along, 0.95, 1.17, winPx.x ) * winWithin( d, 0.45, 0.75, px );
     float screen = winWithin( along, 0.3, 0.82, winPx.x ) * winWithin( d, 0.55, 0.66, px );
     vec3 desk = mix( mix( WIN_WOOD * 1.7, WIN_WHITE, paper ), WIN_LEAD, screen );
+    winThrough = 1.6;
     winAdd( desk * 0.4, winWithin( along, 0.1, 1.6, winPx.x ) * winWithin( d, 0.3, 0.98, px ) );
   }
   vec4 hit = winRoom( 0.95, 0.15, 4.0, 5.0 );
@@ -285,7 +336,7 @@ void winOffice() {
     float panel = winWithin( mod( hit.x, 1.5 ), 0.2, 0.8, winPx.x ) * winWithin( mod( hit.z, 1.2 ), 0.3, 0.6, winPx.y / max( winSlope.y, 0.2 ) );
     colour = mix( colour, WIN_WHITE * 2.4, panel );
   }
-  winAdd( colour * ( 0.26 / ( 1.0 + 0.35 * hit.z ) ), 1.0 );
+  winEnd( colour, 0.26 / ( 1.0 + 0.35 * hit.z ), hit );
 }
 
 // A row of lamps with round shades on cords, one per cell metres, their lower rims at y.
@@ -295,8 +346,11 @@ void winPendants( vec2 q, float cell, float y, float size, vec3 shade ) {
   q.x = mod( q.x, 2.0 * x );
   vec2 p = ( q - vec2( x, y ) ) / size;
   float dome = min( 1.0 - length( p * vec2( 1.0, 1.25 ) ), p.y ) * size;
+  winThrough = 0.5;
   winAdd( shade * ( 0.75 + 0.35 * ( 1.0 - abs( p.x ) ) ), winX( dome ) );
+  winThrough = 5.0;
   winAdd( WIN_LAMP, winX( 0.24 * size - length( q - vec2( x, y - 0.03 * size ) ) ) );
+  winThrough = 0.2;
   winAdd( WIN_LEAD, winX( 0.006 - abs( q.x - x ) ) * step( y, q.y ) );
 }
 
@@ -307,7 +361,9 @@ void winCafe( int cloth ) {
   vec2 q = winLayer( 0.12 );
   vec2 check = clamp( ( abs( fract( q / 0.15 ) - 0.5 ) - 0.25 ) * 0.15 / winPx + 0.5, 0.0, 1.0 );
   float fold = 0.88 + 0.12 * cos( q.x * 39.0 ) * winFine;
+  winThrough = 0.3;
   winAdd( WIN_BRASS * 0.85, winY( 0.013 - abs( q.y - top ) ) );
+  winThrough = 0.75;
   winAdd( mix( WIN_CREAM, winData( WIN_FABRICS, cloth ).rgb, 0.5 * mix( 1.0, check.x + check.y, winFine ) ) * ( 0.85 * fold ), winY( top - q.y ) );
   winPendants( winLayer( 0.55 ), 1.1, winSize.y * 0.74, 0.2, cloth == 4 ? WIN_RED : WIN_SHADE );
   if ( winSlope.y < - 0.05 ) { // round tables with a white cloth
@@ -315,12 +371,14 @@ void winCafe( int cloth ) {
     vec2 at = vec2( mod( winAt.x + winSlope.x * d, 1.5 ) - 0.75, d - 0.85 );
     float px = max( winPx.x, winDeeper() );
     float r = length( at );
+    winThrough = 3.0;
     winAdd( WIN_LAMP, clamp( ( 0.05 - r ) / px + 0.5, 0.0, 1.0 ) );
+    winThrough = 1.7;
     winAdd( WIN_WHITE * 0.55, clamp( ( 0.38 - r ) / px + 0.5, 0.0, 1.0 ) );
   }
   vec4 hit = winRoom( 0.55, 0.6, 2.0, 4.0 );
   vec3 colour = hit.w > 1.5 && hit.w < 2.5 ? WIN_WOOD * 1.6 : mix( WIN_CREAM, WIN_WOOD * 2.4, winY( 0.5 * winSize.y - hit.y ) );
-  winAdd( colour * ( 0.42 / ( 1.0 + 0.35 * hit.z ) ), 1.0 );
+  winEnd( colour, 0.42 / ( 1.0 + 0.35 * hit.z ), hit );
 }
 
 void winHall() {
@@ -335,7 +393,7 @@ void winHall() {
   } else if ( hit.w < 0.5 ) {
     colour *= 0.75 + 0.25 * winWithin( mod( hit.x, 1.7 ), 0.3, 1.4, winPx.x ); // pilasters
   }
-  winAdd( colour * ( 0.3 / ( 1.0 + 0.25 * hit.z ) ), 1.0 );
+  winEnd( colour, 0.3 / ( 1.0 + 0.25 * hit.z ), hit );
 }
 
 void winStained() {
@@ -376,7 +434,8 @@ void winStained() {
     }
   }
   float line = clamp( ( 0.011 - lead ) / px + 0.5, 0.0, 1.0 ) * ( 1.0 - smoothstep( 0.02, 0.09, px ) );
-  winAdd( mix( colour * 0.8, WIN_LEAD * 0.6, line ), 1.0 );
+  winThrough = 2.6 * winLampOn( vec3( winAt, 0.6 ) );
+  winAdd( mix( colour * 0.8, WIN_LEAD * 0.12, line ), 1.0 );
 }
 
 // A row of pictures side by side, every other one or so mirrored.
@@ -389,16 +448,20 @@ void winShop( int goods ) {
   float swags = max( 1.0, floor( winSize.x / 1.5 + 0.5 ) );
   float wide = winSize.x / swags;
   vec2 q = winLayer( 0.05 );
+  winThrough = 0.45;
   winPicture( PIC_SWAG, vec2( mod( q.x, wide ), q.y - winSize.y + 0.44 * wide ), wide, 1.0 );
   float side = winRand( 3.0 ) < 0.5 ? 0.27 : 0.73;
   float star = min( 0.5, 0.36 * winSize.x );
   q = winLayer( 0.24 );
+  winThrough = 0.2;
   winAdd( WIN_LEAD, winX( 0.004 - abs( q.x - side * winSize.x ) ) * step( 0.62 * winSize.y + 0.96 * star, q.y ) );
+  winThrough = 1.0;
   winPicture( PIC_PAPER_STAR, q - vec2( side * winSize.x - 0.5 * star, 0.62 * winSize.y ), star, 0.95 );
   // Two rows of goods on a stepped stand under a white cloth, in front of a panel.
   float rows = max( 1.0, floor( winSize.x / 1.35 + 0.5 ) );
   float size = winSize.x / rows;
   q = winLayer( 0.36 );
+  winThrough = 1.0 + 0.5 * smoothstep( 0.2, 1.2, q.y ); // small lamps over the display
   winPicture( goods, vec2( winTile( q.x, size, 30.0 ), q.y - 0.06 ), size, 0.95 );
   vec3 cloth = WIN_WHITE * 0.72;
   if ( winSlope.y < - 0.01 ) winAdd( cloth, clamp( ( - winSlope.y * 0.52 - winAt.y + 0.06 ) / winPx.y + 0.5, 0.0, 1.0 ) );
@@ -413,7 +476,7 @@ void winShop( int goods ) {
   const int PANELS[5] = int[5]( 5, 7, 11, 4, 0 ); // bakery sage, toys blue, books camel, jars teal, flowers cream
   winAdd( winData( WIN_FABRICS, PANELS[ clamp( goods - PIC_GOODS_BAKERY, 0, 4 ) ] ).rgb * ( 0.6 * boards ), winY( min( 1.62, 0.8 * winSize.y + 0.3 ) - q.y ) );
   vec4 hit = winRoom( 0.6, 0.7, 2.0, 5.0 );
-  winAdd( WIN_CREAM * ( 0.3 / ( 1.0 + 0.35 * hit.z ) ), 1.0 );
+  winEnd( WIN_CREAM, 0.3 / ( 1.0 + 0.35 * hit.z ), hit );
 }
 
 // Frost on the outside of the pane, thick in its lower corners and along its foot and thinning out from
@@ -452,9 +515,27 @@ vec3 winLook( vec4 props, vec2 a, vec2 b, vec3 posX, vec3 posY ) {
     winSlope = - vec2( dot( view, right ), dot( view, up ) ) / max( facing, 0.2 );
   #endif
   winSeed = floor( vWindow.y );
-  winSum = vec3( 0.0 );
+  winSum = winGlow = winOwn = vec3( 0.0 );
   winLeft = 1.0;
+  winThrough = 1.0;
   int behind = int( floor( props.g * 255.0 / 16.0 + 0.5 ) ), choice = int( floor( props.b * 255.0 / 8.0 + 0.5 ) );
+  // The lamp in the room: off for some, and in some of those a television flickers.
+  vec4 light = winData( WIN_LIGHTS, behind );
+  float turn = clamp( ( cityLit - 0.9 * winRand( 50.0 ) ) * 10.0, 0.0, 1.0 ); // the city's lights go on one by one
+  bool on = mod( winSeed * 37.0, 101.0 ) < light.a * 101.0;
+  bool cosy = behind < 2; // homes: a lamp somewhere in the room; elsewhere the light is even
+  winLampAt = vec4( winSize.x * mix( 0.5, cosy ? mix( 0.1, 0.9, winRand( 52.0 ) ) : 0.5, 0.8 ), winSize.y * ( cosy ? 0.78 : 1.05 ), cosy ? 1.1 : 1.6, cosy ? 0.42 : 0.12 );
+  vec3 lamp = light.rgb * mix( vec3( 1.06, 0.92, 0.74 ), vec3( 0.97, 1.04, 1.16 ), winRand( 53.0 ) ) * ( ( cosy ? 1.5 : 2.0 ) * mix( 0.6, 1.25, winRand( 54.0 ) ) );
+  if ( ! on ) {
+    lamp = vec3( 0.0 );
+    if ( behind == 0 && winRand( 51.0 ) < 0.28 ) {
+      float beat = cityTime * 1.6 + 97.0 * winRand( 55.0 ), k = floor( beat ); // a new picture less than twice a second
+      float bright = mix( surfHash( vec2( k, winSeed ) ), surfHash( vec2( k + 1.0, winSeed ) ), smoothstep( 0.6, 1.0, beat - k ) );
+      lamp = mix( vec3( 0.2, 0.36, 0.75 ), vec3( 0.42, 0.52, 0.72 ), bright ) * mix( 0.5, 1.1, bright );
+      winLampAt = vec4( winRand( 52.0 ) < 0.5 ? 0.0 : winSize.x, 0.3 * winSize.y, 1.2, 0.5 );
+    }
+  }
+  lamp *= turn;
   if ( behind == 0 ) winHome();
   else if ( behind == 2 ) winOffice();
   else if ( behind == 3 ) winCafe( choice );
@@ -465,12 +546,17 @@ vec3 winLook( vec4 props, vec2 a, vec2 b, vec3 posX, vec3 posY ) {
   // The reveal shades the edges, and the glass mirrors a little sky, more of it at a flat angle.
   float rim = min( min( winAt.x, winSize.x - winAt.x ), winSize.y - winAt.y );
   vec3 look = winSum * mix( 0.62, 1.0, smoothstep( 0.0, 0.14, rim ) );
-  look = mix( look, WIN_NIGHT, 0.05 + 0.5 * pow( 1.0 - facing, 4.0 ) );
-  return behind == 5 ? look : mix( look, 0.9 * mix( snowHollow, snowColour, 0.6 ), winFrost( behind == 0 || behind == 1 ? 0.5 : 0.28 ) );
+  float sky = 0.05 + 0.5 * pow( 1.0 - facing, 4.0 );
+  look = mix( look, WIN_NIGHT, sky );
+  winShine = ( winGlow * lamp + winOwn * ( 3.2 * turn ) ) * ( mix( 0.6, 1.0, smoothstep( 0.0, 0.14, rim ) ) * ( 1.0 - sky ) );
+  if ( behind == 5 ) return look;
+  float frost = winFrost( cosy ? 0.5 : 0.28 );
+  winShine = mix( winShine, 0.36 * lamp + 0.3 * winShine, frost ); // ice on the pane lights up all over
+  return mix( look, 0.9 * mix( snowHollow, snowColour, 0.6 ), frost );
 }
 `;
 
-/** Runs after the palette colour is read. Derivatives are taken outside the branch, as GLSL asks. */
+/** Runs after the palette colour is read, and sets `winShine`. Derivatives are taken outside the branch, as GLSL asks. */
 export const WINDOW_MAP = /* glsl */ `
 {
   vec3 posX = dFdx( vSurfPos ), posY = dFdy( vSurfPos );

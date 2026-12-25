@@ -20,7 +20,10 @@
  *   ?flat                    plain colours: no relief or textures (to compare with look steps 2 and 5)
  *   ?shade                   only the shade and window light that the kit has stored in the models (look step 7)
  *   ?contact                 only the fine contact shade that High adds (night views)
- *   ?off=shade               leave a look step out, for pictures with and without it
+ *   ?lit=0.5                 how much of the city's own light is on (0 to 1), at night
+ *   ?off=shade,lights        leave parts of the look out, for pictures with and without them: shade, contact,
+ *                            lights, bloom, tilt
+ *   ?shoot&t=20              for scripts/shoot.mjs: draw one moment (in seconds), then stop
  */
 import './ui/fonts.css';
 import './ui/base.css';
@@ -47,12 +50,14 @@ import { Renderer, type FrameStats } from './core/renderer';
 import { GameClock } from './core/time';
 import { OVERVIEW_ROWS, detailBox, fitCamera, labelItems, layoutRow, layoutRows, parseCatalogueView } from './world/catalogue';
 import { applyClay, STUDIO_FLOOR, studioBackdrop, studioLights } from './world/clay';
+import { gatherLamps, layLamps, setCityTime, setLampLevel, setLitAmount } from './world/lamps';
 import { applyCutouts } from './world/masks';
 import { moonlit, type Moon } from './world/moon';
 import { Night } from './world/night';
+import type { Placed } from './world/batch';
 import { applySurfaces, setSurfaceLevel } from './world/surfaces';
 import { swatchColor } from './world/palette';
-import { layGroundShade } from './world/shade';
+import { layGroundShade, setWindowGlow } from './world/shade';
 import { setSwitches } from './world/switches';
 import { registerPlaceholders } from './world/placeholders';
 
@@ -193,6 +198,7 @@ async function boot(): Promise<void> {
     if (surfaces) applySurfaces(root);
   };
   const bounds = new Box3();
+  let placed: readonly Placed[] = [];
   let fromGlb = false;
   if (tableView) {
     const table = await tableView.makeTable(assets, dress, sources);
@@ -201,6 +207,7 @@ async function boot(): Promise<void> {
     const [x, z, wide, deep] = tableView.TABLE;
     bounds.set(new Vector3(x, -1, z), new Vector3(x + wide, table.top, z + deep));
     layGroundShade(renderer.three, table.placed, tableView.TABLE);
+    placed = table.placed;
   } else if (catalogue) {
     const testAsset = await assets.model(overview ? OVERVIEW_ROWS[0] : catalogue.family);
     sources[testAsset.name] = testAsset.source;
@@ -246,9 +253,15 @@ async function boot(): Promise<void> {
   }
   if (!tableView) {
     const at = [bounds.min.x - 4, bounds.min.z - 4, bounds.max.x - bounds.min.x + 8, bounds.max.z - bounds.min.z + 8] as const;
-    layGroundShade(renderer.three, scene.children.map((model) => ({ model, matrix: new Matrix4() })), at);
+    placed = scene.children.map((model) => ({ model, matrix: new Matrix4() }));
+    layGroundShade(renderer.three, placed, at);
   }
   setSwitches({ SHADE: off.has('shade') ? 0 : params.has('shade') ? 2 : 1 });
+  // The studio shows things by its own light: there the city's stays off.
+  const lit = studio || off.has('lights') ? 0 : MathUtils.clamp(Number(params.get('lit') ?? 1), 0, 1);
+  layLamps(gatherLamps(placed));
+  setLitAmount(lit);
+  setWindowGlow(lit);
   const middle = bounds.getCenter(new Vector3());
   if (studio) renderer.onResize(() => studioBackdrop(scene, camera.position.distanceTo(middle)));
 
@@ -273,8 +286,17 @@ async function boot(): Promise<void> {
     const preset = resolveQuality(setting);
     renderer.applyPreset(preset);
     moon.applyPreset(preset);
-    post?.applyPreset({ ...preset, ambientOcclusion: preset.ambientOcclusion && !off.has('shade') && !off.has('contact') }, params.has('contact'));
+    post?.applyPreset(
+      {
+        ...preset,
+        ambientOcclusion: preset.ambientOcclusion && !off.has('shade') && !off.has('contact'),
+        bloom: preset.bloom && !off.has('bloom'),
+        tiltShift: preset.tiltShift && !off.has('tilt'),
+      },
+      params.has('contact'),
+    );
     setSurfaceLevel(preset.relief);
+    setLampLevel(lit > 0 ? preset.lamps : 0);
     events.emit('quality:changed', { setting, level: preset.level });
   };
   setQuality(qualitySetting);
@@ -286,8 +308,14 @@ async function boot(): Promise<void> {
   });
   if (!tableView) bounds.min.y = ground.position.y;
   const focus = camera.position.distanceTo(target);
+  // A picture for a review is always taken at the same moment.
+  const moment = params.has('shoot') ? Number(params.get('t') ?? 20) : null;
   loop.onRender(({ dt, elapsed }) => {
-    night?.update(view ? focus : camera.position.distanceTo(middle), elapsed);
+    const time = moment ?? elapsed;
+    const away = view ? focus : camera.position.distanceTo(middle);
+    setCityTime(time);
+    night?.update(away, time);
+    post?.setFocus(away);
     if (tableView) moon.follow(camera, bounds);
     else moon.cover(bounds);
     if (post) post.render(dt);

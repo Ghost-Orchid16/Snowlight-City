@@ -29,8 +29,10 @@ import { LEAN, drawMasks, type MaskTile } from './maskShapes';
 import { MOON_UNIFORMS } from './moon';
 import { nightfall } from './night';
 import { swatchColor } from './palette';
+import { lamplit } from './lamps';
 import { shaded } from './shade';
 import { SNOW_SHADE } from './snow';
+import { surfaceTable } from './surfaceTable';
 import { followSwitches } from './switches';
 
 export const CUTOUT_MATERIAL = 'M_Cutout';
@@ -116,6 +118,16 @@ float cutSnowy; // how much of this pixel is snow
 }
 `;
 
+/** Cards of a colour that glows (snowflakes of light over the street). */
+const CUT_SHINE = /* glsl */ `
+#ifdef USE_MAP
+{
+  vec4 props = texture2D( surfaceProps, vMapUv );
+  if ( props.r == 0.0 && props.g > 0.0 ) totalEmissiveRadiance += diffuseColor.rgb * ( 7.0 * props.g * smoothstep( 0.0, 0.3, cityLit ) );
+}
+#endif
+`;
+
 /** How well the snow holds here: smooth noise over about half a metre, worked out per corner. */
 const HOLD_PARS = /* glsl */ `
 varying float vCutHold;
@@ -159,21 +171,23 @@ function cutOut(material: MeshStandardMaterial, channel: number): MeshStandardMa
   material.transparent = false;
   material.side = DoubleSide;
   followSwitches(material);
-  material.customProgramCacheKey = () => 'snowlight-cutout-6';
+  material.customProgramCacheKey = () => 'snowlight-cutout-7';
   material.onBeforeCompile = (shader) => {
     nightfall(shader, 'vCutWorld');
+    lamplit(shader, 'vCutWorld', 'cutSnowy');
     shaded(shader, 'vCutWorld');
-    Object.assign(shader.uniforms, MOON_UNIFORMS, { cutSnow: { value: swatchColor('snow') } });
+    Object.assign(shader.uniforms, MOON_UNIFORMS, { cutSnow: { value: swatchColor('snow') }, surfaceProps: { value: surfaceTable() } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <uv_pars_vertex>', inside(ShaderChunk.uv_pars_vertex))
       .replace('#include <common>', `#include <common>\n${HOLD_PARS}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${HOLD_MAIN}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <uv_pars_fragment>', inside(ShaderChunk.uv_pars_fragment))
-      .replace('#include <common>', '#include <common>\nuniform vec3 cutSnow;\nvarying float vCutHold;\nvarying vec3 vCutWorld;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 cutSnow;\nuniform sampler2D surfaceProps;\nvarying float vCutHold;\nvarying vec3 vCutWorld;')
       .replace('#include <alphamap_fragment>', CUT)
       .replace('#include <alphatest_fragment>', '')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = cutNormal;')
+      .replace('#include <emissivemap_fragment>', CUT_SHINE)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= mix( vec3( 1.0 ), ${SNOW_SHADE}, cutSnowy );`);
   };
   return material;

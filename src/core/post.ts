@@ -3,14 +3,18 @@
  *
  * 1. The city, in linear light and without an upper limit, with four samples to a pixel (the cut-out twigs
  *    and railings need them for smooth edges).
- * 2. The fine contact shade on it (occlusion.ts, High only).
- * 3. The look of the photograph: tone mapping that keeps snow white.
+ * 2. The fine contact shade on it (occlusion.ts, High only), and then what hangs in the air (layers.ts).
+ * 3. The lens: a glow round what is brighter than snow can be, and the tilted focus (tiltShift.ts).
+ * 4. The look of the photograph (grade.ts).
  */
-import { Effect, EffectComposer, EffectPass, Pass, RenderPass } from 'postprocessing';
-import { HalfFloatType, ShaderMaterial, Vector4, type PerspectiveCamera, type Scene, type Texture, type WebGLRenderer, type WebGLRenderTarget } from 'three';
+import { BlendFunction, BloomEffect, EffectComposer, EffectPass, Pass, RenderPass, type Effect } from 'postprocessing';
+import { HalfFloatType, MathUtils, ShaderMaterial, type PerspectiveCamera, type Scene, type Texture, type WebGLRenderer, type WebGLRenderTarget } from 'three';
 import type { QualityPreset } from '../config/quality';
 import { drawFull } from './fullScreen';
+import { Grade } from './grade';
+import { AIR_UNIFORMS, LAYER } from './layers';
 import { DEPTH_PARS, lensOf, Occlusion, OCCLUSION_PARS } from './occlusion';
+import { TiltShift } from './tiltShift';
 
 const AIR = /* glsl */ `
 ${DEPTH_PARS}
@@ -38,12 +42,12 @@ class AirPass extends Pass {
     name: 'Air',
     fragmentShader: AIR,
     defines: { CONTACT: 0 },
-    uniforms: { picture: { value: null }, depthMap: { value: null }, depthLens: { value: new Vector4() }, occlusionMap: { value: this.occlusion.texture } },
+    uniforms: { ...AIR_UNIFORMS, picture: { value: null }, occlusionMap: { value: this.occlusion.texture } },
   });
   private contact = false;
   private tall = 1;
 
-  constructor(private readonly eye: PerspectiveCamera) {
+  constructor(private readonly city: Scene, private readonly eye: PerspectiveCamera) {
     super('AirPass');
     this.needsDepthTexture = true;
   }
@@ -56,7 +60,7 @@ class AirPass extends Pass {
   }
 
   override setDepthTexture(depth: Texture | null): void {
-    this.material.uniforms.depthMap!.value = depth;
+    AIR_UNIFORMS.depthMap.value = depth;
   }
 
   override setSize(width: number, height: number): void {
@@ -65,11 +69,23 @@ class AirPass extends Pass {
   }
 
   override render(renderer: WebGLRenderer, from: WebGLRenderTarget, to: WebGLRenderTarget | null): void {
-    const { uniforms } = this.material;
-    lensOf(this.eye, uniforms.depthLens!.value as Vector4);
-    if (this.contact) this.occlusion.render(renderer, uniforms.depthMap!.value as Texture, this.eye, this.tall);
-    uniforms.picture!.value = from.texture;
+    const { eye } = this;
+    lensOf(eye, AIR_UNIFORMS.depthLens.value);
+    if (this.contact) this.occlusion.render(renderer, AIR_UNIFORMS.depthMap.value!, eye, this.tall);
+    this.material.uniforms.picture!.value = from.texture;
     drawFull(renderer, this.material, to);
+    // Now the air itself, straight onto that picture.
+    const { autoClear, shadowMap } = renderer;
+    const { mask } = eye.layers;
+    const { autoUpdate } = shadowMap;
+    renderer.autoClear = false;
+    shadowMap.autoUpdate = false;
+    eye.layers.set(LAYER.air);
+    renderer.setRenderTarget(to);
+    renderer.render(this.city, eye);
+    eye.layers.mask = mask;
+    shadowMap.autoUpdate = autoUpdate;
+    renderer.autoClear = autoClear;
   }
 
   override dispose(): void {
@@ -79,35 +95,42 @@ class AirPass extends Pass {
   }
 }
 
-const GRADE = /* glsl */ `
-#include <tonemapping_pars_fragment>
-void mainImage( const in vec4 inputColor, const in vec2 uv, out vec4 outputColor ) {
-  outputColor = vec4( AgXToneMapping( inputColor.rgb ), 1.0 );
-}`;
-
-class Grade extends Effect {
-  constructor() {
-    super('Grade', GRADE);
-  }
-}
-
 export class Post {
   private readonly composer: EffectComposer;
   private readonly air: AirPass;
+  private readonly tilt = new TiltShift();
+  /** Snow under a lamp stays below the threshold: only what gives light itself is brighter. */
+  private readonly bloom = new BloomEffect({ blendFunction: BlendFunction.ADD, mipmapBlur: true, luminanceThreshold: 1.25, luminanceSmoothing: 1.4, intensity: 0.62, radius: 0.72, levels: 7 });
+  private readonly grade = new Grade();
+  private look: EffectPass | null = null;
+  private parts = '';
 
-  constructor(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera) {
+  constructor(renderer: WebGLRenderer, scene: Scene, private readonly camera: PerspectiveCamera) {
     this.composer = new EffectComposer(renderer, { multisampling: 4, frameBufferType: HalfFloatType });
     this.composer.outputBuffer.samples = 0; // only full-screen pictures go in there
-    this.air = new AirPass(camera);
-    const look = new EffectPass(camera, new Grade());
-    look.dithering = true;
+    this.air = new AirPass(scene, camera);
+    camera.layers.enable(LAYER.water);
     this.composer.addPass(new RenderPass(scene, camera));
     this.composer.addPass(this.air);
-    this.composer.addPass(look);
   }
 
   applyPreset(preset: QualityPreset, showContact = false): void {
     this.air.setContact(preset.ambientOcclusion || showContact, showContact);
+    const parts = `${preset.tiltShift},${preset.bloom}`;
+    if (parts === this.parts) return;
+    this.parts = parts;
+    if (this.look) this.composer.removePass(this.look);
+    const effects: Effect[] = [this.grade];
+    if (preset.bloom) effects.unshift(this.bloom);
+    if (preset.tiltShift) effects.unshift(this.tilt);
+    this.look = new EffectPass(this.camera, ...effects);
+    this.look.dithering = true;
+    this.composer.addPass(this.look);
+  }
+
+  /** `focus`: how far away the place is that the camera looks at, in metres. */
+  setFocus(focus: number): void {
+    this.tilt.setView(2 * focus * Math.tan(MathUtils.degToRad(this.camera.fov / 2)));
   }
 
   setSize(width: number, height: number): void {

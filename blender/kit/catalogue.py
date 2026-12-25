@@ -8,7 +8,7 @@ laptop (blender/assets/catalogue_family.py copies the meshes 1:1 and exports the
 import json
 import os
 
-from . import civic, houses, ironwork, people, rowhouses, shade, shops, street, towers, trees, water
+from . import civic, houses, ironwork, lights, people, rowhouses, shade, shops, street, towers, trees, water
 
 CATALOGUE_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "catalogue.json")
 
@@ -92,7 +92,7 @@ def build_asset(entry, palette):
 
 
 def build_family(catalogue, family, palette):
-    """All meshes of a family with their soft shade (kit/shade.py), and their markers (children of their
+    """All meshes of a family with their soft shade (kit/shade.py) and light sources (kit/lights.py), and their markers (children of their
     object, numbered per family)."""
     meshes, markers = [], []
     counters = {}
@@ -101,6 +101,7 @@ def build_family(catalogue, family, palette):
             continue
         mesh, local = build_asset(entry, palette)
         shade.bake([mesh], palette)
+        lights.attach([mesh], palette)
         meshes.append(mesh)
         for marker in local:
             kind = marker["type"]

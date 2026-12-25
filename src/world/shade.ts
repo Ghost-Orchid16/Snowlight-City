@@ -12,6 +12,7 @@
 import {
   BufferAttribute,
   BufferGeometry,
+  Color,
   CustomBlending,
   DataTexture,
   InstancedMesh,
@@ -26,13 +27,12 @@ import {
   UnsignedByteType,
   Vector4,
   WebGLRenderTarget,
-  type Color,
-  type IUniform,
   type Object3D,
   type Texture,
   type WebGLProgramParametersWithUniforms,
   type WebGLRenderer,
 } from 'three';
+import paletteJson from '../../blender/palette.json';
 import type { Placed } from './batch';
 
 /** The picture that a model brings along (`ground` in its extras, written by kit/shade.py; Blender's x and y). */
@@ -55,7 +55,7 @@ const uniforms = {
   /** Where the map of the ground lies: its corner (x, z), and one over its size. */
   shadeRect: { value: new Vector4(0, 0, 0, 0) },
   /** The light that comes through the windows onto what is right beside them. */
-  shadeGlow: { value: null } as IUniform<Color | null>,
+  shadeGlow: { value: new Color(0, 0, 0) },
 };
 
 const PARS = /* glsl */ `
@@ -87,6 +87,7 @@ const LIGHT = (world: string): string => /* glsl */ `
   reflectedLight.indirectSpecular *= open;
   reflectedLight.directDiffuse *= mix( 1.0, open, 0.3 ); // small dents that the moon's shadow map does not see
   reflectedLight.directSpecular *= open;
+  reflectedLight.directDiffuse += diffuseColor.rgb * shadeGlow * vShade.y; // from the lit windows right beside it
 }
 #endif
 `;
@@ -100,6 +101,11 @@ mat4 shadeModel = modelMatrix;
 #endif
 vShadeWorld = ( shadeModel * vec4( position, 1.0 ) ).xyz;
 `;
+
+/** How much of the windows' light is on (0 to 1). */
+export function setWindowGlow(amount: number): void {
+  uniforms.shadeGlow.value.set(paletteJson.surfaces.light.home).multiplyScalar(1.5 * amount);
+}
 
 /** Put the soft shade into a material's shader. `world`: its name for the place that a pixel shows, if it has one. */
 export function shaded(shader: WebGLProgramParametersWithUniforms, world?: string): void {
