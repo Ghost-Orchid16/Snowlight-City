@@ -94,14 +94,14 @@ function backdrop(): Mesh {
       void main() {
         vec3 to = normalize( way );
         vec3 sky = nightSky( to );
-        float off = length( to - nightMoon ) / 0.032; // 1 at the rim of the moon
+        float off = length( to - nightMoon ) / 0.032, px = fwidth( off ); // 1 at the rim of the moon
         if ( off < 24.0 ) {
           vec3 across = normalize( cross( vec3( 0.0, 1.0, 0.0 ), nightMoon ) );
           vec2 at = vec2( dot( to, across ), dot( to, cross( nightMoon, across ) ) ) / 0.032;
           float seas = textureLod( surfSheet, 0.09 * at + 0.37, 3.0 ).r + 0.5 * textureLod( surfSheet, 0.21 * at.yx + 0.6, 2.5 ).b;
           vec3 face = vec3( 0.92, 0.97, 1.0 ) * mix( 1.05, 2.0, smoothstep( 0.55, 0.95, seas ) ) * ( 1.0 - 0.25 * off * off );
           sky += vec3( 0.045, 0.066, 0.108 ) * ( exp( - 0.75 * max( off - 1.0, 0.0 ) ) + 0.35 * exp( - 0.16 * off ) - 0.0075 );
-          sky = mix( sky, face, 1.0 - smoothstep( 1.0 - fwidth( off ), 1.0, off ) );
+          sky = mix( sky, face, 1.0 - smoothstep( 1.0 - px, 1.0, off ) );
         }
         gl_FragColor = vec4( sky, 1.0 );
         #include <tonemapping_fragment>

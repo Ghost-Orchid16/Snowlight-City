@@ -90,7 +90,7 @@ const TURN: Record<Side, number> = { south: 0, east: 90, north: 180, west: -90 }
 const long = ({ x0, x1, z0, z1 }: Block, side: Side): number => (side === 'south' || side === 'north' ? x1 - x0 : z1 - z0);
 
 /** A place `t` metres along a side of a block, from its left end as seen from the street, and `inn` metres in from its edge. */
-export function onSide(b: Block, side: Side, t: number, inn: number): [x: number, z: number] {
+function onSide(b: Block, side: Side, t: number, inn: number): [x: number, z: number] {
   if (side === 'south') return [b.x0 + t, b.z1 - inn];
   if (side === 'north') return [b.x1 - t, b.z0 + inn];
   if (side === 'east') return [b.x1 - inn, b.z1 - t];

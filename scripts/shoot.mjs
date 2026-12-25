@@ -18,6 +18,26 @@ import { ROOT, startServer } from './lib/vite-server.mjs';
 const DEFAULT_SIZES = '1366x768,1920x1080';
 const DRAW_CALL_BUDGET = 300;
 
+/**
+ * Most laptops let a shader read no more textures than WebGL 2 promises: 16 in the half that colours the pixels, 32 in
+ * all. This machine allows twice as many, so it has to pretend, or a shader that fails there would pass here.
+ */
+function laptopLimits() {
+  const gl = WebGL2RenderingContext.prototype;
+  const { getParameter, linkProgram } = gl;
+  const most = { [gl.MAX_TEXTURE_IMAGE_UNITS]: 16, [gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS]: 16, [gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS]: 32 };
+  gl.getParameter = function (name) {
+    return most[name] ?? getParameter.call(this, name);
+  };
+  gl.linkProgram = function (program) {
+    linkProgram.call(this, program);
+    const shader = this.getAttachedShaders(program).find((s) => this.getShaderParameter(s, gl.SHADER_TYPE) === gl.FRAGMENT_SHADER);
+    const names = [...this.getShaderSource(shader).matchAll(/uniform\s+(?:\w+\s+)?[iu]?sampler\w+\s+(\w+)/g)].map((found) => found[1]);
+    const read = new Set(names.filter((name) => this.getUniformLocation(program, name)));
+    if (read.size > 16) console.error(`A shader reads ${read.size} textures (${[...read].join(', ')}): most laptops allow 16.`);
+  };
+}
+
 function parseArgs(argv) {
   const args = { prod: false, draft: false, scale: 1, label: 'latest', query: '', views: ['default'], settleMs: 0, jobs: 3, sizes: DEFAULT_SIZES };
   for (let i = 0; i < argv.length; i += 1) {
@@ -48,6 +68,7 @@ const report = { mode: args.prod ? 'prod' : 'dev', draft: args.draft, url: serve
 async function shoot(view, viewports) {
   const context = await browser.newContext({ viewport: viewports[0], deviceScaleFactor: args.scale });
   const page = await context.newPage();
+  await page.addInitScript(laptopLimits);
   const problems = collectProblems(page);
   const info = collectInfo(page);
   const query = ['shoot', view !== 'default' ? `view=${view}` : '', args.query].filter(Boolean).join('&');

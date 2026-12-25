@@ -32,7 +32,7 @@ export const PAVED = 3.6;
 export const EDGE = ROAD + PAVED;
 /** Where the lanes run, and where cars park: metres from the middle of the road. */
 export const LANE = 1.65;
-export const PARKED = 4.75;
+const PARKED = 4.75;
 export const ROAD_LEVEL = -0.148;
 
 /** Where the game starts, and where Home brings you back to: Maple Street and Pine Avenue. */
@@ -104,7 +104,7 @@ export const crossing = (i: number, j: number): Crossing => CROSSINGS[j * STREET
 const NAMES_X = [null, 'sign_cedar', 'sign_pine', 'sign_elm', null] as const;
 const NAMES_Z = [null, 'sign_park', 'sign_maple', null] as const;
 /** Traffic lights stand this far from the middle of the crossing. */
-export const POLE = 6.95;
+const POLE = 6.95;
 
 function crossingPieces({ i, j, x, z, arms, kind }: Crossing): Spot[] {
   const has = (arm: number): boolean => arms.includes((((arm % 360) + 360) % 360) as Arm);

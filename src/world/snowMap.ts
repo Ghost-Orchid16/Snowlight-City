@@ -46,9 +46,9 @@ import { EDGE, STREETS_X, STREETS_Z } from './layout';
 import { noiseSheet, SHEET_PARS } from './noiseSheet';
 
 /** The part of the world that it shows: x, z, width, depth. The town with its pavements, and nothing else. */
-export const SNOW_FIELD = [STREETS_X[0] - EDGE, STREETS_Z[0] - EDGE, STREETS_X[4] - STREETS_X[0] + 2 * EDGE, STREETS_Z[3] - STREETS_Z[0] + 2 * EDGE] as const;
+const SNOW_FIELD = [STREETS_X[0] - EDGE, STREETS_Z[0] - EDGE, STREETS_X[4] - STREETS_X[0] + 2 * EDGE, STREETS_Z[3] - STREETS_Z[0] + 2 * EDGE] as const;
 /** In the bends at the corners of the town: how far from the middle of their curve the middle of the road is. */
-export const BEND = 7.6;
+const BEND = 7.6;
 
 const nothing = new DataTexture(new Uint8Array([255, 0, 0, 0]), 1, 1, RGBAFormat, UnsignedByteType);
 nothing.needsUpdate = true;

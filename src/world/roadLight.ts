@@ -117,7 +117,7 @@ void main() {
     light *= smoothstep( 0.0, 1.8, far ) / ( 1.0 + far * far / 30.0 ) * ( 1.0 - smoothstep( 0.6, 1.0, 0.5 + 0.5 * vAt.y ) );
     light *= 1.0 - smoothstep( 0.8, 1.0, abs( vAt.x ) );
   } else {
-    vec2 rim = smoothstep( vec2( 1.0 ), vec2( 0.55, 0.78 ), abs( vAt ) );
+    vec2 rim = 1.0 - smoothstep( vec2( 0.55, 0.78 ), vec2( 1.0 ), abs( vAt ) );
     light = rim.x * rim.y;
   }
   gl_FragColor = vColour * light;

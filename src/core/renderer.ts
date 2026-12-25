@@ -38,6 +38,10 @@ export class Renderer {
     this.three.toneMappingExposure = 1;
     this.three.shadowMap.type = PCFShadowMap;
     this.three.info.autoReset = false;
+    // three adds up the textures of both halves of a shader, and warns every frame when the sum is above the limit of
+    // one half. The limit of the sum is the combined one.
+    const gl = this.three.getContext();
+    this.three.capabilities.maxTextures = gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS);
     this.applyPreset(preset);
     this.resize();
     window.addEventListener('resize', this.resize);

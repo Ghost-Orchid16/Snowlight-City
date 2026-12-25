@@ -1,7 +1,7 @@
 /**
  * The people who walk about (docs/SPEC.md 6): along the pavements, over the crosswalks when the light lets
  * them, through the park and round the tree on the square. Nothing is drawn here (movers.ts does that), so
- * `npm run check:city` can let them walk for an hour.
+ * `npm run check:city` can let them walk for half an hour.
  *
  * Their ways are a net of lines with a place at every corner. Everybody keeps to the right of them. At a
  * corner they choose where to go next, sooner to where there is something to see. They ask the traffic
@@ -155,9 +155,6 @@ function join([x, z]: Point): Point {
     }), 'path', 3.4);
   });
 }
-
-/** For check:city: every line of the net. */
-export const NET: readonly Edge[] = edges;
 
 // -- the people ----------------------------------------------------------------------------------
 

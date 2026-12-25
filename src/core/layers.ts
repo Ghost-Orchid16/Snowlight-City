@@ -6,7 +6,7 @@
  * 3. `air`: what hangs between the city and the lens: halos, light in the mist, flakes, blown snow. It is
  *    drawn last and adds its light to the finished picture, and looks up in `depthMap` what stands in front.
  */
-import { Vector4, type IUniform, type Object3D, type Texture } from 'three';
+import { Vector4, type IUniform, type Texture } from 'three';
 
 export const LAYER = { solid: 0, water: 1, air: 2 } as const;
 
@@ -15,7 +15,3 @@ export const AIR_UNIFORMS: { depthMap: IUniform<Texture | null>; depthLens: IUni
   depthMap: { value: null },
   depthLens: { value: new Vector4() },
 };
-
-export function putOnLayer(root: Object3D, layer: number): void {
-  root.traverse((object) => object.layers.set(layer));
-}

@@ -1,6 +1,6 @@
 /**
  * The traffic (docs/SPEC.md 6): cars that keep their distance, stop at red, give way and turn at random, and
- * snowploughs on their round. Nothing is drawn here, so `npm run check:city` can let it run for an hour.
+ * snowploughs on their round. Nothing is drawn here, so `npm run check:city` can let it run for half an hour.
  *
  * - A car on a lane follows the one in front (the "intelligent driver model": it brakes the harder, the
  *   nearer and the slower that one is). At a crossing it waits at the line until it is let in.

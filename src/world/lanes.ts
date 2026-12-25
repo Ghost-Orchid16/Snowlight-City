@@ -1,7 +1,7 @@
 /**
  * Where cars can drive: a lane on the right-hand side of every street, and the ways through the crossings
  * that join them. Worked out from the plan in layout.ts; traffic.ts lets cars run on it, snowMap.ts gets
- * the tracks of their tyres from it, and check:city drives on it for an hour.
+ * the tracks of their tyres from it, and check:city drives on it for half an hour.
  *
  * A heading (dx, dz) has its right-hand side at (-dz, dx): x runs east and z south.
  */
@@ -21,7 +21,7 @@ export interface Place {
 
 /** East, north, west and south, like the arms of a crossing. */
 export type Way4 = 0 | 1 | 2 | 3;
-export const HEADING: readonly (readonly [dx: number, dz: number])[] = [[1, 0], [0, -1], [-1, 0], [0, 1]];
+const HEADING: readonly (readonly [dx: number, dz: number])[] = [[1, 0], [0, -1], [-1, 0], [0, 1]];
 export const opposite = (way: Way4): Way4 => ((way + 2) % 4) as Way4;
 
 export interface Way {

@@ -80,8 +80,8 @@ const vec2 surfClimb = vec2( 0.0 );
   diffuseColor.rgb *= mix( vec3( 0.62, 0.69, 0.78 ), vec3( 0.95, 0.97, 1.0 ), bankUp ) * ( 1.0 + 0.7 * ( textureLod( surfSheet, vSurfWorld.xz / 1.3, 1.0 ).r - 0.5 ) );
   #endif
   #if CITY > 0
+  vec2 at = vSurfWorld.xz, dx = dFdx( at ), dy = dFdy( at );
   if ( vSurfWorld.y < 0.75 && steep < 0.5 ) { // on the ground: people have trodden paths
-    vec2 at = vSurfWorld.xz, dx = dFdx( at ), dy = dFdy( at );
     vec2 field = ( at - snowField.xy ) * snowField.zw;
     float tracks = min( min( field.x, field.y ), min( 1.0 - field.x, 1.0 - field.y ) ) > 0.0 ? snowOnGround( at ).g : 0.0;
     if ( tracks > 0.02 ) {

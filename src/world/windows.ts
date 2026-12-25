@@ -509,7 +509,7 @@ vec3 winLook( vec4 props, vec2 a, vec2 b, vec3 posX, vec3 posY ) {
   winPx = max( abs( winDx ) + abs( winDy ), vec2( 1e-5 ) );
   winFine = 1.0 - smoothstep( 0.012, 0.04, max( winPx.x, winPx.y ) );
   vec3 view = normalize( vSurfView );
-  float facing = max( dot( view, cross( right, up ) ), 0.0 );
+  float facing = clamp( dot( view, cross( right, up ) ), 0.0, 1.0 );
   winSlope = vec2( 0.0 );
   #if SURF_STEPS > 0
     winSlope = - vec2( dot( view, right ), dot( view, up ) ) / max( facing, 0.2 );

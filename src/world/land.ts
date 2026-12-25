@@ -56,7 +56,7 @@ function toHouse(x: number, z: number): number {
 }
 
 /** Metres to the edge of the nearest trodden path: below 0 on it. */
-export function toPath(x: number, z: number): number {
+function toPath(x: number, z: number): number {
   let far = Math.hypot(x - plaza.x, z - plaza.z) - plaza.ring - 0.9;
   for (const { wide, along } of PATHS) {
     for (let i = 1; i < along.length; i += 1) {
