@@ -19,6 +19,8 @@ const CELL = 0.35; // metres
 /** Snow lower than this stays where it is, and the drop behind an edge must be at least so deep (metres). */
 const HIGH = 2.6;
 const DROP = 0.7;
+/** So far (in cells) it must reach back against the wind: the cap on a street lamp has no powder to give. */
+const STRETCH = 4;
 /** Metres between two places that powder comes from, and what each of them sets free. */
 const APART = 0.85;
 const PUFFS = 12;
@@ -83,6 +85,8 @@ export function findEdges(placed: readonly Placed[]): Vector3[] {
     const [i, j] = cell.split(',').map(Number) as [number, number];
     const behind = [1.6, 2.6, 3.6].map((far) => tops.get(key(Math.round(i + far * WIND_WAY.x), Math.round(j + far * WIND_WAY.z)))?.y ?? -Infinity);
     if (Math.max(...behind) > at.y - DROP) continue;
+    const before = tops.get(key(Math.round(i - STRETCH * WIND_WAY.x), Math.round(j - STRETCH * WIND_WAY.z)));
+    if (!before || Math.abs(before.y - at.y) > 1) continue;
     if (edges.every((edge) => edge.distanceToSquared(at) > APART ** 2)) edges.push(at);
   }
   return edges;

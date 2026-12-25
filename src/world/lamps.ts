@@ -4,7 +4,10 @@
  * - There is no real lamp in the scene (docs/SPEC.md 12). Every model brings a list of its light sources
  *   (`lights` in its extras, blender/kit/lights.py). They go on a chart here: a grid of cells four metres
  *   wide, and every cell knows the lamps that reach it, the strongest first. A pixel looks up its own cell
- *   and adds up those few, so a thousand lamps cost no more than a dozen.
+ *   and adds up those few, so a thousand lamps cost no more than a dozen. Every cell has two such lists:
+ *   one for the ground and what stands on it, one for walls, signs and trees higher up.
+ * - Where a cell knows more lamps than a pixel looks at, the weakest are left out. Their light does not
+ *   end at the edge of such a cell: it fades out in the cells beside it.
  * - A lamp shines all round. A window shines outwards, from all along its width.
  * - Walls, snow and people take the light in lamplit(); falling snow and mist read the same chart.
  * - `litAmount` (0 to 1) switches the city on, one light after the other. Every light has its own turn.
@@ -18,7 +21,7 @@ import {
   NearestFilter,
   RGBAFormat,
   RGBAIntegerFormat,
-  UnsignedShortType,
+  UnsignedIntType,
   Vector3,
   Vector4,
   type IUniform,
@@ -41,7 +44,7 @@ interface Source {
 
 /** A light in the city. */
 export interface Lamp {
-  /** "lamp", "bulbs", or what lies behind a window: "shop", "home"... */
+  /** "lamp", "bulbs", "sign" (the slim lamp over a sign board), or what lies behind a window: "shop", "home"... */
   readonly kind: string;
   readonly at: Vector3;
   /** How much light it gives, linear, and the same in the fuller colour that it has itself. */
@@ -49,7 +52,7 @@ export interface Lamp {
   readonly own: Color;
   /** Metres: beyond this it does nothing. */
   readonly reach: number;
-  /** Windows: half their width, and those near the ground also half their height (0: it does not matter). */
+  /** Windows and signs: half their width, and windows near the ground also half their height (0: it does not matter). */
   readonly half: number;
   readonly tall: number;
   /** Which way it shines; (0, 0, 0): all round. */
@@ -63,6 +66,8 @@ const LAYERS = 3;
 const CELL = 4; // metres
 export const LAMP_CELL = CELL;
 const ROW = 256; // lamps to a row of the list
+const HIGH = 2.6; // metres: from here on up the other list counts
+const FADE = 0.8; // metres above and below it in which a lamp fades that is on one of the lists only
 
 const list = (data: Float32Array, width: number, height: number): DataTexture => {
   const texture = new DataTexture(data, width, height, RGBAFormat, FloatType);
@@ -70,9 +75,9 @@ const list = (data: Float32Array, width: number, height: number): DataTexture =>
   texture.needsUpdate = true;
   return texture;
 };
-const chart = (data: Uint16Array, width: number, height: number): DataTexture => {
-  const texture = new DataTexture(data, width, height, RGBAIntegerFormat, UnsignedShortType);
-  texture.internalFormat = 'RGBA16UI';
+const chart = (data: Uint32Array, width: number, height: number): DataTexture => {
+  const texture = new DataTexture(data, width, height, RGBAIntegerFormat, UnsignedIntType);
+  texture.internalFormat = 'RGBA32UI';
   texture.name = 'LampChart';
   texture.minFilter = NearestFilter;
   texture.magFilter = NearestFilter;
@@ -82,7 +87,7 @@ const chart = (data: Uint16Array, width: number, height: number): DataTexture =>
 
 const uniforms = {
   lampList: { value: list(new Float32Array(12), 3, 1) } as IUniform<DataTexture>,
-  lampChart: { value: chart(new Uint16Array(4 * LAYERS), LAYERS, 1) } as IUniform<DataTexture>,
+  lampChart: { value: chart(new Uint32Array(8 * LAYERS), LAYERS, 2) } as IUniform<DataTexture>,
   /** Where the chart lies: its corner (x, z), then how many cells wide and deep it is. */
   lampField: { value: new Vector4(0, 0, 0, 0) },
   /** How much of the city's light is on (0 to 1), and the time in seconds, for what flickers. */
@@ -106,6 +111,9 @@ export function setCityTime(elapsed: number): void {
 /** From the quality preset: how many lamps a pixel looks at (times four), and whether they glint in what is wet. */
 export function setLampLevel(level: number): void {
   setSwitches({ LAMPS: level });
+  if (level === looks) return;
+  looks = level;
+  drawChart();
 }
 
 const LIGHT = paletteJson.surfaces.light as Record<string, string>;
@@ -115,6 +123,7 @@ function strength(kind: string, power: number): [gain: number, reach: number] {
   if (kind === 'lamp') return [17 * power, MathUtils.clamp(9.8 * Math.sqrt(power), 3.6, 9.5)];
   if (kind === 'bulbs') return [1.8 * power, MathUtils.clamp(4 * Math.sqrt(power), 1.8, 5)];
   if (kind === 'upstairs') return [3 * power, 11];
+  if (kind === 'sign') return [3.4, 2.6];
   return [2.4 * Math.min(power, 7), MathUtils.clamp(3.4 + 1.5 * Math.sqrt(power), 3.4, 7.5)];
 }
 
@@ -139,6 +148,8 @@ export function gatherLamps(placed: readonly Placed[]): Lamp[] {
         const spot = new Vector3(at[0], at[2], -at[1]).applyMatrix4(matrix);
         const tone = colour ? new Color().fromArray([...colour]) : new Color(LIGHT[kind] ?? LIGHT.home);
         if (kind === 'lamp') tone.multiply(AMBER);
+        const aim = way ? new Vector3(way[0], way[2], -way[1]).transformDirection(matrix) : new Vector3();
+        if (kind === 'sign') spot.add(new Vector3(aim.x, 0, aim.z).setLength(-0.25)); // out over the letters, or it would only graze them
         lamps.push({
           kind,
           at: spot,
@@ -147,7 +158,7 @@ export function gatherLamps(placed: readonly Placed[]): Lamp[] {
           reach,
           half,
           tall,
-          way: way ? new Vector3(way[0], way[2], -way[1]).transformDirection(matrix) : new Vector3(),
+          way: aim,
           turn: 0.9 * lot(spot),
         });
       }
@@ -162,10 +173,14 @@ const PALER = 0.12;
 /** Lamplight is a little redder than the globe it comes from: dim yellow light would look green. */
 const AMBER = new Color(1, 0.9, 0.86);
 
+/** The lamps on the chart, and how many a pixel looks at (times four). */
+let laid: readonly Lamp[] = [];
+let looks = 0;
+
 /** Put the lamps on the chart. */
 export function layLamps(lamps: readonly Lamp[]): void {
+  laid = lamps;
   uniforms.lampList.value.dispose();
-  uniforms.lampChart.value.dispose();
   const rows = Math.max(1, Math.ceil(lamps.length / ROW));
   const data = new Float32Array(3 * ROW * rows * 4);
   lamps.forEach(({ at, colour, reach, half, way, turn }, n) => {
@@ -180,33 +195,79 @@ export function layLamps(lamps: readonly Lamp[]): void {
   const wide = lamps.length ? Math.ceil((edge((l) => l.at.x + l.reach + l.half, true) - x0) / CELL) : 1;
   const deep = lamps.length ? Math.ceil((edge((l) => l.at.z + l.reach + l.half, true) - z0) / CELL) : 1;
   uniforms.lampField.value.set(x0, z0, wide, deep);
+  drawChart();
+}
 
-  const cells: { n: number; light: number }[][] = Array.from({ length: wide * deep }, () => []);
-  lamps.forEach(({ at, colour, reach, half, way }, n) => {
+/** How much light of a lamp gets to a place, as in lampSeen() below. */
+function seen({ at, colour, reach, half, way }: Lamp, x: number, y: number, z: number): number {
+  let [dx, dz] = [at.x - x, at.z - z];
+  const flat = Math.hypot(way.x, way.z);
+  if (flat > 0) {
+    const [ax, az] = [way.z / flat, -way.x / flat];
+    const along = MathUtils.clamp(dx * ax + dz * az, -half, half);
+    dx -= along * ax;
+    dz -= along * az;
+  }
+  const far2 = dx * dx + (at.y - y) ** 2 + dz * dz;
+  const share = far2 / (reach * reach);
+  if (share >= 1) return 0;
+  const ahead = way.lengthSq() < 0.5 ? 1 : -(dx * way.x + (at.y - y) * way.y + dz * way.z) / Math.sqrt(far2 + 1e-4);
+  return (colour.g * (1 - share) ** 2 * MathUtils.clamp(ahead, 0, 1)) / (far2 + 3);
+}
+
+/** Which lamps every cell knows, and where each of them fades because a cell beside this one has no room for it. */
+function drawChart(): void {
+  const [x0, z0, wide, deep] = uniforms.lampField.value.toArray();
+  const most = 4 * looks;
+  // First the lists for the ground, then those for higher places. The number of a lamp, and how much it matters.
+  const cells: Map<number, number>[] = Array.from({ length: 2 * wide * deep }, () => new Map());
+  const cell = (i: number, j: number, high: number): Map<number, number> | undefined =>
+    i < 0 || j < 0 || i >= wide || j >= deep ? undefined : cells[(high * deep + j) * wide + i];
+  laid.forEach((lamp, n) => {
+    const { kind, at, reach, half, way } = lamp;
     const span = reach + half;
     for (let j = Math.floor((at.z - span - z0) / CELL); j <= Math.floor((at.z + span - z0) / CELL); j += 1) {
       for (let i = Math.floor((at.x - span - x0) / CELL); i <= Math.floor((at.x + span - x0) / CELL); i += 1) {
-        if (i < 0 || j < 0 || i >= wide || j >= deep) continue;
-        // How much of its light gets to the nearest place in this cell, on the ground or beside the lamp.
-        const x = MathUtils.clamp(at.x, x0 + i * CELL, x0 + (i + 1) * CELL);
-        const z = MathUtils.clamp(at.z, z0 + j * CELL, z0 + (j + 1) * CELL);
-        const off = Math.max(0, Math.hypot(x - at.x, z - at.z) - half);
-        if (off >= reach) continue;
-        const corners = [0, 1].flatMap((a) => [0, 1].map((b) => (x0 + (i + a) * CELL - at.x) * way.x + (z0 + (j + b) * CELL - at.z) * way.z));
-        if (way.x || way.z) if (Math.max(...corners) <= 0) continue; // behind the window
-        const share = off / reach;
-        cells[j * wide + i]!.push({ n, light: (colour.g * (1 - share * share) ** 2) / (off * off + 6) });
+        const [x, z] = [x0 + i * CELL, z0 + j * CELL];
+        const off = Math.hypot(MathUtils.clamp(at.x, x, x + CELL) - at.x, MathUtils.clamp(at.z, z, z + CELL) - at.z) - half;
+        const corners = [0, CELL].flatMap((a) => [0, CELL].map((b) => (x + a - at.x) * way.x + (z + b - at.z) * way.z));
+        if (off >= reach || ((way.x || way.z) && way.y > -0.5 && Math.max(...corners) <= 0)) continue; // too far, or behind the window
+        for (const high of [0, 1]) {
+          if ((high ? HIGH - at.y : at.y - HIGH) >= reach) continue;
+          let light = 1e-6;
+          for (const y of high ? [3.4, 6, 9] : [0.2, 1.6]) {
+            for (let k = 0; k < 9; k += 1) light += seen(lamp, x + 0.5 * CELL * (k % 3), y, z + 0.5 * CELL * Math.floor(k / 3));
+          }
+          // Hardly anything but its own wall is beside a window high up, and that it does not light.
+          cell(i, j, high)?.set(n, high && half > 0 && kind !== 'sign' ? 0.15 * light : light);
+        }
       }
     }
   });
-  const ids = new Uint16Array(wide * deep * LAYERS * 4);
-  cells.forEach((cell, c) => {
-    cell.sort((a, b) => b.light - a.light);
-    cell.slice(0, 4 * LAYERS).forEach(({ n }, k) => {
-      ids[4 * LAYERS * c + k] = n + 1; // 0: none
-    });
-  });
-  uniforms.lampChart.value = chart(ids, LAYERS * wide, deep);
+  // From here on: the lamp's place in the list, the strongest first.
+  for (const known of cells) [...known].sort((a, b) => b[1] - a[1]).forEach(([n], place) => known.set(n, place));
+
+  const ids = new Uint32Array(cells.length * LAYERS * 4); // 0: none
+  for (const high of [0, 1]) {
+    for (let j = 0; j < deep; j += 1) {
+      for (let i = 0; i < wide; i += 1) {
+        cell(i, j, high)!.forEach((place, n) => {
+          if (place >= most) return;
+          // One bit for each corner of the cell: do all the cells around it look at this lamp (or are out of its reach)?
+          let around = 0;
+          for (let corner = 0; corner < 8; corner += 1) {
+            const [a, b] = [i - 1 + (corner & 1), j - 1 + ((corner >> 1) & 1)];
+            const layers = corner < 4 ? [high] : [0, 1]; // the last four are at the height where the other lists begin
+            const whole = layers.every((h) => [0, 1, 2, 3].every((k) => (cell(a + (k & 1), b + (k >> 1), h)?.get(n) ?? 0) < most));
+            if (whole) around |= 1 << corner;
+          }
+          ids[4 * LAYERS * ((high * deep + j) * wide + i) + place] = ((around << 24) | (n + 1)) >>> 0;
+        });
+      }
+    }
+  }
+  uniforms.lampChart.value.dispose();
+  uniforms.lampChart.value = chart(ids, LAYERS * wide, 2 * deep);
 }
 
 /** How much of the light is on, and the time. Several pieces of code may ask for them: they are declared only once. */
@@ -226,19 +287,29 @@ uniform highp sampler2D lampList;
 uniform highp usampler2D lampChart;
 uniform vec4 lampField;
 
-ivec2 lampCell( vec3 place ) {
-  vec2 at = ( place.xz - lampField.xy ) / ${CELL.toFixed(1)};
-  return min( at.x, at.y ) < 0.0 || at.x >= lampField.z || at.y >= lampField.w ? ivec2( - 1 ) : ivec2( at );
+// The cell that a place is in, how near it is to each corner of it, and how near to the height where the other lists begin.
+ivec2 lampCell( vec3 place, out vec4 corners, out float edge ) {
+  vec2 at = ( place.xz - lampField.xy ) / ${CELL.toFixed(1)}, in01 = fract( at );
+  corners = vec4( 1.0 - in01.x, in01.x, 1.0 - in01.x, in01.x ) * vec4( 1.0 - in01.yy, in01.yy );
+  edge = max( 1.0 - abs( place.y - ${HIGH.toFixed(1)} ) / ${FADE.toFixed(1)}, 0.0 );
+  if ( min( at.x, at.y ) < 0.0 || at.x >= lampField.z || at.y >= lampField.w ) return ivec2( - 1 );
+  return ivec2( at ) + ivec2( 0, place.y < ${HIGH.toFixed(1)} ? 0 : int( lampField.w ) );
+}
+
+// 1, or less towards a cell that has no room for this lamp.
+float lampKnown( uint id, vec4 corners, float edge ) {
+  uvec4 bits = uvec4( id );
+  return dot( corners, mix( vec4( ( bits >> uvec4( 24, 25, 26, 27 ) ) & 1u ), vec4( ( bits >> uvec4( 28, 29, 30, 31 ) ) & 1u ), edge ) );
 }
 
 // The light of lamp id at a place, and the way from there to it in metres. A window is as wide as it is:
 // what counts is the part of it that is nearest.
 vec3 lampSeen( uint id, vec3 place, out vec3 to ) {
-  int n = int( id ) - 1;
+  int n = int( id & 0xFFFFFFu ) - 1;
   ivec2 row = ivec2( 3 * ( n & ${ROW - 1} ), n >> ${Math.log2(ROW)} );
   vec4 at = texelFetch( lampList, row, 0 ), light = texelFetch( lampList, row + ivec2( 1, 0 ), 0 ), way = texelFetch( lampList, row + ivec2( 2, 0 ), 0 );
   to = at.xyz - place;
-  vec3 along = vec3( way.z, 0.0, - way.x );
+  vec3 along = vec3( way.z, 0.0, - way.x ) / max( length( way.xz ), 1e-3 );
   to -= along * clamp( dot( to, along ), - light.w, light.w );
   float far2 = dot( to, to );
   float share = far2 / ( at.w * at.w );
@@ -259,7 +330,9 @@ vec3 lampSeen( uint id, vec3 place, out vec3 to ) {
  */
 export const eachLamp = (place: string, body: string, layers = 'LAMPS'): string => /* glsl */ `
 {
-  ivec2 lampAt = lampCell( ${place} );
+  vec4 lampCorners;
+  float lampEdge;
+  ivec2 lampAt = lampCell( ${place}, lampCorners, lampEdge );
   if ( lampAt.x >= 0 ) {
     for ( int lampT = 0; lampT < ${layers}; lampT ++ ) {
       uvec4 lampIds = texelFetch( lampChart, ivec2( ${LAYERS} * lampAt.x + lampT, lampAt.y ), 0 );
@@ -268,6 +341,7 @@ export const eachLamp = (place: string, body: string, layers = 'LAMPS'): string 
         vec3 lampTo;
         vec3 lampLight = lampSeen( lampIds[ lampK ], ${place}, lampTo );
         if ( lampLight.r > 0.0 ) {
+          lampLight *= lampKnown( lampIds[ lampK ], lampCorners, lampEdge );
           ${body}
         }
       }

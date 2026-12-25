@@ -131,6 +131,7 @@ export class Moon {
     this.right = new Vector3().crossVectors(new Vector3(0, 1, 0), this.toward).normalize(); // as the shadow camera has them
     this.up = new Vector3().crossVectors(this.toward, this.right);
     light.castShadow = true;
+    light.position.copy(this.toward); // without shadows it stays there: only the direction counts
     uniforms.moonMatrix.value = light.shadow.matrix; // three keeps it up to date
   }
 

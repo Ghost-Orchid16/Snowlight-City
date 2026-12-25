@@ -15,7 +15,7 @@ from kit.palette import Palette
 
 PALETTE = Palette()
 ENTRIES = {e["id"]: e for e in catalogue.load()["assets"]}
-KINDS = {"lamp", "bulbs", "upstairs"} | set(PALETTE.surfaces["lit"])
+KINDS = {"lamp", "bulbs", "sign", "upstairs"} | set(PALETTE.surfaces["lit"])
 
 
 def found(asset):
@@ -64,6 +64,14 @@ class Lights(unittest.TestCase):
         for source in shop:
             self.assertEqual(source["way"], [0.0, -1.0, 0.0])
             self.assertGreater(source["half"], 1.0)
+
+    def test_signs(self):
+        """One slim lamp over the whole board, just under its cap, that shines down and back."""
+        (sign,) = [s for s in found("shop_bakery") if s["kind"] == "sign"]
+        self.assertGreater(sign["half"], 2.0)
+        self.assertEqual(sign["way"], [0.0, 0.447, -0.894])
+        self.assertNotIn("tall", sign)
+        self.assertEqual([s for s in found("shop_bakery") if s["kind"] == "lamp"], [], "it is no globe")
 
     def test_only_lit_windows_shine(self):
         self.assertEqual(panes((0, 1, 1, 2.5, "window_glass", False)), [])

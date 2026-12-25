@@ -245,7 +245,7 @@ export async function makeTable(renderer: WebGLRenderer, assets: Assets, dress: 
     shape.lineTo(long + THICK, -DEEP);
     const geometry = new ExtrudeGeometry(shape, { depth: THICK - 0.1, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 2 });
     geometry.deleteAttribute('uv');
-    const mesh = new Mesh(painted(geometry, 'paint_navy'), palette.material);
+    const mesh = new Mesh(painted(geometry, 'midnight_navy'), palette.material);
     mesh.applyMatrix4(new Matrix4().makeBasis(along, new Vector3(0, 1, 0), new Vector3().crossVectors(along, new Vector3(0, 1, 0))).setPosition(from));
     mesh.name = 'Base';
     return mesh;

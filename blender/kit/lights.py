@@ -6,12 +6,13 @@ down by hand: find() looks for the colours that glow and the panes that are lit 
 "surfaces": `glow`, `lit`), and puts what belongs together into one source.
 
 `lights` in the object's extras is a list of sources, in the model's own space (Blender's axes, metres):
-- kind   "lamp" (a globe or lantern), "bulbs" (a cluster of small ones), or what lies behind a lit
-         window: "home", "shop", "cafe"... ("upstairs": the higher windows of a front, taken together)
+- kind   "lamp" (a globe or lantern), "bulbs" (a cluster of small ones), "sign" (the slim lamp over a sign
+         board), or what lies behind a lit window: "home", "shop", "cafe"... ("upstairs": the higher
+         windows of a front, taken together)
 - at     its middle
 - power  how much light it gives; the globe of a street lamp is about 1
 - colour lamps and bulbs: three numbers from 0 to 1 (linear light)
-- half   windows: half their width, the light comes from all along it
+- half   windows and signs: half their width, the light comes from all along it
 - tall   windows near the ground: half their height, for the shaft of light that falls out of them
 - way    windows and lamps under a roof: where they shine; without it, all round
 """
@@ -26,6 +27,7 @@ LOW = 4.2  # metres: windows below this light the ground one by one, those above
 WIDEST = 4.4  # metres of window that one source stands for
 SHARES = {"home": 0.4, "plain": 0.22, "office": 0.5, "cafe": 0.85, "hall": 0.8, "stained": 0.7, "shop": 1.0}  # light per square metre
 MOST = 24  # sources a model may have; the weakest go first
+SIGN_LAMP = "sign_lamp"  # the colour of the lamps over sign boards
 
 
 def _faces(mesh, wanted):
@@ -60,7 +62,7 @@ def _clusters(faces, reach):
 
 def _lamps(mesh, palette):
     swatches = palette.surfaces["swatches"]
-    glowing = {name: s["glow"] for name, s in swatches.items() if s.get("glow") and name in palette.index}
+    glowing = {name: s["glow"] for name, s in swatches.items() if s.get("glow") and name in palette.index and name != SIGN_LAMP}
     faces = list(_faces(mesh, glowing))
     for kind, reach in (("lamp", LAMP_REACH), ("bulbs", BULB_REACH)):
         for middle, near in _clusters([f for f in faces if (kind == "bulbs") == f[1].startswith("bulb_")], reach):
@@ -71,6 +73,28 @@ def _lamps(mesh, palette):
             if kind == "lamp" and size[2] < 0.4 * min(size[0], size[1]):  # a flat lens under the head of a tall lamp
                 source["way"] = (0.0, 0.0, -1.0)
             yield source
+
+
+def _signs(mesh, palette):
+    """The slim lamps over sign boards. They shine down, and back on to the board."""
+    strips = []  # (corners, faces) of each: what touches belongs together
+    for face in _faces(mesh, {SIGN_LAMP}):
+        corners, faces = set(face[5]), [face]
+        for strip in [s for s in strips if s[0] & corners]:
+            strips.remove(strip)
+            corners |= strip[0]
+            faces += strip[1]
+        strips.append((corners, faces))
+    for corners, faces in strips:
+        area = sum(f[4] for f in faces)
+        fx, fy = (sum(f[3][k] * f[4] for f in faces) for k in range(2))  # it has no back, so this looks at the street
+        size = math.hypot(fx, fy)
+        fx, fy = fx / size, fy / size
+        across = [-fy * p[0] + fx * p[1] for p in corners]
+        out = sum(fx * p[0] + fy * p[1] for p in corners) / len(corners)
+        middle, half = 0.5 * (min(across) + max(across)), 0.5 * (max(across) - min(across))
+        yield {"kind": "sign", "at": (fx * out - fy * middle, fy * out + fx * middle, min(p[2] for p in corners)), "power": area ** 0.6,
+               "colour": list(palette.linear(SIGN_LAMP)), "half": half, "way": (-0.447 * fx, -0.447 * fy, -0.894)}
 
 
 def _windows(mesh, palette):
@@ -129,7 +153,7 @@ def _window(kind, way, left, right, high, depth, power):
 
 def find(mesh, palette):
     """The sources of a finished mesh, the strongest first."""
-    found = [s for s in list(_lamps(mesh, palette)) + list(_windows(mesh, palette)) if s["power"] > (0.1 if "half" in s else 0.03)]
+    found = [s for s in list(_lamps(mesh, palette)) + list(_signs(mesh, palette)) + list(_windows(mesh, palette)) if s["power"] > (0.1 if "half" in s else 0.03)]
     found.sort(key=lambda s: -s["power"])
     for source in found[:MOST]:
         source["power"] = round(source["power"], 3)

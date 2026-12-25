@@ -3,7 +3,8 @@
  *
  * - The curve is AgX, as in three.js: bright things run towards white instead of turning into flat orange,
  *   and snow under a lamp stays white. A little more contrast and colour make it a night.
- * - Shadows lean towards navy, lights towards amber.
+ * - Shadows lean towards navy, lights towards amber. A blue so deep that no screen can show it moves towards
+ *   grey just as far as it must, not towards a pure blue: the night stays navy (#0E1630).
  * - The corners are a little darker, as through a lens.
  */
 import { Effect } from 'postprocessing';
@@ -28,7 +29,11 @@ void mainImage( const in vec4 inputColor, const in vec2 uv, out vec4 outputColor
   float bright = dot( seen, vec3( 0.2126, 0.7152, 0.0722 ) );
   seen = bright + 1.22 * ( seen - bright );
   seen += mix( vec3( - 0.004, 0.002, 0.014 ), vec3( 0.008, 0.001, - 0.012 ), smoothstep( 0.1, 0.75, bright ) );
-  outputColor = vec4( clamp( GRADE_OUT * pow( max( AGX_OUT * seen, 0.0 ), vec3( 2.2 ) ), 0.0, 1.0 ), 1.0 );
+  vec3 shown = GRADE_OUT * pow( max( AGX_OUT * seen, 0.0 ), vec3( 2.2 ) );
+  float grey = dot( shown, vec3( 0.2126, 0.7152, 0.0722 ) ), least = min( min( shown.r, shown.g ), shown.b );
+  float floored = grey * mix( 0.3, 0.1, smoothstep( 0.1, 0.5, bright ) );
+  if ( least < floored ) shown = grey + ( shown - grey ) * ( ( grey - floored ) / max( grey - least, 1e-6 ) );
+  outputColor = vec4( clamp( shown, 0.0, 1.0 ), 1.0 );
 }`;
 
 export class Grade extends Effect {

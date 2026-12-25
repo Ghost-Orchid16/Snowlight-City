@@ -443,14 +443,16 @@ def awning(k, x0, x1, z_top, depth, drop, colours, stripe=0.32, valance=0.24, se
 
 
 def sign_board(k, x0, x1, z0, z1, text, board="paint_navy", letters_swatch="gold_trim", depth=0.08, snow=True, seed=1):
-    """A fascia board with chunky raised letters and a little moulded cap carrying snow."""
+    """A fascia board with chunky raised letters, and a little moulded cap that carries snow. Under the cap
+    hides a slim lamp that lights the letters."""
     k.put(cube((x0, -depth, z0), (x1, 0.0, z1), 0.012, ("+y",)), board)
-    k.put(cube((x0 - 0.05, -depth - 0.05, z1), (x1 + 0.05, 0.0, z1 + 0.07), 0.012, ("+y",)), board)
+    k.put(cube((x0 - 0.05, -depth - 0.08, z1), (x1 + 0.05, 0.0, z1 + 0.07), 0.012, ("+y",)), board)
+    k.put(cube((x0 + 0.08, -depth - 0.065, z1 - 0.032), (x1 - 0.08, -depth - 0.02, z1), 0.0, ("+y", "+z")), "sign_lamp")
     height = min(0.62 * (z1 - z0), (x1 - x0 - 0.3) / max(1.0, len(text) * letters.ADVANCE / 7.0))
     zb = z0 + (z1 - z0 - height) / 2.0
     k.puts(letters.text_pieces(text, (x0 + x1) / 2.0, zb, height, depth=0.035, y_face=-depth), letters_swatch)
     if snow:
-        k.snow(shapes.snow_sill(x0 - 0.04, x1 + 0.04, 0.0, -depth - 0.06, z1 + 0.07, 0.06, droop=0.03, seed=seed, **LEDGE))
+        k.snow(shapes.snow_sill(x0 - 0.04, x1 + 0.04, 0.0, -depth - 0.085, z1 + 0.07, 0.06, droop=0.03, seed=seed, **LEDGE))
 
 
 def blade_sign(k, x, z0, text, board="awning_red", letters_swatch="bulb_warm", width=0.55, out=0.9, seed=1):
