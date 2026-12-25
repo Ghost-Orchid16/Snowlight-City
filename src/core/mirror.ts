@@ -44,6 +44,30 @@ vec3 mirrorSees( vec3 place, vec3 way, float away, float level ) {
   #endif
   return sky;
 }
+
+// How far apart neighbouring pixels look in it, as such a level. With less blur, small lights would break
+// up into dots. It compares pixels, so call it outside of branches.
+float mirrorApart( vec3 place, vec3 way, float away ) {
+  #if MIRROR > 0
+    vec4 at = mirrorMatrix * vec4( place.x + way.x * away, mirrorPlane.x + way.y * away, place.z + way.z * away, 1.0 );
+    vec2 spot = at.xy / at.w * vec2( textureSize( mirrorMap, 0 ) );
+    vec2 dx = dFdx( spot ), dy = dFdy( spot );
+    return 0.5 * log2( max( max( dot( dx, dx ), dot( dy, dy ) ), 1.0 ) );
+  #else
+    return 0.0;
+  #endif
+}
+
+// The level at which looks into two directions, so many steps apart, melt into each other.
+float mirrorBetween( vec3 place, vec3 one, vec3 two, float away, float steps ) {
+  #if MIRROR > 0
+    vec4 a = mirrorMatrix * vec4( place.x + one.x * away, mirrorPlane.x + one.y * away, place.z + one.z * away, 1.0 );
+    vec4 b = mirrorMatrix * vec4( place.x + two.x * away, mirrorPlane.x + two.y * away, place.z + two.z * away, 1.0 );
+    return log2( max( length( ( a.xy / a.w - b.xy / b.w ) * vec2( textureSize( mirrorMap, 0 ) ) ) / steps, 1.0 ) );
+  #else
+    return 0.0;
+  #endif
+}
 #endif
 `;
 

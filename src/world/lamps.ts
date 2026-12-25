@@ -58,6 +58,7 @@ export interface Lamp {
 /** Texels of four lamps in every cell, on every quality level; Low reads one, High all three. */
 const LAYERS = 3;
 const CELL = 4; // metres
+export const LAMP_CELL = CELL;
 const ROW = 256; // lamps to a row of the list
 
 const list = (data: Float32Array, width: number, height: number): DataTexture => {

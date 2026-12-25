@@ -171,7 +171,7 @@ vec2 surfClimb = vec2( 0.0 );
     float pace = length( shore.rg );
     vec2 tilt = ${(2 * RIPPLE_SLOPE).toFixed(1)} * even * ( slope + 0.5 * small ) * ( 0.12 + 0.6 * pace );
     // Slush and a thin skin of new ice.
-    vec4 skins = shares.x * ( textureGrad( surfSheet, one / 2.9 + jump, dx / 2.9, dy / 2.9 ) - 0.5 ) + shares.y * ( textureGrad( surfSheet, two / 2.9 + jump2, dx / 2.9, dy / 2.9 ) - 0.5 );
+    vec4 skins = shares.x * ( textureGrad( surfSheet, one / 2.9 + jump, rx / 2.9, ry / 2.9 ) - 0.5 ) + shares.y * ( textureGrad( surfSheet, two / 2.9 + jump2, rx / 2.9, ry / 2.9 ) - 0.5 );
     float beside = 1.0 - smoothstep( 0.0, 1.1, - edge );
     float skin = smoothstep( 0.2, 0.36, even * ( skins.r + 0.45 * skins.g ) + 0.24 * beside - 0.05 );
     vec3 water = mix( vec3( 0.006, 0.017, 0.029 ), vec3( 0.013, 0.042, 0.055 ), beside );
@@ -197,23 +197,28 @@ normal = normalize( normal + ( viewMatrix * vec4( waterTilt.x, 0.0, waterTilt.y,
  */
 export const WATER_LIGHT = /* glsl */ `
 #if NIGHT > 0
+#define WATER_LOOKS ( LAMPS > 1 ? 5 : 1 )
+vec3 waterUp = inverseTransformDirection( normal, viewMatrix );
+vec3 waterLook = normalize( vSurfWorld - cameraPosition );
+float waterApart = mirrorApart( vSurfWorld, reflect( waterLook, waterUp ), 6.0 );
 if ( waterMirror > 0.0 ) {
-  vec3 up = inverseTransformDirection( normal, viewMatrix );
-  vec3 look = normalize( vSurfWorld - cameraPosition );
-  vec2 ahead = look.xz / max( length( look.xz ), 1e-3 );
+  vec3 up = waterUp, look = waterLook;
+  // Ripples too small to see draw lights out towards the eye.
+  vec3 ahead = 0.16 * waterOpen * vec3( look.x, 0.0, look.z ) / max( length( look.xz ), 1e-3 );
+  float soft = max( 4.0 * waterFrost, waterApart );
+  soft = max( soft, mirrorBetween( vSurfWorld, reflect( look, normalize( up - 0.5 * ahead ) ), reflect( look, normalize( up + 0.5 * ahead ) ), 6.0, float( WATER_LOOKS ) ) );
   vec3 seen = vec3( 0.0 );
-  const int LOOKS = LAMPS > 1 ? 5 : 1;
-  for ( int i = 0; i < LOOKS; i ++ ) { // ripples too small to see draw lights out towards the eye
-    float s = ( float( i ) + 0.5 ) / float( LOOKS ) - 0.5;
-    vec3 way = reflect( look, normalize( up + 0.16 * waterOpen * s * vec3( ahead.x, 0.0, ahead.y ) ) );
+  for ( int i = 0; i < WATER_LOOKS; i ++ ) {
+    float s = ( float( i ) + 0.5 ) / float( WATER_LOOKS ) - 0.5;
+    vec3 way = reflect( look, normalize( up + s * ahead ) );
     way.y = max( way.y, 0.02 );
-    seen += mirrorSees( vSurfWorld, way, 6.0, 4.0 * waterFrost );
+    seen += mirrorSees( vSurfWorld, way, 6.0, soft );
   }
   float glance = 1.0 - clamp( - dot( look, up ), 0.0, 1.0 );
   float share = waterMirror * mix( 0.22, 1.0, glance * glance * glance );
   reflectedLight.directDiffuse *= 1.0 - share;
   reflectedLight.indirectDiffuse *= 1.0 - share;
-  totalEmissiveRadiance += seen * ( share / float( LOOKS ) );
+  totalEmissiveRadiance += seen * ( share / float( WATER_LOOKS ) );
 }
 #endif
 `;

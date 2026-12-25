@@ -10,6 +10,7 @@ import type { QualityPreset } from '../config/quality';
 import { Moon } from './moon';
 import { noiseSheet, SHEET_PARS } from './noiseSheet';
 import { setSwitches } from './switches';
+import { windRun } from './wind';
 
 /** From the city to the moon: low in the sky on the left, so that shadows run long across the snow. */
 export const MOON_WAY = new Vector3(-0.72, 0.6, 0.36).normalize();
@@ -51,7 +52,7 @@ vec3 nightAir( vec3 colour, vec3 world ) {
   float top = abs( cameraPosition.y - nightMist.x ) * nightMist.y, foot = max( world.y - nightMist.x, 0.0 ) * nightMist.y;
   float drop = top - foot;
   float mist = nightMist.z * far * ( abs( drop ) > 1e-3 ? ( exp( - foot ) - exp( - top ) ) / drop : exp( - foot ) );
-  vec2 drift = vec2( nightMist.w, 0.4 * nightMist.w );
+  vec2 drift = vec2( 0.8, - 0.6 ) * nightMist.w; // with the wind
   float patches = textureLod( surfSheet, world.xz / 47.0 - drift / 47.0, 2.0 ).r + textureLod( surfSheet, world.zx / 19.0 + drift / 31.0, 2.0 ).b;
   mist *= clamp( 2.6 * patches - 1.6, 0.25, 2.2 );
   colour = mix( colour, nightHaze, 1.0 - exp( - mist ) );
@@ -121,6 +122,6 @@ export class Night {
   /** `focus`: how far away the place is that the camera looks at. `elapsed`: seconds. */
   update(focus: number, elapsed: number): void {
     uniforms.nightFar.value.set(focus * 1.05 + 6, 1 / (40 + 0.9 * focus), 0, 0);
-    uniforms.nightMist.value.w = (elapsed * 0.35) % 7285; // both of its pictures come round together (5 times 47 times 31 metres)
+    uniforms.nightMist.value.w = windRun(elapsed) % 7285; // both of its pictures come round together (5 times 47 times 31 metres)
   }
 }

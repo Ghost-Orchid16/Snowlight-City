@@ -349,16 +349,18 @@ float surfMirror = 0.0;
 /** After the lights: metal and glossy paint mirror the sky and the ground, softly. Wet and icy ground shows the city in it. */
 export const MIRROR_LIGHT = /* glsl */ `
 #if NIGHT > 0 && LAMPS > 1
+vec3 wetUp = normalize( mix( vec3( 0.0, 1.0, 0.0 ), inverseTransformDirection( normal, viewMatrix ), 0.35 ) );
+vec3 wetLook = normalize( vSurfWorld - cameraPosition );
+float wetApart = mirrorApart( vSurfWorld, reflect( wetLook, wetUp ), 5.0 );
 if ( surfWet > 0.0 ) {
-  vec3 up = normalize( mix( vec3( 0.0, 1.0, 0.0 ), inverseTransformDirection( normal, viewMatrix ), 0.35 ) );
-  vec3 look = normalize( vSurfWorld - cameraPosition );
+  vec3 up = wetUp, look = wetLook;
   vec3 way = reflect( look, up );
   way.y = max( way.y, 0.02 );
   float glance = 1.0 - clamp( - dot( look, up ), 0.0, 1.0 );
   float share = surfWet * mix( 0.17, 0.9, glance * glance * glance );
   reflectedLight.directDiffuse *= 1.0 - share;
   reflectedLight.indirectDiffuse *= 1.0 - share;
-  totalEmissiveRadiance += share * mirrorSees( vSurfWorld, way, 5.0, 5.0 * clamp( material.roughness - 0.12, 0.0, 1.0 ) );
+  totalEmissiveRadiance += share * mirrorSees( vSurfWorld, way, 5.0, max( 5.0 * clamp( material.roughness - 0.12, 0.0, 1.0 ), wetApart ) );
 }
 #endif
 #if NUM_HEMI_LIGHTS > 0

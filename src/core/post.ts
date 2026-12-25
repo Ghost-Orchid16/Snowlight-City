@@ -3,7 +3,8 @@
  *
  * 1. The city, in linear light and without an upper limit, with four samples to a pixel (the cut-out twigs
  *    and railings need them for smooth edges).
- * 2. The fine contact shade on it (occlusion.ts, High only), and then what hangs in the air (layers.ts).
+ * 2. The fine contact shade on it (occlusion.ts, High only), then mist and the light in it (world/veil.ts),
+ *    and then what flies through the air (layers.ts).
  * 3. The lens: a glow round what is brighter than snow can be, and the tilted focus (tiltShift.ts).
  * 4. The look of the photograph (grade.ts).
  */
@@ -16,18 +17,56 @@ import { AIR_UNIFORMS, LAYER } from './layers';
 import { DEPTH_PARS, lensOf, Occlusion, OCCLUSION_PARS } from './occlusion';
 import { TiltShift } from './tiltShift';
 
+/** What the air itself shows (src/world/veil.ts): its light, and in alpha how much it lets through, drawn at a part of the size. */
+export interface AirVeil {
+  readonly texture: Texture;
+  /** One of its texels stands for so many pixels each way. 0: there is none. */
+  readonly step: number;
+  setSize(width: number, height: number): void;
+  /** Runs when the depth of the city is known (AIR_UNIFORMS). */
+  render(renderer: WebGLRenderer, eye: PerspectiveCamera): void;
+}
+
 const AIR = /* glsl */ `
 ${DEPTH_PARS}
 ${OCCLUSION_PARS}
 uniform sampler2D picture;
 varying vec2 vUv;
+
+#if VEIL > 0
+  uniform sampler2D veilMap;
+  // The four texels round a pixel, but hardly those that look at something nearer or further away.
+  vec4 veilSeen( ivec2 at, float metres ) {
+    ivec2 last = textureSize( veilMap, 0 ) - 1, end = textureSize( depthMap, 0 ) - 1;
+    vec2 to = vec2( at - VEIL / 2 ) / float( VEIL );
+    ivec2 base = ivec2( floor( to ) );
+    vec2 f = to - vec2( base );
+    vec4 sum = vec4( 0.0 );
+    float weight = 0.0;
+    for ( int i = 0; i < 4; i ++ ) {
+      ivec2 step_ = ivec2( i & 1, i >> 1 ), texel = clamp( base + step_, ivec2( 0 ), last );
+      float there = depthMetres( texelFetch( depthMap, min( texel * VEIL + VEIL / 2, end ), 0 ).r );
+      vec2 near = mix( 1.0 - f, f, vec2( step_ ) );
+      float w = near.x * near.y * exp( - abs( there - metres ) / ( 0.006 * metres + 0.05 ) ) + 1e-4;
+      sum += w * texelFetch( veilMap, texel, 0 );
+      weight += w;
+    }
+    return sum / weight;
+  }
+#endif
+
 void main() {
+  float metres = depthMetres( texelFetch( depthMap, ivec2( gl_FragCoord.xy ), 0 ).r );
   vec3 colour = texelFetch( picture, ivec2( gl_FragCoord.xy ), 0 ).rgb;
   #if CONTACT > 0
-    float open = occlusionOpen( vUv, depthMetres( texelFetch( depthMap, ivec2( gl_FragCoord.xy ), 0 ).r ) );
+    float open = occlusionOpen( vUv, metres );
     float bright = dot( colour, vec3( 0.2126, 0.7152, 0.0722 ) );
     // Less of it where moon or lamps shine, and none on what gives light itself.
     colour *= mix( 1.0, open, mix( 0.95, 0.5, smoothstep( 0.03, 0.4, bright ) ) * ( 1.0 - smoothstep( 0.9, 1.3, bright ) ) );
+  #endif
+  #if VEIL > 0
+    vec4 veil = veilSeen( ivec2( gl_FragCoord.xy ), metres );
+    colour = colour * veil.a + veil.rgb;
   #endif
   #if CONTACT == 2
     colour = vec3( 0.5 * open * open );
@@ -41,11 +80,13 @@ class AirPass extends Pass {
   private readonly material = new ShaderMaterial({
     name: 'Air',
     fragmentShader: AIR,
-    defines: { CONTACT: 0 },
-    uniforms: { ...AIR_UNIFORMS, picture: { value: null }, occlusionMap: { value: this.occlusion.texture } },
+    defines: { CONTACT: 0, VEIL: 0 },
+    uniforms: { ...AIR_UNIFORMS, picture: { value: null }, occlusionMap: { value: this.occlusion.texture }, veilMap: { value: null } },
   });
   private contact = false;
   private tall = 1;
+  /** The mist and the light in it. */
+  veil: AirVeil | null = null;
 
   constructor(private readonly city: Scene, private readonly eye: PerspectiveCamera) {
     super('AirPass');
@@ -66,12 +107,22 @@ class AirPass extends Pass {
   override setSize(width: number, height: number): void {
     this.tall = height;
     this.occlusion.setSize(width, height);
+    this.veil?.setSize(width, height);
   }
 
   override render(renderer: WebGLRenderer, from: WebGLRenderTarget, to: WebGLRenderTarget | null): void {
     const { eye } = this;
     lensOf(eye, AIR_UNIFORMS.depthLens.value);
     if (this.contact) this.occlusion.render(renderer, AIR_UNIFORMS.depthMap.value!, eye, this.tall);
+    const step = this.veil?.step ?? 0;
+    if (step > 0) {
+      this.veil!.render(renderer, eye);
+      this.material.uniforms.veilMap!.value = this.veil!.texture;
+    }
+    if (this.material.defines.VEIL !== step) {
+      this.material.defines.VEIL = step;
+      this.material.needsUpdate = true;
+    }
     this.material.uniforms.picture!.value = from.texture;
     drawFull(renderer, this.material, to);
     // Now the air itself, straight onto that picture.
@@ -126,6 +177,11 @@ export class Post {
     this.look = new EffectPass(this.camera, ...effects);
     this.look.dithering = true;
     this.composer.addPass(this.look);
+  }
+
+  /** Hang mist, and the light in it, between the city and the lens. */
+  hang(veil: AirVeil): void {
+    this.air.veil = veil;
   }
 
   /** `focus`: how far away the place is that the camera looks at, in metres. */

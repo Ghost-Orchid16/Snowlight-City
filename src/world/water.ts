@@ -3,12 +3,13 @@
  * and quays rise out of it and hide the rest. waterShader.ts draws ice and river on it from the chart of
  * their shores.
  */
-import { DataTexture, Mesh, MeshStandardMaterial, PlaneGeometry, RGBAFormat, HalfFloatType, Vector4, type IUniform, type Texture, type Vector4Tuple, type WebGLRenderer } from 'three';
+import { DataTexture, DataUtils, Mesh, MeshStandardMaterial, PlaneGeometry, RGBAFormat, HalfFloatType, Vector4, type IUniform, type Texture, type Vector4Tuple, type WebGLRenderer } from 'three';
 import { LAYER } from '../core/layers';
 import { rippleSheet } from './ripples';
 import { WATER_LEVEL, type Shore } from './shore';
 
-const dry = new DataTexture(new Uint16Array(4), 1, 1, RGBAFormat, HalfFloatType);
+/** Without a chart it is a long way to any water. */
+const dry = new DataTexture(new Uint16Array([0, 0, DataUtils.toHalfFloat(-100), 0]), 1, 1, RGBAFormat, HalfFloatType);
 dry.needsUpdate = true;
 
 const uniforms = {

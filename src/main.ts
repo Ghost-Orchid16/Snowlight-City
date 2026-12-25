@@ -22,7 +22,7 @@
  *   ?contact                 only the fine contact shade that High adds (night views)
  *   ?lit=0.5                 how much of the city's own light is on (0 to 1), at night
  *   ?off=shade,lights        leave parts of the look out, for pictures with and without them: shade, contact,
- *                            lights, bloom, tilt, reflection, flow
+ *                            lights, bloom, tilt, reflection, flow, snowfall, spray, mist
  *   ?shoot&t=20              for scripts/shoot.mjs: draw one moment (in seconds), then stop
  */
 import './ui/fonts.css';
@@ -59,9 +59,13 @@ import type { Placed } from './world/batch';
 import { applySurfaces, setSurfaceLevel } from './world/surfaces';
 import { swatchColor } from './world/palette';
 import { layGroundShade, setWindowGlow } from './world/shade';
+import { Snowfall } from './world/snowfall';
+import { findEdges, Spray } from './world/spray';
 import { setSwitches } from './world/switches';
 import type { Table } from './world/table';
 import { registerPlaceholders } from './world/placeholders';
+import { Veil } from './world/veil';
+import { setCalm } from './world/wind';
 
 /** Hook for automated screenshots (scripts/shoot.mjs) and the dev panel. */
 export interface DebugHook {
@@ -166,7 +170,14 @@ async function boot(): Promise<void> {
   const night = studio ? null : new Night(scene);
   const moon: Moon = night ? night.moon : studioLights(scene);
   const post = night ? new Post(renderer.three, scene, camera) : null; // the studio shows things as they are
+  const veil = night && !off.has('mist') ? new Veil() : null;
+  if (veil) post?.hang(veil);
   const mirror = night && tableView ? new Mirror() : null;
+  // Who asks their computer for less motion gets fewer flakes, and no gusts.
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  setCalm(calm);
+  const snowfall = night && !off.has('snowfall') ? new Snowfall() : null;
+  if (snowfall) scene.add(snowfall.points);
   renderer.onResize((width, height) => {
     const ratio = renderer.three.getPixelRatio();
     post?.setSize(width, height);
@@ -218,6 +229,7 @@ async function boot(): Promise<void> {
     bounds.set(new Vector3(x, -1, z), new Vector3(x + wide, table.top, z + deep));
     layGroundShade(renderer.three, table.placed, tableView.TABLE);
     placed = table.placed;
+    veil?.setMist(tableView.TABLE);
     moves.push(table.update);
   } else if (catalogue) {
     const testAsset = await assets.model(overview ? OVERVIEW_ROWS[0] : catalogue.family);
@@ -271,6 +283,8 @@ async function boot(): Promise<void> {
   // The studio shows things by its own light: there the city's stays off.
   const lit = studio || off.has('lights') ? 0 : MathUtils.clamp(Number(params.get('lit') ?? 1), 0, 1);
   layLamps(gatherLamps(placed));
+  const spray = night && !off.has('spray') ? new Spray(findEdges(placed)) : null;
+  if (spray) scene.add(spray.points);
   setLitAmount(lit);
   setWindowGlow(lit);
   const middle = bounds.getCenter(new Vector3());
@@ -307,6 +321,8 @@ async function boot(): Promise<void> {
       params.has('contact'),
     );
     mirror?.setShare(off.has('reflection') ? 0 : preset.mirror);
+    veil?.setLevel(...preset.veil);
+    snowfall?.setCount(preset.snowflakes, calm ? 0.5 : 1);
     setSurfaceLevel(preset.relief);
     setLampLevel(lit > 0 ? preset.lamps : 0);
     events.emit('quality:changed', { setting, level: preset.level });
@@ -329,6 +345,9 @@ async function boot(): Promise<void> {
     night?.update(away, time);
     for (const move of moves) move(time);
     post?.setFocus(away);
+    const tall = renderer.three.domElement.height;
+    snowfall?.update(camera, view ? target : middle, away, time, tall);
+    spray?.setView(tall, camera.fov);
     if (tableView) moon.follow(camera, bounds);
     else moon.cover(bounds);
     if (mirror && table) mirror.render(renderer.three, scene, camera, table.mirrorLevel(camera), dt);

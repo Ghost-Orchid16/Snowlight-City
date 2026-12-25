@@ -8,7 +8,7 @@
  * - The filter replaces the one in three.js for every material. It follows the slope of the surface that
  *   the shadow falls on, so that folds in the snow and thin cables do not break up into dots.
  */
-import { DirectionalLight, ShaderChunk, Vector3, Vector4, type Box3, type IUniform, type Material, type PerspectiveCamera, type Texture } from 'three';
+import { DirectionalLight, ShaderChunk, ShaderLib, Vector3, Vector4, type Box3, type IUniform, type Material, type PerspectiveCamera, type Texture } from 'three';
 import type { QualityPreset } from '../config/quality';
 import { shaded } from './shade';
 import { followSwitches, setSwitches } from './switches';
@@ -22,7 +22,7 @@ const SOFTEST = 0.4;
 const STEP = 1.1;
 
 const uniforms = {
-  /** The shadow map as a picture: 1 minus the depth, exactly 1 where the moonlight meets nothing. */
+  /** The shadow map as a picture, read with moonMeets(). */
   moonDepth: { value: null } as IUniform<Texture | null>,
   /** Metres from the front to the back of the shadow box, then blur per metre, least and most (shares of its width). */
   moonSoft: { value: new Vector4(1, 0, 0, 0) },
@@ -31,6 +31,15 @@ const uniforms = {
 /** Every material that shadows fall on needs these (in onBeforeCompile). */
 export const MOON_UNIFORMS: Readonly<Record<string, IUniform>> = uniforms;
 
+/** moonMeets(): how deep in the shadow box (0 to 1) the moonlight meets something. Above 1: it meets nothing. */
+export const MOON_DEPTH = /* glsl */ `
+float moonMeets( sampler2D map, ivec2 texel ) {
+  vec2 seen = texelFetch( map, texel, 0 ).rg;
+  float left = seen.r + seen.g / 255.0;
+  return left > 1.0 ? 2.0 : 1.0 - left;
+}
+`;
+
 const FILTER = /* glsl */ `
 #ifndef MOON_TAPS
   #define MOON_TAPS 0 // 0: the same blur everywhere
@@ -38,6 +47,7 @@ const FILTER = /* glsl */ `
 #if MOON_TAPS > 0
   uniform sampler2D moonDepth;
   uniform vec4 moonSoft;
+  ${MOON_DEPTH}
 #endif
 
 float getShadow( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord ) {
@@ -55,13 +65,12 @@ float getShadow( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadowInte
   float lit = 0.0;
   #if MOON_TAPS > 0
     float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;
-    // How far above this place is what stands in the light? Only roughly: the picture has 256 depths.
-    float found = 0.0, above = 0.0;
+    // How far above this place is what stands in the light?
+    float found = 0.0, above = 0.0, spare = 0.03 / moonSoft.x + 1.5 * ( abs( slope.x ) + abs( slope.y ) ) / shadowMapSize.x;
     for ( int i = 0; i < 9; i ++ ) {
       vec2 off = vogelDiskSample( i, 9, phi ) * sqrt( float( i ) / 8.0 ) * moonSoft.w * 0.8; // the first one right here, or a thin post would slip through
-      float seen = texelFetch( moonDepth, ivec2( clamp( ( at.xy + off ) * shadowMapSize, vec2( 0.0 ), shadowMapSize - 1.0 ) ), 0 ).r;
-      float gap = at.z + dot( off, slope ) - ( 1.0 - seen ) - 0.004;
-      if ( seen < 1.0 && gap > 0.0 ) { found += 1.0; above += gap; }
+      float gap = at.z + dot( off, slope ) - spare - moonMeets( moonDepth, ivec2( clamp( ( at.xy + off ) * shadowMapSize, vec2( 0.0 ), shadowMapSize - 1.0 ) ) );
+      if ( gap > 0.0 ) { found += 1.0; above += gap; }
     }
     float blur = clamp( above / max( found, 1.0 ) * moonSoft.x * moonSoft.y, moonSoft.z, moonSoft.w );
     for ( int i = 0; i < MOON_TAPS; i ++ ) {
@@ -97,6 +106,13 @@ float getShadow( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadowInte
   const end = chunk.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', start);
   if (start < 0 || end < 0) throw new Error('three.js changed its shadow filter: see src/world/moon.ts');
   ShaderChunk.shadowmap_pars_fragment = chunk.slice(0, start) + FILTER + chunk.slice(end);
+
+  // three.js writes the depth into the map's picture in 256 steps, a hand's breadth each: the blur would
+  // jump from one to the next. The second colour channel takes what is left over.
+  const line = 'gl_FragColor = vec4( vec3( 1.0 - fragCoordZ ), opacity );';
+  const { depth } = ShaderLib;
+  if (!depth.fragmentShader.includes(line)) throw new Error('three.js changed its depth material: see src/world/moon.ts');
+  depth.fragmentShader = depth.fragmentShader.replace(line, 'float left = 255.0 * ( 1.0 - fragCoordZ ); gl_FragColor = vec4( floor( left ) / 255.0, fract( left ), 0.0, opacity );');
 }
 
 export class Moon {

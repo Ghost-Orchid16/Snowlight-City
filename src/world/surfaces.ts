@@ -12,7 +12,7 @@
  * - Patterns are laid out in the model's own space, so they stay put on it. They fade out, or even out,
  *   before they get smaller than a pixel, so nothing shimmers from afar.
  */
-import type { Material, Mesh, Object3D } from 'three';
+import { DoubleSide, type Material, type Mesh, type Object3D } from 'three';
 import { MIRROR_PARS, MIRROR_UNIFORMS } from '../core/mirror';
 import { CITY_PARS, lamplit } from './lamps';
 import { maskSheet } from './masks';
@@ -38,6 +38,7 @@ function patch(material: Material, kind: 'palette' | 'snow' | 'water'): void {
   const palette = kind === 'palette';
   const water = kind === 'water';
   followSwitches(material);
+  if (kind === 'snow') material.shadowSide = DoubleSide; // snow has no underside: from its back faces alone, light would shine through it
   material.customProgramCacheKey = () => `snowlight-surfaces-10-${kind}`;
   material.onBeforeCompile = (shader) => {
     lamplit(shader, 'vSurfWorld', 'snowy', true);
