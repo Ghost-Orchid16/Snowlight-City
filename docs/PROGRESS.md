@@ -2,7 +2,11 @@
 
 Updated at the end of every work session. Newest entries first.
 
-## Status: 25 Dec 2026, Phase 1: a piece of city (waiting for approval)
+## Status: 25 Dec 2026, Phase 1, second round: ten times bigger (being built)
+
+The user did not approve the first round: "its still too small i want its to 10x the size it has now … without any compromisation in the content and code". It is being built as about 120 blocks instead of 12 (see "Not approved on 25 Dec 2026" in `docs/PLAN.md`). What stands below is the first round.
+
+## Status: 25 Dec 2026, Phase 1: a piece of city (first round: too small for the user)
 
 **The user's go on 25 Dec:** "ok start phase 1 but i dont want a small city u showed in ur screenshots i want a bit city ok but not too big that its endless it should be big enough to go around a bit". The street corner of the plan now stands in the middle of a town, at the size of the final city. **Next:** nothing before the user's approval. Then Phase 2.
 

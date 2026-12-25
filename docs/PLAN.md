@@ -247,6 +247,26 @@ So the corner below is built as planned, at full quality, but it stands in the m
 
 **Dates:** 24 Dec has passed and 30 Dec is the next release. Which games fit until then is a question for the user after this checkpoint.
 
+### Not approved on 25 Dec 2026: ten times bigger
+
+**The user's words:** "use gamedev skills karpathy skills ui ux pro max impeccable and i dont approve phase 1 its still too small i want its to 10x the size it has now according to the screenshot you have shown without any compromisation in the content and code so make it".
+
+**What that means here** (said to the user before building): ten times the *area*, so about 120 blocks instead of 12 and well over 1,000 buildings instead of 140. Not ten times in every direction: "not too big that its endless" still holds.
+
+| | |
+|---|---|
+| **Streets** | A plan drawn in text at the top of `src/world/layout.ts`: 13 lines by 13, with long blocks, missing corners and staggered streets where a real town has them, traffic lights where main streets cross, stop signs elsewhere |
+| **Districts** | All of SPEC 6 at their proper size: Town Square, a park of six cells with playground and snowball field, Bakery Street, Downtown in the north-east, the riverside with bridges, a frozen lake in the south-west, Santa's hill in the north, and residential streets between them |
+| **What stays** | The heart round the starting crossing stays as it was made by hand. The other blocks are laid out by rules, with seeds that belong to the place, and checked by `npm run check:city` |
+| **No copies side by side** | Buildings come in several colour schemes and swapped left to right, and there are new models |
+| **Life** | Cars, people and ploughs grow with the streets, so the city is neither empty nor crowded |
+
+**Budgets stay as they are:** under about 300 draw calls, under about 15 MB before the first picture (what is far away loads after it), 60 fps on Medium with integrated graphics. That is the work: only what is near may cost time and memory.
+
+**It comes earlier than planned (Phase 2 and 3):** the full street layout, every district, the park with its playground, the bridges and the lake. **It still waits for its own phase:** the mini map, the regions with their lit and dark states, fireworks, the giant tree with its countdowns, sound, the games.
+
+**Order of work:** the map (seen from above first), drawing that scales, traffic and people, new models, camera and loading, then all checks and pictures. Then **STOP** again for the user's approval.
+
 ### Order of work: the core look and architecture come first
 1. The layout data, the road, kerb and pavement geometry, and the camera (pan, zoom, clamp).
 2. **The look:** night lighting, fake lamp pools, the window shader, bloom, tilt-shift, vignette, colour grade, snowfall. Placeholders stand in until the GLBs arrive.
