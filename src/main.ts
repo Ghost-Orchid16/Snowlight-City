@@ -56,7 +56,7 @@ import { gatherLamps, layLamps, setCityTime, setLampLevel, setLitAmount } from '
 import { applyCutouts } from './world/masks';
 import { moonlit, type Moon } from './world/moon';
 import { Night } from './world/night';
-import type { Placed } from './world/batch';
+import { batch, type Placed } from './world/batch';
 import { applySurfaces, setSurfaceLevel } from './world/surfaces';
 import { swatchColor } from './world/palette';
 import { layGroundShade, setWindowGlow } from './world/shade';
@@ -154,7 +154,7 @@ async function boot(): Promise<void> {
   // --- Scene: a quiet snowy night ---------------------------------------------------------
   const scene = new Scene();
 
-  const camera = new PerspectiveCamera(view?.fov ?? CAMERA.fovDeg, 1, 0.5, 600);
+  const camera = new PerspectiveCamera(view?.fov ?? CAMERA.fovDeg, 1, 0.5, 2000);
   const target = view ? new Vector3(...view.target) : new Vector3(0.8, 1.6, 0);
   placeCamera(
     camera,
@@ -185,8 +185,9 @@ async function boot(): Promise<void> {
     mirror?.setSize(width * ratio, height * ratio);
   });
 
+  const wide = studio ? 400 : 3600; // at night it fades into the haze long before it ends
   const ground = new Mesh(
-    new PlaneGeometry(400, 400).rotateX(-Math.PI / 2),
+    new PlaneGeometry(wide, wide).rotateX(-Math.PI / 2),
     new MeshStandardMaterial({ color: studio ? STUDIO_FLOOR : swatchColor('snow'), roughness: 0.95, metalness: 0 }),
   );
   // Models stand right on the ground: keep it behind them in depth, also at a flat angle.
@@ -248,8 +249,15 @@ async function boot(): Promise<void> {
     }
     const { group, items } = overview ? layoutRows(roots) : layoutRow(testAsset.root, catalogue.page, false, catalogue.item);
     if (items.length === 0) throw new Error(`Nothing to show for the view ${params.get('view')}`);
-    scene.add(group);
     bounds.setFromObject(group);
+    if (overview && surfaces) {
+      placed = [{ model: group, matrix: new Matrix4() }];
+      const all = batch(placed, 'Overview'); // as the city will: hardly more draw calls than for one building
+      enableShadows(all);
+      scene.add(all);
+    } else {
+      scene.add(group);
+    }
     ground.position.y = Math.min(0, bounds.min.y) - 0.002; // road modules sit below pavement level
     const angle = (name: string, fallback: number): number => (params.has(name) ? Number(params.get(name)) : fallback);
     camera.fov = angle('fov', 26);
@@ -277,7 +285,7 @@ async function boot(): Promise<void> {
   }
   if (!tableView) {
     const at = [bounds.min.x - 4, bounds.min.z - 4, bounds.max.x - bounds.min.x + 8, bounds.max.z - bounds.min.z + 8] as const;
-    placed = scene.children.map((model) => ({ model, matrix: new Matrix4() }));
+    if (placed.length === 0) placed = scene.children.filter((model) => model !== ground).map((model) => ({ model, matrix: new Matrix4() }));
     layGroundShade(renderer.three, placed, at);
     veil?.setMist([at[0] - 12, at[1] - 12, at[2] + 24, at[3] + 24], off.has('mist') ? 0 : 1);
   }
