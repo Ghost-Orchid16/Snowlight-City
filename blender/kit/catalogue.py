@@ -8,7 +8,7 @@ laptop (blender/assets/catalogue_family.py copies the meshes 1:1 and exports the
 import json
 import os
 
-from . import avenue, civic, houses, ironwork, lights, people, rowhouses, shade, shapes, shops, street, towers, trees, vehicles, water
+from . import avenue, civic, houses, ironwork, lights, people, rears, rowhouses, shade, shapes, shops, street, towers, trees, vehicles, water
 from .mesh import v_cross, v_norm, v_sub
 
 CATALOGUE_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "catalogue.json")
@@ -54,6 +54,7 @@ ARCHETYPES = {
     "garland_span": street.garland_span,
     "string_lights_span": street.string_lights_span,
     "wall_lantern": street.wall_lantern,
+    "wall_windows": rears.wall_windows,
     "fence_iron": ironwork.fence_iron,
     "fence_picket": ironwork.fence_picket,
     "fence_post": ironwork.fence_post,

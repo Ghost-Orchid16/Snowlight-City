@@ -432,7 +432,8 @@
         "letters": "gold_trim",
         "cornice": "brownstone_dark",
         "door": "door_green"
-      }
+      },
+      "kitchen": true
     },
     {
       "id": "shop_toys",
@@ -558,7 +559,8 @@
         "letters": "awning_yellow",
         "cornice": "steel",
         "blade": "awning_red"
-      }
+      },
+      "kitchen": true
     },
     {
       "id": "shop_barber",
@@ -639,7 +641,8 @@
         "letters": "paint_white",
         "cornice": "paint_white",
         "door": "door_green"
-      }
+      },
+      "kitchen": true
     },
     {
       "id": "cafe_snowdrop",
@@ -1214,6 +1217,52 @@
       "family": "street",
       "archetype": "wall_lantern",
       "seed": 0.97
+    },
+    {
+      "id": "wall_windows_tall",
+      "family": "street",
+      "archetype": "wall_windows",
+      "seed": 0.417,
+      "columns": 2,
+      "apart": 4.2,
+      "floors": [
+        2.75,
+        6.0,
+        9.1
+      ]
+    },
+    {
+      "id": "wall_windows_low",
+      "family": "street",
+      "archetype": "wall_windows",
+      "seed": 0.683,
+      "columns": 2,
+      "apart": 4.4,
+      "floors": [
+        1.75,
+        4.95
+      ],
+      "colours": {
+        "frame": "paint_white",
+        "sill": "paint_white"
+      }
+    },
+    {
+      "id": "wall_windows_high",
+      "family": "street",
+      "archetype": "wall_windows",
+      "seed": 0.229,
+      "columns": 2,
+      "apart": 4.4,
+      "floors": [
+        1.75,
+        4.95,
+        8.15
+      ],
+      "colours": {
+        "frame": "paint_white",
+        "sill": "paint_white"
+      }
     },
     {
       "id": "streetlight_snowflake",

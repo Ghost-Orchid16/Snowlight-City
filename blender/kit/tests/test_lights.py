@@ -71,7 +71,9 @@ class Lights(unittest.TestCase):
         self.assertGreater(sign["half"], 2.0)
         self.assertEqual(sign["way"], [0.0, 0.447, -0.894])
         self.assertNotIn("tall", sign)
-        self.assertEqual([s for s in found("shop_bakery") if s["kind"] == "lamp"], [], "it is no globe")
+        lamps = [s for s in found("shop_bakery") if s["kind"] == "lamp"]
+        self.assertEqual([s for s in lamps if s["at"][1] < 0.0], [], "it is no globe")
+        self.assertEqual(len(lamps), 1, "the lantern at the back door (kit/rears.py)")
 
     def test_boards_lit_from_inside(self):
         """The cinema's marquee shines out over the pavement on three sides, and somebody sits in the ticket booth."""
@@ -80,7 +82,9 @@ class Lights(unittest.TestCase):
         self.assertEqual(front["way"], [0.0, -0.8, -0.6])
         self.assertGreater(front["half"], 4.0)
         self.assertEqual(sorted(s["way"][0] for s in sides), [-0.8, 0.8])
-        self.assertEqual([s for s in cinema if s["kind"] == "lamp"], [])
+        lamps = [s for s in cinema if s["kind"] == "lamp"]
+        self.assertEqual([s for s in lamps if s["at"][1] < 0.0], [], "the board shines by itself")
+        self.assertEqual(len(lamps), 3, "lanterns at the back door and the two side exits (kit/rears.py)")
         self.assertTrue([s for s in cinema if s["kind"] == "plain" and math.dist(s["at"][:2], (0.0, -ENTRIES["cinema_starlight"]["d"] / 2.0 - 1.5)) < 0.8])
 
     def test_floodlights_are_no_sources(self):

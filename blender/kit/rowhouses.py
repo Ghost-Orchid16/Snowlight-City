@@ -13,6 +13,7 @@ import math
 from . import parts, roofs, shapes
 from .building import PROFILES, Building
 from .mesh import m_rotate, m_translate
+from .rears import Rear
 from .shapes import box_between as cube
 
 IRON = "iron_black"
@@ -96,6 +97,7 @@ def rowhouse(spec, palette):
     for kind, rect, f, i in plans:
         base.hole("front", *rect)
         main.hole("front", *rect)
+    rear = Rear(B, (base, main), floor_z, 3, door=2)
     B.walls(base)
     B.walls(main)
 
@@ -168,6 +170,7 @@ def rowhouse(spec, palette):
         fy = y0 - 1.75
         parts.picket_fence(k, [(xs1 + 0.05, fy), (x1 - 0.08, fy), (x1 - 0.08, y0 - 0.06)], height=0.95, swatch=IRON,
                            seed=B.iseed + 9, gap=0.13)
+    rear.build(wall=wall, frame=sash, sill=stone, colour=door_c)
     return B.finish()
 
 
@@ -197,6 +200,7 @@ def painted(spec, palette):
             main.hole("front", xd - 0.55, xd + 0.55, fz, fz + 2.7)
         else:
             main.hole("front", xd - 0.47, xd + 0.47, fz + 0.6, fz + 2.6)
+    rear = Rear(B, (found_b, main), floor_z, 3, door=0)
     B.walls(found_b)
     B.walls(main)
     with B.facade(main, "front"):
@@ -252,4 +256,5 @@ def painted(spec, palette):
             k.put(cube((-0.6, -0.14, ga - 0.14), (0.6, 0.0, ga - 0.06), 0.01, ("+y",)), trim)
             k.snow(shapes.snow_sill(-0.58, 0.58, 0.0, -0.15, ga - 0.06, 0.04, droop=0.02, seed=B.iseed + 8))
         roofs.chimney(k, x1 - 0.7, 2.5, 0.6, 0.8, z_ridge - 2.8, z_ridge + 0.6, swatch="brick_red", seed=B.iseed + 4)
+    rear.build(wall=trim, frame=sash, sill=trim, colour=accent)
     return B.finish()

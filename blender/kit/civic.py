@@ -8,6 +8,7 @@ import math
 from . import letters, parts, roofs, shapes
 from .building import Building
 from .mesh import m_rotate, m_translate
+from .rears import Rear, painted_sign
 from .shade import is_lit
 from .shapes import box_between as cube
 
@@ -105,6 +106,7 @@ def bank(spec, palette):
             side_rects.append((side, rect))
     for xc in (x0 + 3.0, x1 - 3.0):
         cella.hole("front", xc - 0.75, xc + 0.75, podium + 1.4, podium + 5.0)
+    rear = Rear(B, (cella,), [podium], 3, width=1.3, low=1.4, high=5.0)
     B.walls(pod)
     B.walls(cella)
     with B.facade(cella, "front"):
@@ -135,6 +137,7 @@ def bank(spec, palette):
     if not spec.get("pediment", True):
         roofs.flat_roof(k, x0 + 0.3, x1 - 0.3, cella_y0, y1, z_top - 0.1, z_top, wall=stone, coping=stone, thick=0.2,
                         snow_t=0.1, seed=B.iseed + 5, sides="blr", coping_sides="blr")
+    rear.build(wall=stone, frame=door_c, sill=stone, pipe=False)
     return B.finish()
 
 
@@ -166,6 +169,7 @@ def firehouse(spec, palette):
             for z0, z1 in ((1.4, 3.6), (5.9, 8.0)):
                 side.append((s, (xc - 0.5, xc + 0.5, z0, z1)))
                 main.hole(s, xc - 0.5, xc + 0.5, z0, z1)
+    rear = Rear(B, (main,), [0.65, 5.15], 3, door=1, width=1.0, high=2.75)
     B.walls(main)
     with B.facade(main, "front"):
         for n, xc in enumerate(bays):
@@ -231,6 +235,7 @@ def firehouse(spec, palette):
     k.put(shapes.ellipsoid((tc[0], tc[1], 23.15), (0.08, 0.08, 0.08), 6, 4), "gold_trim")
     blocks = [(tx0, tx1, ty0, ty1), roofs.ac_unit(k, 2.0, 1.0, z_top - 0.1, seed=B.iseed + 4)]
     roofs.flat_roof(k, x0, x1, y0, y1, z_top - 0.1, z_par, wall=wall, coping=stone, blocks=blocks, seed=B.iseed, coping_sides="blr")
+    rear.build(wall=wall, frame="paint_white", sill=stone, colour=red)
     return B.finish()
 
 
@@ -259,6 +264,7 @@ def church(spec, palette):
             nave.hole(s, xc - 0.75, xc + 0.75, 1.6, 6.6)
     for xc in (x0 + 1.6, x1 - 1.6):
         nave.hole("front", xc - 0.7, xc + 0.7, 2.0, 6.5)
+    nave.hole("back", -1.5, 1.5, 1.9, 7.2)
     for s in ("front", "right", "back", "left"):
         u0, u1 = tower.span(s)
         tower.hole(s, (u0 + u1) / 2.0 - 0.7, (u0 + u1) / 2.0 + 0.7, 14.6, 17.6)
@@ -277,6 +283,8 @@ def church(spec, palette):
             if xb < u1 - 0.5:
                 k.put(cube((xb - 0.25, -0.6, 0.0), (xb + 0.25, 0.0, 4.5), 0.02, ("+y", "-z")), stone)
                 k.put(shapes.prism([(0.0, 0.0), (0.6, 0.0), (0.0, 1.2)], 0.5, ((xb, 0.0, 4.5), (0.0, -1.0, 0.0), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0)), skip_edges=(2,)), trim)
+    with B.facade(nave, "back"):  # over the altar
+        parts.arched_window(k, -1.5, 1.5, 1.9, 7.2, B.window_seed(), recess=0.35, sash_swatch="iron_black", wall=stone, arch_swatch=trim)
     with B.facade(tower, "front"):
         parts.door(k, -1.1, 1.1, 0.05, 4.4, colour=door_c, wall=stone, recess=0.45, leaves=2, surround="pediment", surround_swatch=trim,
                    wreath_on=True, step=True, step_swatch=trim, lanterns=True)
@@ -345,6 +353,7 @@ def library(spec, palette):
             main.hole("front", xc - 0.7, xc + 0.7, z0, z1)
             wings.append((xc, z0, z1))
     main.hole("front", -1.2, 1.2, podium, podium + 4.2)
+    rears = [Rear(B, (main,), [podium, podium + 4.1], count, side=side, width=1.4, low=0.9, high=3.5) for side, count in (("left", 4), ("back", 6), ("right", 4))]
     B.walls(pod)
     B.walls(main)
     with B.facade(main, "front"):
@@ -379,6 +388,8 @@ def library(spec, palette):
     k.put(shapes.cone((0.0, cy, z_top + 6.0), 0.7, 0.9, segments=10), dome_c)
     k.put(shapes.ellipsoid((0.0, cy, z_top + 7.0), (0.12, 0.12, 0.12), 6, 4), "gold_trim")
     k.snow(shapes.lathe([(0.52, 0.2), (0.57, 0.24), (0.3, 0.6), (0.05, 0.95)], 10, (0.0, cy, z_top + 6.0)))
+    for rear in rears:
+        rear.build(wall=stone, frame="bronze", sill=stone, pipe=False)
     return B.finish()
 
 
@@ -397,6 +408,7 @@ def cinema(spec, palette):
     for xc in (x0 + 2.2, x1 - 2.2):
         for z0, z1 in ((5.6, 7.6), (8.4, 10.2)):
             main.hole("front", xc - 0.7, xc + 0.7, z0, z1)
+    rears = [Rear(B, (main,), [0.35, 6.6], 4, door=2), Rear(B, (main,), [], 5, side="left", door=0), Rear(B, (main,), [], 5, side="right", door=4)]
     B.walls(main)
     with B.facade(main, "front"):
         parts.storefront(k, x0 + 1.0, x1 - 1.0, 0.05, 3.4, B.window_seed(), display="glass_hall", frame=accent, wall=wall, door_w=2.2, mullions=2,
@@ -451,4 +463,10 @@ def cinema(spec, palette):
     B.cornice(main, z_top, sides=("front",), profile="deco", swatch=trim, returns=0.5, icicles=6)
     blocks = [roofs.ac_unit(k, x0 + 2.0, 3.0, z_top + 0.1, seed=B.iseed + 1), roofs.ac_unit(k, x1 - 2.0, 5.0, z_top + 0.1, seed=B.iseed + 2)]
     roofs.flat_roof(k, x0, x1, y0, y1, z_top + 0.1, z_top + 0.6 + 0.0, wall=wall, coping=trim, blocks=blocks, seed=B.iseed, coping_sides="blr")
+    for rear in rears:  # the hall itself has no windows: two ways out, and its name on the wall
+        rear.build(wall=wall, frame=trim, sill=trim, colour=accent)
+        if rear.side != "back":
+            with B.facade(main, rear.side):
+                painted_sign(k, spec.get("sign", "STARLIGHT"), 0.0, 7.0, 1.7, "awning_cream")
+                painted_sign(k, "MOTION PICTURES", 0.0, 5.7, 0.62, "awning_cream")
     return B.finish()

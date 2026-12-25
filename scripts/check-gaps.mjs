@@ -22,6 +22,7 @@ const LIMIT = 16; // of 400 x 400 pixels: slivers where two rounded pieces meet 
 const ALLOWED = [
   ['street/wall_lantern', 4000, 'hangs on a wall, which covers its open back'],
   ['street_far/wall_lantern_far', 4000, 'hangs on a wall, which covers its open back'],
+  [/^street(_far)?\/wall_windows_/, 24000, 'windows that are put on a bare wall, which covers their open backs'],
   ['pipeline_test/DisplayBase', 800, 'the building stands on its opening'],
   ['vehicles/', 140, 'glass and wheel arches lie a centimetre proud of the body'],
   ['trees/', 260, 'snow lying along a branch has no underside'],
