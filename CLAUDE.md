@@ -22,13 +22,13 @@ A snowy American city at night, seen like a tilt-shift miniature diorama, with 8
 | Path | What |
 | --- | --- |
 | `src/config/` | `game.ts`: name, unlock and points tables, timings. `quality.ts`: Low/Medium/High presets |
-| `src/core/` | renderer, loop, input, time (`?now=`, speed), events, assets (GLB loader with placeholder fallback), and the way from the drawn city to the screen: `post.ts` puts together `occlusion.ts`, `tiltShift.ts` and `grade.ts`; `mirror.ts` |
-| `src/world/`, `src/ui/`, `src/games/<id>/` | city, interface, one folder per mini-game (each lazy-loaded). The night's look is in `night.ts`, `moon.ts`, `lamps.ts` (all light of the city), `shade.ts`, `water*.ts`, `shore.ts`, `wind.ts`, `snowfall.ts`, `spray.ts`, `veil.ts` (mist, light in the air); every file explains itself at its top |
+| `src/core/` | renderer, loop, input, `camera.ts` (pan, zoom, turn, Home), time (`?now=`, speed), events, assets (GLB loader with placeholder fallback), and the way from the drawn city to the screen: `post.ts` puts together `occlusion.ts`, `tiltShift.ts` and `grade.ts`; `mirror.ts` |
+| `src/world/`, `src/ui/`, `src/games/<id>/` | city, interface, one folder per mini-game (each lazy-loaded). **The map is data:** `layout.ts` (streets and what stands along them), `blocks.ts` (the 12 blocks), `land.ts` (ground, river, hills, woods); `city.ts` puts it up, `chunks.ts` decides what is drawn in detail. **What moves:** `lanes.ts`, `traffic.ts` and `walkers.ts` work out who is where (no drawing in there, so `check:city` can run them), `life.ts` puts them on the stage with `movers.ts` and `roadLight.ts`. **Snow on the streets:** `snowMap.ts`, `clearing.ts`, `banks.ts`. The night's look is in `night.ts`, `moon.ts`, `lamps.ts` (all light of the city), `shade.ts`, `water*.ts`, `shore.ts`, `wind.ts`, `snowfall.ts`, `spray.ts`, `veil.ts` (mist, light in the air); every file explains itself at its top |
 | `src/dev/devPanel.ts` | the `?dev` panel (dev builds only; `check-dist` fails the build if it leaks) |
 | `blender/` | Blender scripts (`build_all.py`, `lib/`, `assets/`), the pure-Python geometry kit (`kit/`, also run in the cloud by `npm run draft`), `palette.json`, `masks.json` (layout of the cut-out sheet), and the laptop's generated files |
-| `public/models/` | optimised GLBs and `manifest.json`, written by `npm run models` |
-| `scripts/` | Node tooling: `draft`, `shoot`, `models`, `verify-models`, `check:blender`, `check:gaps`, `check:masks`, `check:textures`, `check:water`, `check-dist`, `fonts` |
-| `tests/pipeline/`, `tests/gaps/` | browser pages used by `verify-models` and `check:gaps` (not part of the game build) |
+| `public/models/` | the models that ship: optimised GLBs and `manifest.json`, written by `npm run draft && npm run models`. Commit them only when models have changed, once at the end (14 MB each time) |
+| `scripts/` | Node tooling: `draft`, `shoot`, `models`, `verify-models`, `check:blender`, `check:gaps`, `check:masks`, `check:textures`, `check:water`, `check:city`, `check:camera`, `check-dist`, `fonts` |
+| `tests/pipeline/`, `tests/gaps/`, `tests/camera/` | browser pages used by `verify-models`, `check:gaps` and `check:camera` (not part of the game build) |
 
 ## Two machines (the hybrid workflow)
 
@@ -100,13 +100,13 @@ A snowy American city at night, seen like a tilt-shift miniature diorama, with 8
 ## Checkpoints
 
 - **Before Phase 1 (user, 22 Dec):** the 12 look steps in `docs/PLAN.md`. All of them are done and approved (user, 25 Dec).
-- **Now: Phase 1** (the user's go on 25 Dec, with a bigger city than one corner: see "Approved on 25 Dec 2026" in `docs/PLAN.md`).
+- **Now: Phase 1 is built and waits for the user's approval** (a city of 12 blocks instead of one corner: see "Approved on 25 Dec 2026" in `docs/PLAN.md`).
 - **After Phase 1 (hard stop):** send screenshots at three zoom levels, the Blender previews, the laptop test steps and the list of simplifications. **STOP** until the user approves.
 
 ## Definition of done (every phase)
 
 1. `npm run typecheck` and `npm run build` pass with zero errors.
-2. `npm run verify-models` passes on every committed GLB. `npm run check:blender`, `npm run check:masks`, `npm run check:textures` and `npm run check:water` pass, and `npm run check:gaps` finds no see-through holes (`npm run draft` first).
+2. `npm run verify-models` passes on every committed GLB. `npm run check:blender`, `npm run check:masks`, `npm run check:textures`, `npm run check:water`, `npm run check:city` and `npm run check:camera` pass, and `npm run check:gaps` finds no see-through holes (`npm run draft` first).
 3. `npm run shoot` (and `-- --prod`) produces screenshots at 1366×768 and 1920×1080. **Look at them critically** against SPEC §2.
 4. The console has no errors or warnings. Check draw calls in the busiest view, and FPS on the laptop.
 5. Update `docs/PROGRESS.md`, then commit and push to the development branch.
@@ -122,5 +122,7 @@ A snowy American city at night, seen like a tilt-shift miniature diorama, with 8
 - **Cut-out cards:** material `M_Cutout`, with their place on the mask sheet in the UV layer `UVMask`, always the last UV layer. `src/world/maskShapes.ts` draws the sheet, `src/world/masks.ts` is the material.
 - **Finishes:** every colour is made of something (brick, wool, brass; `surfaces` in `palette.json`), drawn from code by `src/world/surfaces.ts`. No image files. A new colour needs an entry there. `?view=cat-samples-0` to `-5` shows them all.
 - **Glass:** the pane's swatch says what is behind it (`surfaces` in `palette.json`), the seed in `_WINDOW` varies it, and `src/world/windows.ts` draws it.
+- **Smoke:** the object's `smoke` extra lists its chimneys, written by `roofs.chimney`.
+- **Seen from afar:** the families under `light` in `catalogue.json` get a second, lighter model each (`<family>_far`), built from the same entry. `chunks.ts` swaps them.
 - **Markers:** empties named `MK_<type>_<nnn>` with the custom property `marker`. They arrive as node extras, and as `userData.marker` in three.js.
-- **`npm run models`** never quantizes positions, so pivots stay in mesh space. Custom attributes stay float.
+- **`npm run models`** never quantizes positions, so pivots stay in mesh space. It rounds them to a millimetre (1/1024 m), and they stay floats, like the custom attributes.

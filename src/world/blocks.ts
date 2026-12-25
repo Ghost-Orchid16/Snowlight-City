@@ -158,7 +158,7 @@ function square(): Spot[] {
     out.push({ model, x: x + dx, z: z + dz, turn: turn + 180, y: 0 });
   }
   const firs = [[-62.2, -12.2, 'fir_tall'], [-55.2, -18.9, 'fir_medium'], [-52.6, -16.6, 'fir_small'], [-12.4, -13.4, 'fir_tall'], [-19.6, -18.9, 'fir_medium'], [-23, -17.2, 'fir_garden_lights'],
-    [-62.6, 12.4, 'fir_medium'], [-55.4, 18.8, 'fir_tall'], [-52.6, 16.2, 'fir_garden_lights'], [-28.4, 17, 'fir_medium'], [-29.8, 13.2, 'fir_garden_lights'], [-15.8, 0.2, 'fir_garden_lights'], [-12.8, -2.6, 'fir_medium']] as const;
+    [-62.6, 12.4, 'fir_medium'], [-55.4, 18.8, 'fir_tall'], [-52.6, 16.2, 'fir_garden_lights'], [-37.4, 17.2, 'fir_medium'], [-34.6, 13.2, 'fir_garden_lights'], [-15.8, 0.2, 'fir_garden_lights'], [-12.8, -2.6, 'fir_medium']] as const;
   for (const [fx, fz, model] of firs) out.push({ model: `trees/${model}`, x: fx, z: fz, turn: 360 * chance(fx, fz) });
   out.push(
     { model: 'street/snowman', x: -49.4, z: 12.6, turn: 40 },
@@ -259,8 +259,8 @@ export const BUILDINGS: readonly Spot[] = [
   ...row(block(C, 0), 'north', 1, ['office_ribbon', 1.4, 'office_glass_blue', 1.4, 'shop_deli']),
   ...row(block(D, 0), 'south', 0.4, ['deco_tower_red', 0.7, 'bank_savings', 0.7, 'hotel_northstar']),
   ...row(block(D, 0), 'north', 0.4, ['apartment_maple_court', 0.7, 'apartment_winslow', 0.7, 'apartment_alden']),
-  // Two brownstones in a corner of the Town Square, by the crossing where the game starts.
-  ...row(block(B, 1), 'south', 43.1, ['row_brownstone_arched', 'row_limestone_bay'], 'lr'),
+  // Three rowhouses in a corner of the Town Square, by the crossing where the game starts.
+  ...row(block(B, 1), 'south', 36.5, ['row_brick_fire_escape', 'row_brownstone_arched', 'row_limestone_bay'], 'lr'),
   // Bakery Street: the Maple Street Bakery on the corner where the game starts, and its neighbours.
   ...row(block(C, 1), 'south', 0.3, ['shop_bakery', 'shop_florist', 0.3, 'cafe_snowdrop', 0.3, 'shop_books', 'shop_toys', 'shop_barber', 'shop_deli']),
   ...row(block(C, 1), 'north', 0.1, ['shop_hardware', 'restaurant_trattoria', 0.2, 'shop_pharmacy', 'cafe_cocoa', 0.2, 'shop_pizzeria', 'row_federal_dormers', 'row_brick_fire_escape']),

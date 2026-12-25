@@ -48,7 +48,7 @@ try {
   await wait(0.5);
   const start = await seen();
   const [x0, z0, x1, z1] = await page.evaluate(() => window.roam);
-  expect('the game begins at its own angles', near(start.yaw, 45, 0.01) && near(start.pitch, 55, 0.01) && near(start.distance, 70, 0.01), JSON.stringify(start));
+  expect('the game begins at its own angles', near(start.yaw, 45, 0.01) && near(start.pitch, 55, 0.01) && near(start.distance, 100, 0.01), JSON.stringify(start));
 
   await until(['a']);
   await until(['ArrowLeft', 'ArrowDown']);
@@ -77,7 +77,7 @@ try {
   await page.keyboard.press('Home');
   await wait(3);
   const home = await seen();
-  expect('Home leads back to the start', near(home.x, start.x, 0.05) && near(home.z, start.z, 0.05) && near(home.distance, 70, 0.1) && near(home.yaw, 45, 0.1), JSON.stringify(home));
+  expect('Home leads back to the start', near(home.x, start.x, 0.05) && near(home.z, start.z, 0.05) && near(home.distance, 100, 0.1) && near(home.yaw, 45, 0.1), JSON.stringify(home));
 
   const [px, py] = await page.evaluate(({ x, z }) => window.onScreen(x, z), start);
   await page.mouse.move(px, py);

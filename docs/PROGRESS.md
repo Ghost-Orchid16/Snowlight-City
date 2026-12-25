@@ -2,6 +2,72 @@
 
 Updated at the end of every work session. Newest entries first.
 
+## Status: 25 Dec 2026, Phase 1: a piece of city (waiting for approval)
+
+**The user's go on 25 Dec:** "ok start phase 1 but i dont want a small city u showed in ur screenshots i want a bit city ok but not too big that its endless it should be big enough to go around a bit". The street corner of the plan now stands in the middle of a town, at the size of the final city. **Next:** nothing before the user's approval. Then Phase 2.
+
+### The map (done)
+
+- **12 blocks between 5 streets by 4, and a ring road:** 320 by 209 m, 140 buildings, 200 trees and shrubs, 227 lamps, 76 parked cars, about 1,700 things in all. The map is plain data (`src/world/layout.ts`, `blocks.ts`), so moving a house means changing one line.
+- **What is where:** wooden houses, flats and a hotel, Downtown with its towers, the park with the frozen pond, Town Square (snow and firs until the giant tree comes in Phase 3), the shops of Maple Street, painted townhouses, brownstones, the church, and a promenade along the river.
+- **Round it** (`land.ts`): snowy hills with fir woods, and the half-frozen river, which bends away behind them. The camera stops at the edge of the town.
+- **The start:** the four corners of the plan, where Maple Street crosses Pine Street. Brownstones with a stoop, a fire escape and wreaths; Maple Street Bakery with its striped awning; the wooden house with porch, eave lights, picket fence and snowman; the lot with the snowed-in car, bench, hydrant and firs.
+- **New models** (all from the kit, 161 in the catalogue now): 16 vehicles (sedans, wagons, pickups, vans, a taxi, a school bus, a car buried in snow, the orange snowplough), 12 m wide roads, long pavements, street-name signs, arches of lights over the streets, and backs for the houses, because one can now walk round them.
+- **Light versions for far away:** 9 families have a second set of models with a fraction of the triangles. `chunks.ts` swaps them by distance, and leaves out small things that nobody could see.
+
+### The camera (done)
+
+- **WASD, arrow keys or dragging** to look around, the **wheel or + and -** to zoom from 26 m (faces) to 600 m (the whole town), **Q and E** for a quarter turn, **Home** back to the start. On a phone: drag and pinch.
+- **Crossing the town** with one key takes 35 s, with two keys 25 s (SPEC 5 asks for 25 to 35).
+- **High-rises step aside:** a tower that stands between the player and the street sinks into the snow and comes back once it is out of the way. Otherwise Downtown would hide itself.
+- **It begins 100 m away** (before: 70), so that all four corners are in the picture.
+
+### Snow that is cleared and comes back (done)
+
+- **One map of the snow on all streets** (`snowMap.ts`): how deep it lies, how loose it is, the bank at the kerb, and salt. Road, banks and pavements are all drawn from it.
+- **Three snowploughs on their rounds** clear their lane down to the asphalt while one looks on: snow piles up at the blade, sprays on to the bank, and salt flies out behind. The amber beacons light the snow round them.
+- **Cars press two tracks** into fresh snow, and people leave the prints of their boots.
+- **It snows over again** within 4 minutes. A street is mostly snowy, with one freshly cleared lane here and there.
+
+### Life (done)
+
+- **Traffic** (`traffic.ts`): up to 47 cars that keep their distance, stop at red, stop at stop signs, give way to whoever crosses, and turn at random. Headlights, brake lights and the colours of the signals shine on the snow.
+- **People** (`walkers.ts`): up to 103 walk along the pavements and through the park, wait at the kerb and cross when it is their turn. 17 stand about, talking or waiting.
+- **Six crossings with traffic lights** on mast arms, with lights for people on foot. They turn green one after the other along the main streets.
+- **Smoke** from the chimneys, leaning with the wind.
+
+### Also new
+
+- **A loading screen** (a string of bulbs that light up one by one) and **a small enamel sign** with the controls, which goes away once somebody has used them. Both are simple and get their final form in Phase 3.
+- **Auto quality:** if the picture stays below 45 frames a second for 5 s, the game goes down one level (Phase 2 in the plan, but the first thing that a slow laptop needs).
+- **The models ship with the game:** `npm run draft && npm run models` puts them into `public/models` (14.1 MB). A laptop needs neither Python nor Blender.
+
+### Found and fixed on the way
+
+- **The river's ice floes** drifted against two rocks and piled up there. Two of their lanes moved, and `check:water` now looks at the city's river too.
+- **The first download was too big** (17.7 MB). Positions are rounded to a millimetre now, which nobody can see: 14.1 MB.
+- **The pond's ice:** skates had cut rings into it that looked stamped, and its snow drifts repeated every 3 m.
+- **People who were run over,** cars that waited for each other for ever, and a plough that never came back to some streets: `check:city` now lets half an hour of full traffic pass and fails if any of this happens.
+
+### Check results (25 Dec, cloud)
+
+RESULTS
+
+### Not verified, and honest notes
+
+- **FPS is still the big open question,** as this machine has no graphics card. This is the first version that can be measured on the laptop. If it is too slow there, the next step is to redraw the moon's shadow less often when one looks from far away.
+- **Shimmer and smoothness in motion** can only be judged on the laptop, too.
+- **The download is close to its limit** (14.9 of 15 MB). If later phases need room, the light models load first and the detailed ones while one is already playing.
+- **Small flaws, seen only very close up:** a thin dark line behind the parapet of a flat roof.
+
+### Simplifications (each to be restored or decided)
+
+- **The mirror** in ice, water and wet road does not show falling snow, powder, mist or the glow round lamps, and it rests when the camera is higher than 130 m, where nobody can tell.
+- **Houses throw no shadow into the mist,** and snowbanks throw none on the road.
+- **No powder blows off the roofs in the city yet** (it does on the night table).
+- **Home leads to the start** until the giant tree stands (Phase 3).
+- **Loading screen and controls sign** are plain until Phase 3.
+
 ## Status: 25 Dec 2026, look steps 6 to 12 (approved)
 
 **Approved by the user on 25 Dec.** With that, all 12 look steps are approved.
@@ -526,6 +592,11 @@ Then open http://localhost:5173/?dev. The FPS panel is at the top left.
 - **Laptop:** Windows with Blender 5.3.1. It runs every Blender build and does the real FPS testing.
 
 ## Decisions log
+- **25 Dec, how code is written (user):** "use karpathy skills plugin and follow it too". The four rules (think first, keep it simple, change only what the task needs, give every step a check that can fail) stand in `CLAUDE.md`. The plugin is not on the user's account; its text comes from github.com/multica-ai/andrej-karpathy-skills (MIT).
+- **25 Dec, high-rises sink out of the view** instead of fading: see-through walls would show that buildings are hollow, and they would need sorting.
+- **25 Dec, the game begins at 100 m instead of 70:** from 70 m the first picture was mostly road.
+- **25 Dec, positions are rounded to a millimetre** (1/1024 m) when a model is shipped. They stay floats in metres, so pivots still match.
+- **25 Dec, traffic and people are simulated apart from the drawing,** so that a check can let half an hour of it pass in a few seconds.
 - **25 Dec, Phase 1 starts, with a bigger city (user):** "ok start phase 1 but i dont want a small city u showed in ur screenshots i want a bit city ok but not too big that its endless it should be big enough to go around a bit ok start making give ur best". The corner of the plan stands in the middle of 12 blocks with a ring road, a park, shops, Downtown and the river. The size is the final city's (SPEC 5: 25 to 35 seconds from one side to the other), so later phases only add to it.
 - **25 Dec, two corners of the plan swap places:** the wooden house stands at the south-west corner, the lot with the snowed-in car at the south-east one. The game looks from the south-east, and would otherwise only see the back of the porch.
 - **25 Dec, the night's blue:** a dark colour too pure for a screen moves towards grey at the same brightness, instead of losing its red. The sky now shows as about `#0A1A32`, close to the spec's navy `#0E1630`.

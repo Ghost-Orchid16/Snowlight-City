@@ -1,6 +1,6 @@
 /**
  * Quality presets (docs/SPEC.md §12). The renderer and world systems read these;
- * the settings menu (Phase 3) and the auto-quality controller (Phase 2) switch them.
+ * the settings menu (Phase 3) and the auto quality (src/main.ts) switch them.
  */
 
 export type QualityLevel = 'low' | 'medium' | 'high';

@@ -106,7 +106,7 @@ export const CAMERA = {
   pitchDeg: 55,
   yawDeg: 45,
   /** Distance from the look-at point for the default view (metres). */
-  defaultDistance: 70,
+  defaultDistance: 100,
 } as const;
 
 export const CITY = {

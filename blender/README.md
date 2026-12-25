@@ -14,9 +14,15 @@ npm run check:masks                    # the cut-out shapes are whole at every s
 npm run check:textures                 # every colour has a finish, and the noise has no seams (-- --png draws it)
 npm run check:gaps                     # no model has a see-through hole
 npm run check:water                    # no ice floe ever touches another one, a rock or a bank
+npm run check:city                     # every house fits its lot, nothing stands in the way, half an hour of traffic
+npm run check:camera                   # pan, zoom, turns and Home, with real keys and a mouse
 npm run verify-models -- --draft       # attributes, markers, palette and soft shade of every draft
 npm run shoot -- --draft --views cat-trees-0,cat-trees-1-0-d --query "yaw=45&pitch=55"
 ```
+
+**To ship them with the game:** `npm run draft && npm run models` writes `public/models` (all but the pipeline test), and `npm run verify-models` checks what is in there. Positions are rounded to a millimetre on the way.
+
+**The city:** `city` is the game's start, `city-whole` the whole town, and `city-near`, `-half`, `-square`, `-park`, `-shops`, `-rows`, `-homes`, `-downtown`, `-church`, `-river`, `-street` and `-roofs` its parts (`src/world/city.ts`). `t=20` shows the 20th second.
 
 - **Views:** `cat-<family>-<page>` is a lineup of 6, `cat-<family>-<page>-<item>` one asset, and `-d` after that a close-up. `cat-all-0` shows all 50 buildings, and `cat-samples-0` to `cat-samples-5` one sample of every finish.
 - **The night table:** `table` is a small street with a park, a pond and a river, set up from the separate models. `table-game` shows it as the game does; `table-street`, `-shops`, `-near`, `-pond`, `-river` and `-roofs` go closer. It is for judging the look only, not the city map (`src/world/table.ts`).
@@ -30,6 +36,18 @@ npm run shoot -- --draft --views cat-trees-0,cat-trees-1-0-d --query "yaw=45&pit
 1. Add an entry to `assets/catalogue.json`: an `id`, a `family`, an `archetype`, a `seed` between 0 and 1, and that archetype's options.
 2. A new archetype is a function `f(spec, palette)` in a kit module that returns a mesh (or a mesh and its markers). List it in `ARCHETYPES` in `kit/catalogue.py`.
 3. Run the commands above and look at the pictures.
+
+### Light versions for far away
+
+`"light"` at the top of `catalogue.json` lists the families that get a second, simpler model for every entry (`<family>_far`). It is built from the same entry by the same code, only coarser: `shapes.COARSE` is true while it is made, so a kit function can leave out what nobody sees from 100 m. Trees have their own (`far_of` in their entry). `npm run check:blender` holds them to a triangle budget.
+
+### Vehicles and streets
+
+- **Vehicles** (`kit/vehicles.py`): sedan, wagon, pickup, van, school bus and the snowplough. Their wheels are parts that turn (`_PART`), and `snowed_in` buries one in snow.
+- **Streets** (`kit/avenue.py`): the 12 m wide road with parking at the kerb, its crosswalk, crossing and bend, and 56 m long pavements. The snow on them is not in the models: the browser draws it.
+- **Traffic light:** every lamp is a part of its own, and the browser says which one is on.
+- **Backs of houses** (`kit/rears.py`, `wall_windows_*`): plain back walls with a few lit windows, because one can walk round a block.
+- **Smoke:** every chimney from `roofs.chimney` is listed in the model's `smoke` extra, and the browser lets it smoke.
 
 ### Trees (`kit/trees.py`)
 

@@ -29,7 +29,7 @@ const [X, Z] = START;
 const { yawDeg: yaw, pitchDeg: pitch, fovDeg: fov, defaultDistance } = CAMERA;
 
 export const CITY_VIEWS: Record<string, TableView> = {
-  city: { target: [X, 0, Z], yaw, pitch, distance: defaultDistance, fov },
+  city: { target: [X - 4, 0, Z - 6.6], yaw, pitch, distance: defaultDistance, fov },
   'city-near': { target: [7, 0, 25], yaw, pitch: 48, distance: 30, fov },
   'city-whole': { target: [0, 0, 2], yaw, pitch: 60, distance: 600, fov },
   'city-half': { target: [-20, 0, 10], yaw, pitch: 57, distance: 190, fov },
