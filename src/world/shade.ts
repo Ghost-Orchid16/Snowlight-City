@@ -3,7 +3,7 @@
  *
  * - Every model carries its own shade, worked out by the kit (blender/kit/shade.py) and stored in `_SHADE`:
  *   under cornices, in window reveals, between branches. Its second number says how much warm light falls
- *   there from the model's own lit windows.
+ *   there from the model's own lit windows, and from floodlights that shine up its walls.
  * - Every model also brings a small picture of the shade that it lays on the ground around it. They are
  *   put together once, on one map of the ground (`GroundShade`), so that things stand on the snow and do
  *   not float over it. That works on every quality level, also where nothing throws a shadow.

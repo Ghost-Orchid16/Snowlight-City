@@ -13,12 +13,15 @@ npm run check:blender                  # every script compiles, and the kit's te
 npm run check:masks                    # the cut-out shapes are whole at every size (-- --png draws them)
 npm run check:textures                 # every colour has a finish, and the noise has no seams (-- --png draws it)
 npm run check:gaps                     # no model has a see-through hole
+npm run check:water                    # no ice floe ever touches another one, a rock or a bank
 npm run verify-models -- --draft       # attributes, markers, palette and soft shade of every draft
 npm run shoot -- --draft --views cat-trees-0,cat-trees-1-0-d --query "yaw=45&pitch=55"
 ```
 
 - **Views:** `cat-<family>-<page>` is a lineup of 6, `cat-<family>-<page>-<item>` one asset, and `-d` after that a close-up. `cat-all-0` shows all 50 buildings, and `cat-samples-0` to `cat-samples-5` one sample of every finish.
+- **The night table:** `table` is a small street with a park, a pond and a river, set up from the separate models. `table-game` shows it as the game does; `table-street`, `-shops`, `-near`, `-pond`, `-river` and `-roofs` go closer. It is for judging the look only, not the city map (`src/world/table.ts`).
 - **Query options:** `yaw=` and `pitch=` turn the view (45 and 55 are the game's angles), `fov=` changes the lens, `night` uses the night light, `quality=high` the best surfaces, `flat` plain colours without relief or textures, `clay` no colour.
+- **At night also:** `lit=0.5` half of the city's lights, `t=8` the moment in seconds (20 is in the middle of a gust). `shade`, `contact` and `veil` show one effect alone. `off=` takes effects away, several with commas: `shade`, `contact`, `lights`, `bloom`, `tilt`, `reflection`, `flow`, `snowfall`, `spray`, `mist`, `volume`.
 - **`shoot` options:** `--sizes 1920x1080`, `--scale 2` (sharp pictures for people), `--jobs 4`, `--label name`. Pictures go to `shots/<label>/`.
 - **A hole found?** `npm run check:gaps -- --only shops --show diner_holly@13,32,3` saves that view to `shots/gaps/` with the hole in red.
 
@@ -61,6 +64,16 @@ Light from the sky does not get everywhere. The kit works that out for every mod
 - **On the ground:** `ground` in the object's extras, a small picture of the shade around the model's foot. `src/world/shade.ts` lays them all on one map.
 - **Look at it:** add `shade` to a view's query. Black corners in the open mean that a face lies inside another part.
 - **Lit windows** glow onto what is beside them. Which window is lit follows from its seed and from `surfaces.lit` in `palette.json`, by the same rule in the kit and in the browser.
+
+### Light (`kit/lights.py`)
+
+Nobody places lamps for the browser. When a model is built, the kit finds everything on it that gives light and lists it in the object's extras (`lights`).
+- **What gives light:** colours with a `glow` in `palette.json` (a street lamp's globe is 1, a Christmas bulb 2) and lit windows (`surfaces.lit` says how many of a kind are). `surfaces.light` holds the colour of each kind of window.
+- **A source** has a `kind`, a place (`at`), a `power` and a `colour`, or for windows and signs half their width (`half`) and which way they shine (`way`). Windows near the ground also have half their height (`tall`): only these throw a shaft of light on to the pavement. At most 24 for each model.
+- **Sign boards:** `parts.sign_board` hides a slim lamp in the colour `sign_lamp` under its cap, so every sign made with it is lit. Letters in `bulb_warm` glow by themselves (diner, hotels, cinema). A board in the colour `sign_lit` is lit from inside (the cinema's marquee).
+- **Floodlights:** build a wall inside `with k.floodlit(foot, reach):` and it is lit from its foot upwards. `towers.lamp_line` puts the lamps there (colour `flood_lamp`). This light is baked into `_SHADE`, so it costs nothing while the game runs and also shows on Low.
+- **Anything tall** gets a red `roofs.beacon` on its tip.
+- **In the browser**, `src/world/lamps.ts` lights everything near a source, and `beams.ts` makes its light show in the air.
 
 ### Windows
 
@@ -140,14 +153,14 @@ The script refuses to run inside the Blender window, because it clears the scene
 
 ## The asset catalogue (22 Dec)
 
-`build_all.py` now builds the 10 catalogue families after the pipeline test: rowhouses, houses, shops, civic, towers, apartments, street, people, trees and trees_far.
+`build_all.py` now builds the 11 catalogue families after the pipeline test: rowhouses, houses, shops, civic, towers, apartments, street, people, trees, trees_far and water.
 - **Source:** the geometry kit (`blender/kit`, pure Python, the same code the cloud uses for its drafts), driven by `assets/catalogue.json`.
 - **Copying into Blender:** `lib/kitmesh.py` copies each mesh 1:1, with the same triangles, normals, UVs, `_WINDOW` and `_PART` attributes, and markers.
 - **Output:**
   - `export/<family>.glb`, one object per asset, each at its own origin
   - `previews/<family>.png`, a lineup of the family
 - **The commands do not change** (see "Every build" above).
-- **Time:** expect the build to take several minutes; it renders 10 more previews.
+- **Time:** expect the build to take several minutes; it renders 11 more previews.
 - **One family only:** add `--only rowhouses` to the Blender command (see "Running Blender directly").
 
 ## In the cloud, after "assets pushed"
@@ -164,7 +177,7 @@ npm run verify-models   # check attributes, markers and palette, raw and optimis
 - **Custom vertex attributes:** point domain, with names starting with `_`. The exporter writes them as glTF attributes with the same name, and three.js sees them lowercased (`_WINDOW` becomes `geometry.attributes._window`).
   - `_WINDOW` (FLOAT2): x = 1 on window glass and 0 elsewhere; y = a random seed per window (warmth, dark windows, TV flicker).
   - `_PART` (FLOAT_COLOR, read as a vec4): x = part id; y, z, w = that part's pivot in glTF space (x, z, −y), for shader animation.
-  - `_SHADE` (FLOAT2): x = soft shade, 0 in the open to 1 where no light gets in; y = warm light from the model's own lit windows, 0 to 1. The kit writes it (`kit/shade.py`).
+  - `_SHADE` (FLOAT2): x = soft shade, 0 in the open to 1 where no light gets in; y = warm light from the model's own lit windows and floodlights, 0 to 1. The kit writes it (`kit/shade.py`).
   - A position stored in an attribute must be written in glTF space. The exporter converts vertex positions but cannot know that an attribute holds one.
 - **Markers:** empties named `MK_<type>_<nnn>`, with the custom property `marker = "<type>"`. They are exported as nodes with `extras.marker`. They mark bulbs, lamp heads and other light points for the browser.
 - **Palette:** `palette.json` lists the swatches. They become a 16×16 texture with one texel per swatch, and faces get UVs at their swatch's texel centre. **Only append new swatches**: reordering them moves every UV. Unused texels are magenta, so a wrong UV stands out.

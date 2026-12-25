@@ -44,7 +44,7 @@ interface Source {
 
 /** A light in the city. */
 export interface Lamp {
-  /** "lamp", "bulbs", "sign" (the slim lamp over a sign board), or what lies behind a window: "shop", "home"... */
+  /** "lamp", "bulbs", "sign" (the slim lamp over a sign board), "board" (one lit from inside), or what lies behind a window: "shop", "home"... */
   readonly kind: string;
   readonly at: Vector3;
   /** How much light it gives, linear, and the same in the fuller colour that it has itself. */
@@ -52,7 +52,7 @@ export interface Lamp {
   readonly own: Color;
   /** Metres: beyond this it does nothing. */
   readonly reach: number;
-  /** Windows and signs: half their width, and windows near the ground also half their height (0: it does not matter). */
+  /** Windows, signs and boards: half their width, and windows near the ground also half their height (0: it does not matter). */
   readonly half: number;
   readonly tall: number;
   /** Which way it shines; (0, 0, 0): all round. */

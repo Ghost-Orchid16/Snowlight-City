@@ -22,12 +22,12 @@ A snowy American city at night, seen like a tilt-shift miniature diorama, with 8
 | Path | What |
 | --- | --- |
 | `src/config/` | `game.ts`: name, unlock and points tables, timings. `quality.ts`: Low/Medium/High presets |
-| `src/core/` | renderer, loop, input, time (`?now=`, speed), events, assets (GLB loader with placeholder fallback) |
-| `src/world/`, `src/ui/`, `src/games/<id>/` | city, interface, one folder per mini-game (each lazy-loaded) |
+| `src/core/` | renderer, loop, input, time (`?now=`, speed), events, assets (GLB loader with placeholder fallback), and the way from the drawn city to the screen: `post.ts` puts together `occlusion.ts`, `tiltShift.ts` and `grade.ts`; `mirror.ts` |
+| `src/world/`, `src/ui/`, `src/games/<id>/` | city, interface, one folder per mini-game (each lazy-loaded). The night's look is in `night.ts`, `moon.ts`, `lamps.ts` (all light of the city), `shade.ts`, `water*.ts`, `shore.ts`, `wind.ts`, `snowfall.ts`, `spray.ts`, `veil.ts` (mist, light in the air); every file explains itself at its top |
 | `src/dev/devPanel.ts` | the `?dev` panel (dev builds only; `check-dist` fails the build if it leaks) |
 | `blender/` | Blender scripts (`build_all.py`, `lib/`, `assets/`), the pure-Python geometry kit (`kit/`, also run in the cloud by `npm run draft`), `palette.json`, `masks.json` (layout of the cut-out sheet), and the laptop's generated files |
 | `public/models/` | optimised GLBs and `manifest.json`, written by `npm run models` |
-| `scripts/` | Node tooling: `draft`, `shoot`, `models`, `verify-models`, `check:blender`, `check:gaps`, `check:masks`, `check:textures`, `check-dist`, `fonts` |
+| `scripts/` | Node tooling: `draft`, `shoot`, `models`, `verify-models`, `check:blender`, `check:gaps`, `check:masks`, `check:textures`, `check:water`, `check-dist`, `fonts` |
 | `tests/pipeline/`, `tests/gaps/` | browser pages used by `verify-models` and `check:gaps` (not part of the game build) |
 
 ## Two machines (the hybrid workflow)
@@ -62,7 +62,7 @@ A snowy American city at night, seen like a tilt-shift miniature diorama, with 8
 - **60 fps** at 1080p on Medium with integrated graphics, measured on the laptop.
 - **Draw calls:** fewer than about 300 in the city view. **Initial download:** under about 15 MB, with games lazy-loaded.
 - **Rendering:**
-  - `InstancedMesh` for everything repeated, and merged static geometry per chunk.
+  - Everything repeated is instanced and static geometry is merged per chunk: `batch()` in `src/world/batch.ts` (three's `BatchedMesh`) does both, one mesh per material.
   - One moon shadow that follows the camera, and fake light pools instead of point lights.
   - Pixel ratio capped at 2 (1.5 on phones).
 - **Auto quality:** if FPS stays below 45 for 5 s, drop one level.
@@ -94,7 +94,7 @@ A snowy American city at night, seen like a tilt-shift miniature diorama, with 8
 
 ## Checkpoints
 
-- **Before Phase 1 (user, 22 Dec):** the 12 look steps in `docs/PLAN.md`. Steps 1 to 5 are approved. Steps 6 to 12 are done in one go, at full quality (user, 24 Dec): show the renders after step 12, then **STOP** for approval.
+- **Before Phase 1 (user, 22 Dec):** the 12 look steps in `docs/PLAN.md`. Steps 1 to 5 are approved. Steps 6 to 12 were done in one go (user, 24 Dec) and wait for approval: **STOP** until the user answers.
 - **Phase 1 needs all of these first** (no. 2 was dropped on 22 Dec, with the laptop builds):
   1. The Phase 0 checks pass.
   2. The first laptop round trip passes `npm run verify-models` on the real `pipeline_test.glb`.
@@ -104,7 +104,7 @@ A snowy American city at night, seen like a tilt-shift miniature diorama, with 8
 ## Definition of done (every phase)
 
 1. `npm run typecheck` and `npm run build` pass with zero errors.
-2. `npm run verify-models` passes on every committed GLB. `npm run check:blender`, `npm run check:masks` and `npm run check:textures` pass, and `npm run check:gaps` finds no see-through holes (`npm run draft` first).
+2. `npm run verify-models` passes on every committed GLB. `npm run check:blender`, `npm run check:masks`, `npm run check:textures` and `npm run check:water` pass, and `npm run check:gaps` finds no see-through holes (`npm run draft` first).
 3. `npm run shoot` (and `-- --prod`) produces screenshots at 1366×768 and 1920×1080. **Look at them critically** against SPEC §2.
 4. The console has no errors or warnings. Check draw calls in the busiest view, and FPS on the laptop.
 5. Update `docs/PROGRESS.md`, then commit and push to the development branch.
@@ -114,8 +114,9 @@ A snowy American city at night, seen like a tilt-shift miniature diorama, with 8
 - **Space:** metres, Z up in Blender, the front faces −Y, origin at the base centre, identity object transforms.
 - **Window attribute:** `_WINDOW` (FLOAT2) = (glass mask, per-window seed).
 - **Part attribute:** `_PART` (FLOAT_COLOR vec4) = (part id, pivot in glTF space).
-- **Shade attribute:** `_SHADE` (FLOAT2) = (soft shade, warm light from the model's own windows), 0 to 1, written by `blender/kit/shade.py`. The object's `ground` extra is the shade that it lays on the ground around it.
+- **Shade attribute:** `_SHADE` (FLOAT2) = (soft shade, warm light from the model's own windows and floodlights), 0 to 1, written by `blender/kit/shade.py`. The object's `ground` extra is the shade that it lays on the ground around it.
 - **In three.js:** GLTFLoader lowercases custom attribute names, so these arrive as `_window`, `_part` and `_shade`.
+- **Lights:** the object's `lights` extra lists its light sources, written by `blender/kit/lights.py`, laid out for the shaders by `src/world/lamps.ts`. A colour with `glow` in `palette.json` shines by itself, and `sign_lamp` lights the board under it. Floodlights (`Kit.floodlit`) are baked into `_SHADE`. Never add a point light.
 - **Cut-out cards:** material `M_Cutout`, with their place on the mask sheet in the UV layer `UVMask`, always the last UV layer. `src/world/maskShapes.ts` draws the sheet, `src/world/masks.ts` is the material.
 - **Finishes:** every colour is made of something (brick, wool, brass; `surfaces` in `palette.json`), drawn from code by `src/world/surfaces.ts`. No image files. A new colour needs an entry there. `?view=cat-samples-0` to `-5` shows them all.
 - **Glass:** the pane's swatch says what is behind it (`surfaces` in `palette.json`), the seed in `_WINDOW` varies it, and `src/world/windows.ts` draws it.

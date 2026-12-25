@@ -2,9 +2,9 @@
 
 Updated at the end of every work session. Newest entries first.
 
-## Status: 24 Dec 2026, look steps 6 to 12 (in progress)
+## Status: 25 Dec 2026, look steps 6 to 12 (done, waiting for approval)
 
-**The user's decision on 24 Dec:** "do step 5 to 12 at once but dont compromise on the work take ur time". Step 5 is approved. Steps 6 to 12 follow without stops in between, then one stop for approval after step 12. Phase 1 (the map) still waits for the user's word.
+**The user's decision on 24 Dec:** "do step 5 to 12 at once but dont compromise on the work take ur time". Step 5 is approved. Steps 6 to 12 followed without stops in between. **Next:** the user looks at the renders and approves, or asks for changes. Phase 1 (the map) still waits for the user's word.
 
 ### Step 6: soft shadows (done)
 
@@ -19,14 +19,101 @@ Updated at the end of every work session. Newest entries first.
 ### Step 7: ambient occlusion (done)
 
 - **Every model carries its own soft shade** (`blender/kit/shade.py`, stored per corner in `_SHADE`). The kit fills a fine grid with the model and looks 36 ways from every corner: under cornices, in window reveals, between branches, under a coat.
-- **The second number is warm light:** how much of a model's own lit windows shines on what is right beside them. Step 12 switches it on.
+- **The second number is warm light:** how much of a model's own lit windows shines on what is right beside them.
 - **Things stand on the snow:** every model also brings a small picture of the shade it lays on the ground around it. The browser puts them together once, on one map of the ground (`src/world/shade.ts`). This works on every quality level, also on Low, which has no shadows.
 - **High adds contact shade** from the picture's depth (`src/core/occlusion.ts`): fine dark lines at kerbs, sills and boots, at half size, smoothed without crossing edges. It is our own pass, so there is no new package.
 - **The night picture now goes through its own chain** (`src/core/post.ts`): drawn in more colours than a screen can show, then shaded, then graded. Steps 8 to 12 build on it.
 - **Look at it alone:** `?shade` shows only the stored shade, `?contact` only High's. `?off=shade,contact` takes them away.
 - **Cost:** 3 extra draw calls on High, none on Low and Medium. The models grew by about 15% to 10.9 MB for all 126 of them (budget: 15 MB for the first download).
-- **New checks:** 7 kit tests, and `npm run verify-models -- --draft` checks every draft: 238 passed, 0 failed.
+- **New checks:** 7 kit tests, and `npm run verify-models -- --draft` checks every draft: 238 passed, 0 failed. Its 14 warnings are the window panes, whose UVs span their texel on purpose.
 - **Fixed on the way:** rows of dark dots along the slush and the tyre prints when seen from afar.
+
+### Step 8: planar reflection (done)
+
+- **One mirror at a time** (`src/core/mirror.ts`, three's own `Reflector`): the water where there is some in view, the wet road elsewhere. The two fade into each other. It draws the city once more from below, at half the picture's size on High and a third on Medium. Low has none.
+- **The frozen pond:** dark, clear ice with milky patches, long cracks, skate marks and drifts of blown snow.
+- **The road:** wet wheel tracks and frozen puddles show the shop windows and lamps.
+- **What is mirrored** bends on ripples and blurs on frost, so lamps in the river turn into long soft streaks.
+
+### Step 9: flow map (done)
+
+- **A river that knows its current** (`src/world/shore.ts`): a few points for the banks and rocks are enough. From them the code works out, for every place, how far the shore is and which way the water runs, also round the rocks.
+- **Half frozen:** broken plates of ice along the banks, open dark water in the middle. Ripples, slush and mist all follow the flow map.
+- **31 ice floes** (`src/world/floes.ts`) drift down three lanes. New check, `npm run check:water`: no floe ever touches another one, a rock or a bank.
+
+### Step 10: particles (done)
+
+- **Falling snow** (`src/world/snowfall.ts`): three layers, one behind the other, in one draw call: 1,500 flakes on Low, 4,000 on Medium, 7,000 on High. Moonlight makes them pale blue, and they light up gold where they pass a lamp or a shop window. There are fewer when the camera is far away, and half as many for players who ask for reduced motion.
+- **One wind for everything** (`src/world/wind.ts`), with a gust every 16 seconds (none with reduced motion).
+- **Low mist** (`src/world/veil.ts`, Medium and High): knee-deep in the streets, thicker over the river, where it drifts with the water. It takes the light of the lamps near it.
+- **Powder off the roofs** (`src/world/spray.ts`): when a gust comes, snow blows off high edges. The code finds these edges by itself, on any building.
+
+### Step 11: volumetric lighting (done)
+
+- **Lamps and shop windows shine into the frosty air** (`src/world/beams.ts`, Medium and High): a soft bell of light under every street lamp, a shaft out of every window near the ground. They end at walls, and what stands in front of them stays dark.
+- **Moonbeams** (`src/world/moonbeams.ts`, High): they slant down through the haze and stop where a house stands in their way.
+- **The moon** itself, with a soft corona. No round spots of light are painted over the picture.
+- **Look at it alone:** `?veil` shows only the mist and the light in the air.
+
+### Step 12: emissive and bloom (done)
+
+- **Every light is a real one in the models:** the kit lists the light sources of each model (`blender/kit/lights.py`, 669 in all 126 models): lamps, bulbs, signs and lit windows with their size and colour.
+- **They light the city** (`src/world/lamps.ts`): snow, walls, trees, people, flakes and mist. There is no lamp object in the scene. The lights are entered on a chart, and a pixel looks at the 4, 8 or 12 strongest near it (Low, Medium, High). Where a light is left out, it fades instead of ending at an edge.
+- **Windows** glow in many warm tones. Some are dark, a few show a television, and there are candles and paper stars.
+- **Shop signs:** a slim lamp under the cap of every sign board lights its letters. The signs of the diner and the hotels glow by themselves, and the cinema's marquee is lit from inside. Christmas bulbs shimmer slowly, each in its own time.
+- **The skyline:** floodlights shine up the tops of the three Art Deco towers, and every tower has a red light on its tip. The floodlight is baked into the models, so it costs nothing and also shows on Low.
+- **Bloom only where there is light:** only what is brighter than lit snow can be gets a glow.
+- **A lens blur for the tilt-shift** (`src/core/tiltShift.ts`, Medium and High): lamps out of focus turn into round spots, as in a photograph of a model.
+- **The colour grade** (`src/core/grade.ts`): snow under a lamp stays white, and the night stays the spec's navy.
+- **`litAmount`** switches the city on, one light after the other (`?lit=0` to `?lit=1`). Locked regions will use it.
+
+### What each quality level shows
+
+| Effect | Low | Medium | High |
+|---|---|---|---|
+| Moon shadows | none | even blur | sharp at the foot, softer further away |
+| Soft shade | in the models and on the ground | same | same, plus fine contact shade |
+| Mirror in ice, water and road | none | a third of the size | half the size |
+| River, ice and floes | yes | yes | yes |
+| Snowflakes | 1,500 | 4,000 | 7,000 |
+| Mist, light in the air | none | yes | yes, plus moonbeams |
+| Lights that a pixel looks at | 4 | 8 | 12 |
+| Glints of lamps | on ice and water | on everything wet or icy | same |
+| Relief | textures only | bump, simple parallax | steep parallax |
+| Bloom and colour grade | yes | yes | yes |
+| Tilt-shift | none | yes | yes |
+| **Draw calls, night table** | 30 | 57 | 63 |
+
+### Found and fixed on the way
+
+- **Buildings were missing in night views without a mirror**, from step 8 until step 11: a shader switch had no value there. All switches now start with one (`src/world/switches.ts`).
+- **On Low the moon shone straight down**, so walls were almost black. It now shines from its place.
+- **Hard vertical edges on walls on Low**, where the list of the nearest lamps changed.
+- **Light shone through the snow on parapets**, and lamps in the river were dots instead of streaks.
+- **The darkest blues were too pure.** They now move towards the spec's navy.
+- **The overview of all 50 buildings** (`?view=cat-all-0`) took 323 draw calls at night. It now goes through the same batches as the city will: 37.
+
+### Check results (25 Dec, cloud)
+
+- `npm run typecheck`, `npm run build` (check-dist OK, 1.26 MB without the models; all 126 draft models together are 10.9 MB) and `npm run check:blender` (60/60 compile; 64/64 kit tests) pass.
+- `npm run check:gaps`: 126 models from 24 sides, 0 holes, 17 open on purpose. `check:textures`: 154 colours, 37 finishes, 0 problems. `check:masks`: 26 shapes, 0 problems. `check:water`: OK, the closest two floes ever come is 8 cm.
+- `npm run verify-models -- --draft`: 238 passed, 0 failed, 14 harmless warnings (see step 7). `-- --self-test`: 85 passed, 0 failed.
+- `npm run shoot` in dev and `--prod`, all hero views, all 29 catalogue pages by day and 21 at night, and the 8 views of the night table on all three levels, at 1366×768 and 1920×1080 (the night catalogue on Low at the smaller size only): 187 pictures, 71 draw calls at most, console clean everywhere.
+- No broken pixels in the mirror.
+
+### Not verified, and honest notes
+
+- **FPS is the big open question.** This machine has no graphics card. In software, one frame of the night table takes 1.2 s on Low, 2.2 s on Medium and 3.4 s on High: that shows how the levels compare, not how fast they run. Shader compile time and shimmer while the camera moves are also for the laptop.
+- **Blender versions of steps 6 to 12 are not made.** The plan lists them, but nothing has been built in Blender since 22 Dec.
+- **The traffic light shows red, yellow and green at once** until the game switches it.
+- **Small flaws, seen only very close up:** a thin line where two pieces of snow meet on a roof, and shade that smears a little under the corner of a cornice. On Low, damp pavement looks patchy.
+- **None of the skills the user named** (game dev, Impeccable, UI UX Pro Max, GSAP) is installed in this session. Their public sources were read as reference; none of their code is in the project.
+
+### Simplifications (temporary; each must be restored)
+
+- **The snow on roads is a fixed picture for now** (`roadDepth()` in `src/world/roads.ts`), until the city's snow-depth map (SPEC §6) replaces it.
+- **The mirror does not show** falling snow, blown powder, mist or the glow round lamps.
+- **Houses throw no shadow into the mist,** and moonbeams show only in the haze: the ground under them is lit evenly.
 
 ## Status: 24 Dec 2026, look step 5 (procedural textures)
 
@@ -437,6 +524,12 @@ Then open http://localhost:5173/?dev. The FPS panel is at the top left.
 - **Laptop:** Windows with Blender 5.3.1. It runs every Blender build and does the real FPS testing.
 
 ## Decisions log
+- **25 Dec, the night's blue:** a dark colour too pure for a screen moves towards grey at the same brightness, instead of losing its red. The sky now shows as about `#0A1A32`, close to the spec's navy `#0E1630`.
+- **25 Dec, shop signs:** lit by a slim lamp under the cap, not by swan-neck lamps in front of them. From the game's camera those would hide the letters.
+- **24 Dec, steps 6 to 12 in one go (user):** "do step 5 to 12 at once but dont compromise on the work take ur time use the game dev skills ,impeccable, ui ux pro max, gsap skill for refrence". One stop for approval, after step 12.
+- **24 Dec, no real lamps in the scene:** the kit lists the light sources, the browser puts them on a chart, and a pixel adds up the few strongest near it. A thousand lamps cost no more than a dozen, and nothing has to be baked again when the map changes.
+- **24 Dec, our own passes instead of packages:** contact shade, mist, light in the air, tilt-shift and grade are small shaders of our own. The pinned packages did not change, and the first download stays small (1.26 MB without the models).
+- **24 Dec, one batch per material:** `BatchedMesh` does what the budget rules ask of instancing and merging at the same time, and it still skips models that are out of view.
 - **23 Dec, cut-outs:** all shapes share one sheet drawn by code (`src/world/maskShapes.ts`, laid out in `blender/masks.json`), and all cards share one material. That keeps draw calls low and needs no image files. Edges use alpha test with alpha-to-coverage, never blending, so nothing needs sorting.
 - **23 Dec, windows are drawn, not modelled:** what stands behind the glass is worked out in the shader, so it costs no triangles. The swatch says what kind of room it is, the seed in `_WINDOW` picks the curtains and ornaments. `_WINDOW` itself is unchanged.
 - **23 Dec, the hero brownstone stays as it is:** it is the pipeline test asset, so it keeps its modelled wreath and its old geometry.
