@@ -2,9 +2,11 @@
 
 Updated at the end of every work session. Newest entries first.
 
-## Status: 25 Dec 2026, look steps 6 to 12 (done, waiting for approval)
+## Status: 25 Dec 2026, look steps 6 to 12 (approved)
 
-**The user's decision on 24 Dec:** "do step 5 to 12 at once but dont compromise on the work take ur time". Step 5 is approved. Steps 6 to 12 followed without stops in between. **Next:** the user looks at the renders and approves, or asks for changes. Phase 1 (the map) still waits for the user's word.
+**Approved by the user on 25 Dec.** With that, all 12 look steps are approved.
+
+**The user's decision on 24 Dec:** "do step 5 to 12 at once but dont compromise on the work take ur time". Step 5 is approved. Steps 6 to 12 followed without stops in between. **Next:** Phase 1, the street corner. Its plan is brought up to date in `docs/PLAN.md` and waits for the user's word.
 
 ### Step 6: soft shadows (done)
 
