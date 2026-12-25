@@ -13,6 +13,8 @@ const switches: Record<string, number> = {
   MOON_TAPS: 0, // looks into the moon's shadow map for soft edges; 0: a plain filter (moon.ts)
   SURF_BUMP: 1, // 1: relief catches the light (surfaces.ts)
   SURF_STEPS: 1, // steps along the view into relief and rooms
+  MOVING: 0, // 1: parts of these models move (movers.ts)
+  BANK: 0, // 1: it rises as the map of the snow says (banks.ts)
   CITY: 0, // 1: roads and paths follow the city's own streets and its map of the snow (snowMap.ts)
 };
 /** Every material that follows them, and the switches that it keeps for itself. */

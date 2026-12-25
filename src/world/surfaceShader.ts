@@ -23,12 +23,19 @@ mat4 surfModel = modelMatrix;
 #elif defined( USE_BATCHING )
   surfModel = modelMatrix * batchingMatrix;
 #endif
-vSurfWorld = ( surfModel * vec4( position, 1.0 ) ).xyz; // for what runs on from one model to the next
+vSurfWorld = ( surfModel * vec4( transformed, 1.0 ) ).xyz; // for what runs on from one model to the next
 vSurfView = ( cameraPosition - vSurfWorld ) * mat3( surfModel ); // turned back into the model's space; its length means nothing
+#if BANK > 0
+  vSurfPos = vSurfWorld;
+  vSurfNormal = bankFaces;
+#endif
 `;
 
 /** Declarations every surface needs. */
 export const SURFACE_PARS = /* glsl */ `
+#if MOVING > 0
+flat varying float vMoveGlow;
+#endif
 varying vec3 vSurfPos;
 varying vec3 vSurfNormal;
 varying vec3 vSurfView;
@@ -385,6 +392,12 @@ if ( surfKind == SURF_NONE && surfProps.g > 0.0 ) {
   float front = abs( dot( normalize( vSurfNormal ), normalize( vSurfView ) ) );
   vec2 one = floor( vSurfPos.xz * 7.0 ) + floor( vSurfPos.y * 7.0 ) * 1.7;
   float shimmer = glow > 1.5 ? 0.8 + 0.2 * sin( cityTime * mix( 0.6, 1.5, surfHash( one ) ) + 6.2832 * surfHash( one + 4.7 ) ) : 1.0;
+  #if MOVING > 0
+    shimmer = vMoveGlow; // lamps that go on and off
+  #endif
   totalEmissiveRadiance += diffuseColor.rgb * ( 4.6 * glow * shimmer * mix( 0.45, 1.1, front ) * smoothstep( 0.0, 0.3, cityLit ) );
+  #if MOVING > 0
+    diffuseColor.rgb *= mix( 0.16, 1.0, min( vMoveGlow, 1.0 ) ); // dark glass
+  #endif
 }
 `;

@@ -29,6 +29,7 @@ import {
 } from 'three';
 import paletteJson from '../../blender/palette.json';
 import type { Placed } from './batch';
+import { ROAD_LIGHT_PARS, ROAD_LIGHT_UNIFORMS, roadLit } from './roadLight';
 import { setSwitches } from './switches';
 
 /** What a model brings along (metres, Blender's axes: z up, y away from the viewer). */
@@ -383,6 +384,7 @@ const ON_SURFACE = (world: string, snow: string, glints: string): string => /* g
   ${glints}
   reflectedLight.directDiffuse += lampSum * material.diffuseContribution;
   reflectedLight.directSpecular += lampShine;
+  ${roadLit(world, 'lampNormal')}
 }
 #endif
 `;
@@ -392,11 +394,11 @@ const ON_SURFACE = (world: string, snow: string, glints: string): string => /* g
  * `snow`: for how much of it is snow. Runs before the soft shade of shade.ts, which then dims it in corners.
  */
 export function lamplit(shader: WebGLProgramParametersWithUniforms, world: string, snow: string, crystals = false): void {
-  Object.assign(shader.uniforms, uniforms);
+  Object.assign(shader.uniforms, uniforms, ROAD_LIGHT_UNIFORMS);
   const glints = crystals
     ? `if ( ${snow} > 0.0 && lampMost > 0.02 ) lampSum *= 1.0 + 7.0 * ${snow} * snowGlints( normalize( ( viewMatrix * vec4( lampBest, 0.0 ) ).xyz + geometryViewDir ) );`
     : '';
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', `#include <common>\n${LAMP_PARS}`)
+    .replace('#include <common>', `#include <common>\n${LAMP_PARS}\n${ROAD_LIGHT_PARS}`)
     .replace('#include <aomap_fragment>', `${ON_SURFACE(world, snow, glints)}\n#include <aomap_fragment>`);
 }

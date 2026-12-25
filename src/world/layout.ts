@@ -314,5 +314,6 @@ export function streetSpots(): Spot[] {
   const things = STRIPS.flatMap((strip) => FURNITURE[styleOf(strip)](strip).map(([model, at, inn, own = 0]) => onStrip(strip, model, at * strip.long, inn, own, { y: 0 })));
   // A lamp or a tree gives way to the post of an arch.
   const clear = things.filter(({ x, z }) => ARCHES.every((arch) => [-6.75, 6.75].every((s) => Math.hypot(x - arch.x - turned(s, 0, arch.turn)[0], z - arch.z - turned(s, 0, arch.turn)[1]) > 1.3)));
-  return [...CROSSINGS.flatMap(crossingPieces), ...roadPieces(), ...STRIPS.flatMap(pavementPieces), ...clear, ...ARCHES];
+  const pieces = [...CROSSINGS.flatMap(crossingPieces), ...roadPieces(), ...STRIPS.flatMap(pavementPieces)];
+  return [...pieces.map((spot) => ({ ...spot, y: 0 })), ...clear, ...ARCHES];
 }

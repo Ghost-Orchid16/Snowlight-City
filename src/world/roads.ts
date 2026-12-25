@@ -47,7 +47,7 @@ vec2 roadDepth( vec2 at, float inside, bool marking, vec2 bend, vec4 drift, vec4
 // The same from the map of the snow: a metre of it has only a few texels, noise gives them ragged edges.
 vec2 roadLies( vec4 map, bool marking, vec4 drift, vec4 lumps, vec4 streaks ) {
   float loose = smoothstep( 0.02, 0.4, map.r ); // where a blade has just been, there is nothing left to be ragged
-  float rut = smoothstep( 0.3, 0.62, map.g + 0.42 * lumps.r + 0.2 * streaks.r );
+  float rut = smoothstep( 0.22, 0.8, map.g + 0.3 * lumps.r + 0.2 * streaks.r );
   float deep = map.r + loose * ( 0.55 * lumps.r + 0.3 * drift.r ) + ( 1.0 - loose ) * 0.25 * max( lumps.r, 0.0 ) - ( marking ? 0.13 * loose : 0.0 );
   deep = mix( deep, 1.0, smoothstep( 0.1, 0.4, map.b ) );
   deep = deep * ( 1.0 - 0.93 * rut ) + 0.36 * rut * loose * ( streaks.b + 0.6 * lumps.g );
@@ -103,10 +103,11 @@ void roadSurface( bool crossing, bool marking, vec2 dx, vec2 dy, vec2 ox, vec2 o
   float fresh = smoothstep( 0.7, 0.98, depth );
 
   // Bare asphalt is wet: darker, and it shines.
-  colour *= 0.78;
   rough = 0.46 + 0.5 * fine.r;
   #if CITY > 0
-  colour *= 1.0 - 0.25 * map.a; // salted, it is wetter still
+  colour = mix( colour * vec3( 1.3, 1.36, 1.46 ), vec3( 0.075, 0.09, 0.11 ), 0.35 ) * ( 1.0 - 0.25 * map.a ); // a grey film of slush is on it; salted, it is wetter still
+  #else
+  colour *= 0.78;
   #endif
   // Now and then a car strays from the tracks, and its tyre leaves a print in the snow beside them.
   float across = ( roadBeside( abs( at.y ) + bend.x ) - 0.26 - 4.0 * bend.y ) / 0.1;
@@ -125,6 +126,9 @@ void roadSurface( bool crossing, bool marking, vec2 dx, vec2 dy, vec2 ox, vec2 o
   // Here and there meltwater has run together and frozen: a dark smooth sheet with a white rim.
   vec4 pools = textureGrad( surfSheet, world / 9.3 + 0.37, ( dx + vec2( 0.2, 0.0 ) ) / 9.3, ( dy + vec2( 0.0, 0.2 ) ) / 9.3 ) - 0.5;
   float pool = pools.r - 0.25 * max( lie.x - 0.35, 0.0 ) - 0.19;
+  #if CITY > 0
+  pool -= 0.05 + 0.9 * max( lie.x - 0.5, 0.0 ); // under deep snow there is none to be seen
+  #endif
   float ice = smoothstep( 0.0, 0.02 + 0.2 * px, pool );
   float rim = 1.0 - smoothstep( 0.02, 0.1, pool ); // white with frost at the edge, clear in the middle
   vec3 sheet = mix( vec3( 0.012, 0.022, 0.032 ), vec3( 0.07, 0.115, 0.15 ), clamp( 0.3 + 1.2 * fine.g + 1.6 * lumps.b, 0.0, 1.0 ) );

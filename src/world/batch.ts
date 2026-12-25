@@ -133,11 +133,6 @@ export function showCopy(group: Group, index: number, look: Look): void {
   }
 }
 
-/** The number that a copy has in each mesh of the batch, for shaders that look up more about it (movers.ts). */
-export function copyNumbers(group: Group, index: number): readonly { readonly mesh: BatchedMesh; readonly id: number }[] {
-  return slots.get(group)?.[index] ?? [];
-}
-
 const total = (shapes: Iterable<BufferGeometry>, count: (geometry: BufferGeometry) => number): number => {
   let sum = 0;
   for (const shape of shapes) sum += count(shape);
@@ -146,8 +141,11 @@ const total = (shapes: Iterable<BufferGeometry>, count: (geometry: BufferGeometr
 const corners = (geometry: BufferGeometry): number => geometry.getAttribute('position').count;
 const indices = (geometry: BufferGeometry): number => geometry.getIndex()!.count;
 
-/** All the models in one group: one mesh for each material, named after it. `moving`: their parts can move. */
-export function batch(placed: readonly Standing[], name = 'Batch', moving = false): Group {
+/**
+ * All the models in one group: one mesh for each material, named after it. `moving` is for models whose parts
+ * can move (movers.ts): it gives their materials, and a copy has the same number in every mesh as in `placed`.
+ */
+export function batch(placed: readonly Standing[], name = 'Batch', moving?: (material: Material) => Material): Group {
   interface Copy {
     readonly index: number;
     readonly own: Matrix4;
@@ -161,7 +159,7 @@ export function batch(placed: readonly Standing[], name = 'Batch', moving = fals
     const add = (look: 'near' | 'far', { mesh, key, own }: ReturnType<typeof parts>[number]): void => {
       const kind = kinds.get(key) ?? { material: mesh.material as Material, shapes: new Set(), copies: [] };
       kinds.set(key, kind);
-      const shape = tidy(mesh.geometry, key, moving);
+      const shape = tidy(mesh.geometry, key, moving !== undefined);
       kind.shapes.add(shape);
       const free = mine.get(key)?.find((copy) => copy[look] === null && copy.own.equals(own));
       if (free) {
@@ -180,13 +178,20 @@ export function batch(placed: readonly Standing[], name = 'Batch', moving = fals
   const own: Slot[][] = placed.map(() => []);
   slots.set(group, own);
   for (const [key, { material, shapes, copies }] of kinds) {
-    const mesh = new BatchedMesh(copies.length, total(shapes, corners), total(shapes, indices), material);
+    if (moving) {
+      const [any] = shapes;
+      placed.forEach((_, index) => {
+        if (copies[index]?.index !== index) copies.splice(index, 0, { index, own: new Matrix4(), matrix: new Matrix4(), near: null, far: null });
+      });
+      if (copies.length !== placed.length || !any) throw new Error(`${name}: a model that moves has more than one mesh of ${key}.`);
+    }
+    const mesh = new BatchedMesh(copies.length, total(shapes, corners), total(shapes, indices), moving ? moving(material) : material);
     mesh.name = `${name}:${key}`;
     const ids = new Map([...shapes].map((shape) => [shape, mesh.addGeometry(shape)]));
     for (const copy of copies) {
       const near = copy.near ? ids.get(copy.near)! : -1;
       const far = copy.far ? ids.get(copy.far)! : -1;
-      const id = mesh.addInstance(Math.max(near, far));
+      const id = mesh.addInstance(Math.max(near, far, 0));
       if (near >= 0) mesh.setGeometryIdAt(id, near);
       else mesh.setVisibleAt(id, false);
       mesh.setMatrixAt(id, copy.matrix);

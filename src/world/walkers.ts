@@ -9,7 +9,7 @@
  */
 import { PATHS, plaza } from './blocks';
 import type { Way4 } from './lanes';
-import { chance, crossing, CROSSINGS, EDGE, PAVED, ROAD, ROAD_LEVEL, STREETS_X, STREETS_Z, STRIPS, styleOf, type Crossing } from './layout';
+import { chance, CROSSINGS, EDGE, PAVED, ROAD, ROAD_LEVEL, STREETS_X, STREETS_Z, STRIPS, styleOf, type Crossing } from './layout';
 import { signalAt, type Traffic } from './traffic';
 
 /** The middle of the part of a pavement that is free to walk on: metres from the middle of the street. */
@@ -461,5 +461,3 @@ function face(walker: Walker, to: number, dt: number): void {
   const off = Math.atan2(Math.sin(to - walker.turn), Math.cos(to - walker.turn));
   walker.turn += off * Math.min(1, 7 * dt);
 }
-
-export { crossing };

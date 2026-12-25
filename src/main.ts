@@ -261,8 +261,9 @@ async function boot(): Promise<void> {
     veil?.setMist(MIST_FIELD, off.has('mist') ? 0 : 1);
     moves.push(city.update);
     setSwitches({ CITY: 1 });
-    life = new Life(renderer.three, resolveQuality(qualitySetting));
-    moves.push((time) => life!.update(time));
+    life = new Life(renderer.three, city, resolveQuality(qualitySetting));
+    dress(life.movers.group);
+    scene.add(life.movers.group);
   } else if (catalogue) {
     const testAsset = await assets.model(overview ? OVERVIEW_ROWS[0] : catalogue.family);
     sources[testAsset.name] = testAsset.source;
@@ -372,6 +373,7 @@ async function boot(): Promise<void> {
     setCityTime(time);
     night?.update(away, time);
     for (const move of moves) move(time);
+    life?.update(time, camera.position, target);
     post?.setFocus(away);
     veil?.setFocus(away);
     const tall = renderer.three.domElement.height;

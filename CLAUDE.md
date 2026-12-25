@@ -82,6 +82,11 @@ A snowy American city at night, seen like a tilt-shift miniature diorama, with 8
 ## Working rules
 
 - Keep explanations short and plain, and give the user exact commands to copy.
+- **Write code by the Karpathy guidelines** (user, 25 Dec; the skill `karpathy-guidelines` from github.com/multica-ai/andrej-karpathy-skills, MIT):
+  1. **Think first:** say what you assume, name what is unclear, and ask when the answer changes the work.
+  2. **Simplicity:** the least code that does what was asked. Nothing speculative, no options nobody asked for.
+  3. **Surgical changes:** every changed line serves the task. Clean up your own leftovers, and leave the rest alone.
+  4. **Goals:** give every step a check that can fail, and go on until it passes.
 - Commit after every working step.
 - **Ask first** before:
   - changing an agreed design decision

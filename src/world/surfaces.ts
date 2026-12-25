@@ -14,11 +14,13 @@
  */
 import { DoubleSide, type Material, type Mesh, type Object3D } from 'three';
 import { MIRROR_PARS, MIRROR_UNIFORMS } from '../core/mirror';
+import { BANK_NORMAL, BANK_PARS, BANK_POINT } from './banks';
 import { CITY_PARS, lamplit } from './lamps';
 import { maskSheet } from './masks';
 import { MOON_UNIFORMS } from './moon';
+import { MOVE_NORMAL, MOVE_PARS, MOVE_POINT, movesOf } from './movers';
 import { nightfall } from './night';
-import { noiseSheet } from './noiseSheet';
+import { noiseSheet, SHEET_PARS } from './noiseSheet';
 import { SNOWMAP_PARS, SNOWMAP_UNIFORMS } from './snowMap';
 import { swatchColor } from './palette';
 import { WATER_UNIFORMS } from './water';
@@ -39,10 +41,11 @@ function patch(material: Material, kind: 'palette' | 'snow' | 'water'): void {
   const palette = kind === 'palette';
   const water = kind === 'water';
   const afar = material.userData.afar === true;
-  followSwitches(material, afar ? { SURF_BUMP: 0, SURF_STEPS: 0 } : {});
+  const moves = movesOf(material);
+  followSwitches(material, { ...(afar ? { SURF_BUMP: 0, SURF_STEPS: 0 } : {}), ...(moves ? { MOVING: 1 } : {}), ...(material.userData.bank ? { BANK: 1 } : {}) });
   // Snow has no underside, nor have models for seeing from afar: from their back faces alone, light would shine through them.
   if (kind === 'snow' || afar) material.shadowSide = DoubleSide;
-  material.customProgramCacheKey = () => `snowlight-surfaces-11-${kind}`;
+  material.customProgramCacheKey = () => `snowlight-surfaces-13-${kind}`;
   material.onBeforeCompile = (shader) => {
     lamplit(shader, 'vSurfWorld', 'snowy', true);
     shaded(shader, 'vSurfWorld');
@@ -54,6 +57,7 @@ function patch(material: Material, kind: 'palette' | 'snow' | 'water'): void {
     if (kind !== 'snow') Object.assign(shader.uniforms, MIRROR_UNIFORMS);
     if (!water) Object.assign(shader.uniforms, SNOWMAP_UNIFORMS);
     if (water) Object.assign(shader.uniforms, WATER_UNIFORMS);
+    if (moves) shader.uniforms.moveSheet = moves;
     if (palette) {
       Object.assign(shader.uniforms, {
         surfaceProps: { value: surfaceTable() },
@@ -65,8 +69,9 @@ function patch(material: Material, kind: 'palette' | 'snow' | 'water'): void {
     const lines = (...parts: string[]): string => parts.join('\n');
     const declared = palette ? lines(KINDS, SURFACE_PARS, SNOW_PARS, SNOWMAP_PARS, ROAD_PARS, PALETTE_PARS, MIRROR_PARS, WINDOW_PARS) : lines(SURFACE_PARS, SNOW_PARS, water ? CITY_PARS + WATER_PARS + MIRROR_PARS : SNOWMAP_PARS);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', lines('#include <common>', VERTEX_PARS, palette ? WINDOW_VERTEX_PARS : ''))
-      .replace('#include <begin_vertex>', lines('#include <begin_vertex>', VERTEX_MAIN, palette ? WINDOW_VERTEX : ''));
+      .replace('#include <common>', lines('#include <common>', VERTEX_PARS, MOVE_PARS, palette ? WINDOW_VERTEX_PARS : '', kind === 'snow' ? SHEET_PARS + SNOWMAP_PARS + BANK_PARS : ''))
+      .replace('#include <beginnormal_vertex>', lines('#include <beginnormal_vertex>', MOVE_NORMAL, kind === 'snow' ? BANK_NORMAL : ''))
+      .replace('#include <begin_vertex>', lines('#include <begin_vertex>', MOVE_POINT, kind === 'snow' ? BANK_POINT : '', VERTEX_MAIN, palette ? WINDOW_VERTEX : ''));
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', lines('#include <common>', declared))
       .replace('#include <map_fragment>', lines('#include <map_fragment>', palette ? PALETTE_MAP + WINDOW_MAP : water ? WATER_MAP : SNOW_MAP))

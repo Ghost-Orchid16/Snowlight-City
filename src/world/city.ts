@@ -11,6 +11,7 @@ import { Box3, BufferAttribute, Group, Matrix4, Mesh, Quaternion, Vector3, type 
 import { CAMERA } from '../config/game';
 import type { Assets, LoadedModel } from '../core/assets';
 import { waterInView } from '../core/mirror';
+import { makeBanks } from './banks';
 import { merge, type Placed, type Standing } from './batch';
 import { blockSpots, standingPeople } from './blocks';
 import { Chunks, QUARTERS, quarterAt } from './chunks';
@@ -117,8 +118,13 @@ export interface City {
   readonly root: Group;
   readonly land: Land;
   readonly chunks: Chunks;
-  /** Everything that stands still, and where. */
+  /** All that has a place of its own, for its lamps and the shade on the ground. */
   readonly placed: readonly Standing[];
+  /** The traffic lights and the people who stand about: their parts move, so life.ts draws them. */
+  readonly signals: readonly Standing[];
+  readonly standing: readonly Standing[];
+  /** A model by its name (family/model), with its light version. */
+  model(id: string): Omit<Standing, 'matrix'>;
   /** All there is of the world: what shadows fall on. */
   readonly bounds: Box3;
   /** Moves what drifts on the river. `time`: seconds. */
@@ -146,21 +152,26 @@ export async function makeCity(renderer: WebGLRenderer, assets: Assets, dress: (
 
   const land = new Land();
   const { shore } = land;
-  const put = (spot: Spot): Standing => ({ model: near(spot.model), far: afar(spot.model), matrix: stand(spot, land) });
+  const model = (id: string): Omit<Standing, 'matrix'> => ({ model: near(id), far: afar(id) });
+  const put = (spot: Spot): Standing => ({ ...model(spot.model), matrix: stand(spot, land) });
   const streets = streetSpots();
-  const isRoad = ({ model }: Spot): boolean => model.startsWith('street/avenue_');
+  const isRoad = ({ model: id }: Spot): boolean => id.startsWith('street/avenue_');
+  const isSignal = ({ model: id }: Spot): boolean => id === 'street/traffic_light';
+  const signals = streets.filter(isSignal).map(put);
+  const standing = standingPeople().map(put);
 
   const off = new Map<Object3D, Object3D>();
-  const dark = (model: Object3D | undefined): Object3D | undefined => {
-    if (!model) return undefined;
-    const known = off.get(model) ?? parked(model);
-    off.set(model, known);
+  const dark = (car: Object3D | undefined): Object3D | undefined => {
+    if (!car) return undefined;
+    const known = off.get(car) ?? parked(car);
+    off.set(car, known);
     return known;
   };
-  const cars = [...PARKED_SPOTS, ...blockSpots().filter(({ model }) => model.startsWith('vehicles/'))];
+  const isCar = ({ model: id }: Spot): boolean => id.startsWith('vehicles/');
+  const cars = [...PARKED_SPOTS, ...blockSpots().filter(isCar)];
   const placed: Standing[] = [
-    ...[...streets.filter((spot) => !isRoad(spot)), ...blockSpots().filter(({ model }) => !model.startsWith('vehicles/')), ...standingPeople(), ...quay(), ...riverside(shore)].map(put),
-    ...cars.map(put).map(({ model, far, matrix }) => ({ model: dark(model)!, far: dark(far), matrix })),
+    ...[...streets.filter((spot) => !isRoad(spot) && !isSignal(spot)), ...blockSpots().filter((spot) => !isCar(spot)), ...quay(), ...riverside(shore)].map(put),
+    ...cars.map(put).map((car) => ({ model: dark(car.model)!, far: dark(car.far), matrix: car.matrix })),
   ];
 
   const root = new Group();
@@ -181,20 +192,24 @@ export async function makeCity(renderer: WebGLRenderer, assets: Assets, dress: (
   if (!snow) throw new Error('No model of the city has any snow on it.');
   const ground = layCountry(land).map((geometry) => [{ model: new Mesh(geometry, snow!), matrix: new Matrix4() }]);
   const country = merge(ground, 'Land').group;
-  root.add(country);
+  const banks = makeBanks();
+  root.add(country, banks);
 
   root.add(makeWater(renderer, shore, WATER_FIELD, 2));
   const floes = new Floes(FLOES.map(([name]) => near(`water/${name}`)), shore, FLOE_LANES, FLOE_FIELD);
   root.add(floes.group);
   dress(root);
-  country.traverse((object) => (object.castShadow = false));
+  for (const low of [country, banks]) low.traverse((object) => (object.castShadow = false));
 
   const bounds = new Box3(new Vector3(RIM[0], -1, RIM[1]), new Vector3(RIM[2], Math.max(...chunks.quarters.map(({ box }) => (box.isEmpty() ? 0 : box.max.y))), RIM[3]));
   return {
     root,
     land,
     chunks,
-    placed: [...placed, ...roads.flat()],
+    placed: [...placed, ...signals, ...standing, ...roads.flat()],
+    signals,
+    standing,
+    model,
     bounds,
     update: (time) => floes.update(time),
     mirrorLevel: (camera) => (waterInView(camera, WATER_LEVEL, (x, z) => shore.at(x, z).out > 0.3) > 0.12 ? WATER_LEVEL : ROAD_LEVEL),

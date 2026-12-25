@@ -75,6 +75,10 @@ const vec2 surfClimb = vec2( 0.0 );
   if ( steep * ( 1.0 - side ) > 0.0 ) look += steep * ( 1.0 - side ) * snowLook( vSurfPos.xy, px.xy, py.xy );
   diffuseColor.rgb = snowPaint( look );
   surfHeight = look.y;
+  #if BANK > 0 // it has been on the road, and is dark at its foot
+  float bankUp = smoothstep( - 0.15, 0.25, vSurfWorld.y );
+  diffuseColor.rgb *= mix( vec3( 0.62, 0.69, 0.78 ), vec3( 0.95, 0.97, 1.0 ), bankUp ) * ( 1.0 + 0.7 * ( textureLod( surfSheet, vSurfWorld.xz / 1.3, 1.0 ).r - 0.5 ) );
+  #endif
   #if CITY > 0
   if ( vSurfWorld.y < 0.75 && steep < 0.5 ) { // on the ground: people have trodden paths
     vec2 at = vSurfWorld.xz, dx = dFdx( at ), dy = dFdy( at );
