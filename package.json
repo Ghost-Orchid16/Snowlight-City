@@ -22,6 +22,7 @@
     "check:gaps": "node scripts/check-gaps.mjs",
     "check:water": "node scripts/check-water.mjs",
     "check:city": "node scripts/check-city.mjs",
+    "check:camera": "node scripts/check-camera.mjs",
     "check:blender": "node scripts/check-blender-scripts.mjs"
   },
   "dependencies": {

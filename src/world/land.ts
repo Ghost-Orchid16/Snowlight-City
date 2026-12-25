@@ -16,6 +16,8 @@ export const TOWN = [STREETS_X[0] - EDGE, STREETS_Z[0] - EDGE, STREETS_X[4] + ED
 const [WEST, NORTH, EAST, SOUTH] = TOWN;
 /** South of the last street lies a promenade, and then the wall that goes down into the river. */
 export const QUAY = SOUTH + 4.4;
+/** Where the camera may look (x and z of two corners). */
+export const ROAM = [WEST, NORTH, EAST, QUAY] as const;
 /** The coping stones on top of that wall are part of its model. */
 const COPING = 0.55;
 

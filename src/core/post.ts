@@ -165,7 +165,7 @@ export class Post {
   private look: EffectPass | null = null;
   private parts = '';
 
-  constructor(renderer: WebGLRenderer, scene: Scene, private readonly camera: PerspectiveCamera) {
+  constructor(private readonly renderer: WebGLRenderer, private readonly scene: Scene, private readonly camera: PerspectiveCamera) {
     this.composer = new EffectComposer(renderer, { multisampling: 4, frameBufferType: HalfFloatType });
     this.composer.outputBuffer.samples = 0; // only full-screen pictures go in there
     this.air = new AirPass(scene, camera);
@@ -200,6 +200,14 @@ export class Post {
 
   setSize(width: number, height: number): void {
     this.composer.setSize(width, height, false);
+  }
+
+  /** Have the materials of the city ready before it is drawn: side by side, while the page stays awake. */
+  async compile(): Promise<void> {
+    if (!this.renderer.extensions.has('KHR_parallel_shader_compile')) return; // one after the other is what drawing does anyway
+    this.renderer.setRenderTarget(this.composer.inputBuffer); // they differ for the screen itself
+    await this.renderer.compileAsync(this.scene, this.camera);
+    this.renderer.setRenderTarget(null);
   }
 
   render(dt: number): void {

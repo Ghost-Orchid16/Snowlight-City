@@ -39,8 +39,9 @@ import {
   type Object3D,
 } from 'three';
 import { CAMERA } from './config/game';
-import { parseQualitySetting, resolveQuality, type QualitySetting } from './config/quality';
+import { AUTO_QUALITY, autoStartLevel, parseQualitySetting, QUALITY_LEVELS, QUALITY_PRESETS, resolveQuality, type QualitySetting } from './config/quality';
 import { Assets, type LoadedModel } from './core/assets';
+import { CameraRig, placeCamera } from './core/camera';
 import { events } from './core/events';
 import { Input } from './core/input';
 import { Loop } from './core/loop';
@@ -48,6 +49,8 @@ import { Mirror } from './core/mirror';
 import { Post } from './core/post';
 import { Renderer, type FrameStats } from './core/renderer';
 import { GameClock } from './core/time';
+import { showHint } from './ui/hint';
+import { endLoading, showLoaded } from './ui/loading';
 import { OVERVIEW_ROWS, detailBox, fitCamera, labelItems, layoutRow, layoutRows, parseCatalogueView } from './world/catalogue';
 import { applyClay, STUDIO_FLOOR, studioBackdrop, studioLights } from './world/clay';
 import { gatherLamps, layLamps, setCityTime, setLampLevel, setLitAmount } from './world/lamps';
@@ -56,7 +59,7 @@ import { moonlit, type Moon } from './world/moon';
 import { Night } from './world/night';
 import { batch, type Placed } from './world/batch';
 import { CITY_VIEWS, makeCity, MIST_FIELD, SHADE_FIELD, type City } from './world/city';
-import { PLAIN } from './world/land';
+import { PLAIN, ROAM } from './world/land';
 import { Life } from './world/life';
 import { applySurfaces, setSurfaceLevel } from './world/surfaces';
 import { swatchColor } from './world/palette';
@@ -105,18 +108,6 @@ const REVIEW_VIEWS: Record<string, ReviewView> = {
   figure: { target: [-3.55, 1.0, 8.7], yaw: -28, pitch: 7, distance: 6.2, fov: 30 },
   figureback: { target: [-3.55, 1.0, 8.7], yaw: -140, pitch: 10, distance: 6.2, fov: 30 },
 };
-
-function placeCamera(camera: PerspectiveCamera, target: Vector3, yawDeg: number, pitchDeg: number, distance: number): void {
-  const yaw = MathUtils.degToRad(yawDeg);
-  const pitch = MathUtils.degToRad(pitchDeg);
-  const horizontal = Math.cos(pitch) * distance;
-  camera.position.set(
-    target.x + Math.sin(yaw) * horizontal,
-    target.y + Math.sin(pitch) * distance,
-    target.z + Math.cos(yaw) * horizontal,
-  );
-  camera.lookAt(target);
-}
 
 /** The part of the ground that a camera sees: x and z of two corners. */
 function groundInView(camera: PerspectiveCamera): [number, number, number, number] {
@@ -167,6 +158,7 @@ async function boot(): Promise<void> {
   const loop = new Loop(renderer);
   const assets = new Assets();
   registerPlaceholders(assets);
+  events.on('assets:progress', ({ loaded, total }) => showLoaded((0.8 * loaded) / total)); // the rest is for putting it together
 
   // --- Scene: a quiet snowy night ---------------------------------------------------------
   const scene = new Scene();
@@ -194,6 +186,8 @@ async function boot(): Promise<void> {
   // Who asks their computer for less motion gets fewer flakes, and no gusts.
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   setCalm(calm);
+  /** In the game the player looks around. The views that can be asked for stand still, and so does a picture. */
+  const rig = inCity && !params.has('view') && !params.has('shoot') ? new CameraRig(camera, target, input, ROAM, calm) : null;
   const snowfall = night && !off.has('snowfall') ? new Snowfall() : null;
   if (snowfall) scene.add(snowfall.points);
   renderer.onResize((width, height) => {
@@ -332,9 +326,11 @@ async function boot(): Promise<void> {
   if (studio) renderer.onResize(() => studioBackdrop(scene, camera.position.distanceTo(middle)));
 
   // --- Quality ----------------------------------------------------------------------------
-  const setQuality = (setting: QualitySetting): void => {
+  let level = autoStartLevel();
+  const setQuality = (setting: QualitySetting, at = setting === 'auto' ? autoStartLevel() : setting): void => {
     qualitySetting = setting;
-    const preset = resolveQuality(setting);
+    level = at;
+    const preset = QUALITY_PRESETS[level];
     renderer.applyPreset(preset);
     moon.applyPreset(preset);
     post?.applyPreset(
@@ -358,17 +354,16 @@ async function boot(): Promise<void> {
   setQuality(qualitySetting);
 
   // --- Loop -------------------------------------------------------------------------------
-  loop.onUpdate(() => {
-    // Phase 0 has no camera controls yet; drain gestures so they never pile up.
-    input.consume();
-  });
+  if (rig) {
+    const steered = showHint(ui);
+    loop.onUpdate(({ dt }) => rig.update(dt) && steered());
+  }
   if (!tableView && !city) bounds.min.y = ground.position.y;
-  const focus = camera.position.distanceTo(target);
   // A picture for a review is always taken at the same moment.
   const moment = params.has('shoot') ? Number(params.get('t') ?? 20) : null;
   loop.onRender(({ dt, elapsed }) => {
     const time = moment ?? elapsed;
-    const away = view ? focus : camera.position.distanceTo(middle);
+    const away = camera.position.distanceTo(view ? target : middle);
     setCityTime(time);
     night?.update(away, time);
     for (const move of moves) move(time);
@@ -380,6 +375,7 @@ async function boot(): Promise<void> {
     setPuffView(tall, camera.fov);
     if (city) {
       city.chunks.update(camera.position);
+      if (rig) city.chunks.clear(camera.position, target, dt);
       moon.follow(camera, bounds, city.chunks.top(...groundInView(camera)));
     } else if (tableView) moon.follow(camera, bounds);
     else moon.cover(bounds);
@@ -388,13 +384,26 @@ async function boot(): Promise<void> {
     if (post) post.render(dt);
     else renderer.three.render(scene, camera);
   });
+  // Auto quality (docs/SPEC.md 12): too slow for a while without a break, and it goes down a level.
+  let pace = 0; // seconds a frame, evened out
+  let slow = 0; // seconds
+  loop.onAfterRender(({ dt }) => {
+    pace += 0.05 * (dt - pace);
+    slow = pace > 1 / AUTO_QUALITY.fpsFloor ? slow + dt : 0;
+    if (qualitySetting !== 'auto' || level === 'low' || slow < AUTO_QUALITY.windowSeconds) return;
+    slow = 0;
+    setQuality('auto', QUALITY_LEVELS[QUALITY_LEVELS.indexOf(level) - 1]);
+  });
   let frames = 0;
   loop.onAfterRender((frame) => {
     frames = frame.frame;
     if (ready || frames < 2) return;
     ready = true;
+    endLoading(!params.has('shoot'));
     if (params.has('shoot')) loop.stop(); // nothing moves yet, so the picture is done (scripts/shoot.mjs)
   });
+  showLoaded(0.9);
+  await post?.compile();
   loop.start();
 
   // --- Debug hook (screenshots / dev only) and dev panel ------------------------------------
@@ -427,6 +436,7 @@ async function boot(): Promise<void> {
 
 boot().catch((error: unknown) => {
   console.error('[boot] Snowlight City failed to start.', error);
+  endLoading(false);
   const ui = document.querySelector('#ui');
   if (ui) {
     const message = document.createElement('p');
