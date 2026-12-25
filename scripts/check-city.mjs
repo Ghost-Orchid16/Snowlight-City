@@ -95,8 +95,13 @@ try {
     const [x0, x1, z0, z1] = prints[i];
     const c = STREETS_X.findIndex((x, n) => one.x > x && one.x < STREETS_X[n + 1]);
     const r = STREETS_Z.findIndex((z, n) => one.z > z && one.z < STREETS_Z[n + 1]);
+    if (c < 0 || c > STREETS_X.length - 2 || r < 0 || r > STREETS_Z.length - 2) { // across an outermost street
+      const [west, east, north, south] = [STREETS_X[0] - EDGE, STREETS_X[4] + EDGE, STREETS_Z[0] - EDGE, STREETS_Z[3] + EDGE];
+      if (x1 > west + 0.05 && x0 < east - 0.05 && z1 > north + 0.05 && z0 < south - 0.05) problems.push(`${name(one)}: stands on the pavement of an outermost street`);
+    } else {
     const b = B.block(c, r);
     if (x0 < b.x0 - 0.05 || x1 > b.x1 + 0.05 || z0 < b.z0 - 0.05 || z1 > b.z1 + 0.05) problems.push(`${name(one)}: sticks out of its block (${[x0 - b.x0, b.x1 - x1, z0 - b.z0, b.z1 - z1].map((v) => v.toFixed(2)).join(', ')} m to spare)`);
+    }
     for (let j = 0; j < i; j += 1) {
       const [a0, a1, b0, b1] = prints[j];
       const wide = Math.min(x1, a1) - Math.max(x0, a0);

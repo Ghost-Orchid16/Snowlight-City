@@ -13,20 +13,22 @@ const switches: Record<string, number> = {
   MOON_TAPS: 0, // looks into the moon's shadow map for soft edges; 0: a plain filter (moon.ts)
   SURF_BUMP: 1, // 1: relief catches the light (surfaces.ts)
   SURF_STEPS: 1, // steps along the view into relief and rooms
+  CITY: 0, // 1: roads and paths follow the city's own streets and its map of the snow (snowMap.ts)
 };
-const materials = new Set<Material>();
+/** Every material that follows them, and the switches that it keeps for itself. */
+const materials = new Map<Material, Record<string, number>>();
 
-/** Give a material the shared switches, now and whenever they change. */
-export function followSwitches(material: Material): void {
-  materials.add(material);
-  material.defines = { ...(material.defines ?? {}), ...switches };
+/** Give a material the shared switches, now and whenever they change. `own`: those that it does not share. */
+export function followSwitches(material: Material, own: Record<string, number> = {}): void {
+  materials.set(material, own);
+  material.defines = { ...(material.defines ?? {}), ...switches, ...own };
 }
 
 export function setSwitches(next: Record<string, number>): void {
   if (Object.entries(next).every(([name, value]) => switches[name] === value)) return;
   Object.assign(switches, next);
-  for (const material of materials) {
-    material.defines = { ...(material.defines ?? {}), ...switches };
+  for (const [material, own] of materials) {
+    material.defines = { ...(material.defines ?? {}), ...switches, ...own };
     material.needsUpdate = true;
   }
 }

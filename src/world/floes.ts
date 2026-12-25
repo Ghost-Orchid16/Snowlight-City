@@ -9,6 +9,7 @@ import { batch, moveCopy } from './batch';
 import { WATER_LEVEL, type Shore } from './shore';
 
 const STEP = 0.5; // seconds between the points of a lane
+const MOST = 6000; // points: something that is on its way for longer is stuck
 
 interface Lane {
   /** x and z, every half second. */
@@ -31,7 +32,7 @@ interface Floe {
 export function drift(shore: Shore, from: readonly [number, number], room: number, [x0, z0, wide, deep]: Vector4Tuple): Lane {
   const points: number[] = [];
   let [x, z] = from;
-  while (points.length < 2000 && x >= x0 && x <= x0 + wide && z >= z0 && z <= z0 + deep) {
+  while (points.length < 2 * MOST && x >= x0 && x <= x0 + wide && z >= z0 && z <= z0 + deep) {
     points.push(x, z);
     const [vx, vz] = shore.at(x, z, room).flow;
     const [wx, wz] = shore.at(x + 0.5 * STEP * vx, z + 0.5 * STEP * vz, room).flow; // look half a step ahead: bends stay true

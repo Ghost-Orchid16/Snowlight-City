@@ -30,3 +30,10 @@ export function swatchHex(name: string): string {
 export function swatchColor(name: string): Color {
   return new Color(swatch(name).hex);
 }
+
+/** Where a swatch is on the palette's picture: a corner with this UV has its colour. */
+export function swatchPlace(name: string): [u: number, v: number] {
+  const { index } = swatch(name);
+  const { size } = paletteJson;
+  return [((index % size) + 0.5) / size, (Math.floor(index / size) + 0.5) / size];
+}

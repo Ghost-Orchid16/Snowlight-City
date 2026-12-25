@@ -19,6 +19,7 @@ import { maskSheet } from './masks';
 import { MOON_UNIFORMS } from './moon';
 import { nightfall } from './night';
 import { noiseSheet } from './noiseSheet';
+import { SNOWMAP_PARS, SNOWMAP_UNIFORMS } from './snowMap';
 import { swatchColor } from './palette';
 import { WATER_UNIFORMS } from './water';
 import { WATER_LIGHT, WATER_MAP, WATER_NORMAL, WATER_PARS } from './waterShader';
@@ -37,9 +38,11 @@ function patch(material: Material, kind: 'palette' | 'snow' | 'water'): void {
   patched.add(material);
   const palette = kind === 'palette';
   const water = kind === 'water';
-  followSwitches(material);
-  if (kind === 'snow') material.shadowSide = DoubleSide; // snow has no underside: from its back faces alone, light would shine through it
-  material.customProgramCacheKey = () => `snowlight-surfaces-10-${kind}`;
+  const afar = material.userData.afar === true;
+  followSwitches(material, afar ? { SURF_BUMP: 0, SURF_STEPS: 0 } : {});
+  // Snow has no underside, nor have models for seeing from afar: from their back faces alone, light would shine through them.
+  if (kind === 'snow' || afar) material.shadowSide = DoubleSide;
+  material.customProgramCacheKey = () => `snowlight-surfaces-11-${kind}`;
   material.onBeforeCompile = (shader) => {
     lamplit(shader, 'vSurfWorld', 'snowy', true);
     shaded(shader, 'vSurfWorld');
@@ -49,6 +52,7 @@ function patch(material: Material, kind: 'palette' | 'snow' | 'water'): void {
       snowHollow: { value: swatchColor('snow_shadow') },
     });
     if (kind !== 'snow') Object.assign(shader.uniforms, MIRROR_UNIFORMS);
+    if (!water) Object.assign(shader.uniforms, SNOWMAP_UNIFORMS);
     if (water) Object.assign(shader.uniforms, WATER_UNIFORMS);
     if (palette) {
       Object.assign(shader.uniforms, {
@@ -59,7 +63,7 @@ function patch(material: Material, kind: 'palette' | 'snow' | 'water'): void {
       });
     }
     const lines = (...parts: string[]): string => parts.join('\n');
-    const declared = palette ? lines(KINDS, SURFACE_PARS, SNOW_PARS, ROAD_PARS, PALETTE_PARS, MIRROR_PARS, WINDOW_PARS) : lines(SURFACE_PARS, SNOW_PARS, water ? CITY_PARS + WATER_PARS + MIRROR_PARS : '');
+    const declared = palette ? lines(KINDS, SURFACE_PARS, SNOW_PARS, SNOWMAP_PARS, ROAD_PARS, PALETTE_PARS, MIRROR_PARS, WINDOW_PARS) : lines(SURFACE_PARS, SNOW_PARS, water ? CITY_PARS + WATER_PARS + MIRROR_PARS : SNOWMAP_PARS);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', lines('#include <common>', VERTEX_PARS, palette ? WINDOW_VERTEX_PARS : ''))
       .replace('#include <begin_vertex>', lines('#include <begin_vertex>', VERTEX_MAIN, palette ? WINDOW_VERTEX : ''));
@@ -73,6 +77,14 @@ function patch(material: Material, kind: 'palette' | 'snow' | 'water'): void {
     nightfall(shader, 'vSurfWorld'); // the last one in is declared first: the others use its sky
   };
   material.needsUpdate = true;
+}
+
+/** A material for things that are always far away: their relief is finer than a pixel, so it goes without. */
+export function fromAfar(material: Material): Material {
+  if (material.name === 'M_Cutout') return material;
+  const far = material.clone();
+  far.userData = { ...material.userData, afar: true };
+  return far;
 }
 
 /** Give every palette, snow and water material under `root` its surfaces. */

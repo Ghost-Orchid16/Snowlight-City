@@ -149,16 +149,17 @@ export class Moon {
 
   /**
    * Cover what the camera sees of the world. `world` is all there is of it, from its lowest ground to the
-   * highest thing that throws a shadow. Call it whenever the camera has moved, before drawing.
+   * highest thing that throws a shadow. `top`: the highest thing in view, if that is lower: a tight box makes
+   * finer shadows. Call it whenever the camera has moved, before drawing.
    */
-  follow(camera: PerspectiveCamera, world: Box3): void {
+  follow(camera: PerspectiveCamera, world: Box3, top = world.max.y): void {
     if (!this.shadows) return;
     camera.updateMatrixWorld();
     const points: Vector3[] = [];
     for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
       const ray = new Vector3(x, y, 0.5).unproject(camera).sub(camera.position).normalize();
       // Places above the camera are out of sight, and high ones are near to it.
-      for (const height of [world.min.y, Math.min(world.max.y, camera.position.y - 0.5)]) {
+      for (const height of [world.min.y, Math.min(top, camera.position.y - 0.5)]) {
         const far = (height - camera.position.y) / ray.y;
         const point = camera.position.clone().addScaledVector(ray, far > 0 ? far : camera.far);
         points.push(world.clampPoint(point.setY(height), point));

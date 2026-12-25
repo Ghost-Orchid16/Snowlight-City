@@ -130,6 +130,14 @@ function row(b: Block, side: Side, t: number, houses: readonly (string | number)
 
 const [A, B, C, D] = [0, 1, 2, 3];
 
+/** The lots across an outermost street, as if there were one more block. */
+function rim(where: 'north' | 'west' | 'east', n: number): Block {
+  const deep = 26;
+  if (where === 'north') return { ...block(n, 0), r: -1, z0: STREETS_Z[0] - EDGE - deep, z1: STREETS_Z[0] - EDGE };
+  if (where === 'west') return { ...block(0, n), c: -1, x0: STREETS_X[0] - EDGE - deep, x1: STREETS_X[0] - EDGE };
+  return { ...block(3, n), c: 4, x0: STREETS_X[4] + EDGE, x1: STREETS_X[4] + EDGE + deep };
+}
+
 /** The Town Square: paving round the tree, with lights strung from post to post. The giant tree comes in Phase 3. */
 const SQUARE = { x: -40.6, z: -2.2, ring: 10.4 };
 
@@ -279,6 +287,17 @@ export const BUILDINGS: readonly Spot[] = [
   // The church, the firehouse and a bank.
   ...row(block(D, 2), 'south', 3.4, ['church_stone', 13.2, 'house_colonial_white', 2.2, 'house_cottage_mint']),
   ...row(block(D, 2), 'north', 0.3, ['bank_city_trust', 0.6, 'firehouse_engine7', 0.7, 'shop_toys', 'shop_barber', 'shop_pizzeria']),
+  // The far side of the outermost streets, where the town ends.
+  ...row(rim('north', A), 'south', 3, ['house_cottage_mint', 5.4, 'house_colonial_white', 6, 'house_folk_barn']),
+  ...row(rim('north', B), 'south', 2.4, ['house_farmhouse_butter', 5, 'house_bungalow_sage', 5.4, 'house_cape_sky']),
+  ...row(rim('north', C), 'south', 1.4, ['apartment_alden', 3.6, 'house_cross_navy', 4.4, 'house_cottage_mint']),
+  ...row(rim('north', D), 'south', 4, ['house_cape_sky', 5, 'house_folk_barn', 5.4, 'house_farmhouse_butter']),
+  ...row(rim('west', 0), 'east', 4, ['house_bungalow_sage', 6, 'house_farmhouse_butter']),
+  ...row(rim('west', 1), 'east', 5, ['house_cape_sky', 7, 'house_cross_navy']),
+  ...row(rim('west', 2), 'east', 4, ['house_folk_barn', 7, 'house_colonial_white']),
+  ...row(rim('east', 0), 'west', 2, ['apartment_maple_court', 3.4, 'house_cottage_mint']),
+  ...row(rim('east', 1), 'west', 6, ['painted_sky', 'painted_sage_gable', 'row_brick_fire_escape', 'painted_butter', 'painted_teal'], 'lr'),
+  ...row(rim('east', 2), 'west', 5, ['house_colonial_white', 6, 'house_bungalow_sage']),
 ];
 
 /** Where a yard may have a tree: its rectangle, and how many. */

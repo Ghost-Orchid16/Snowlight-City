@@ -2,9 +2,10 @@
  * The road surface (look step 5, docs/SPEC.md 6): asphalt, slush, packed snow or fresh snow, by how deep
  * the snow lies.
  *
- * roadDepth() says how deep that is. Until the city's snow-depth map exists it draws the road as it looks
- * some time after the plough went by: wheels have cleared their tracks, slush lies between them and a
- * bank along the kerb. The map will replace only that function.
+ * In the city (CITY is 1) the map of the snow says how deep that is (snowMap.ts), and everything follows the
+ * plan of the streets. On the night table and in the catalogue, where there is no such map, roadDepth() draws
+ * a road 7.2 metres wide as it looks some time after the plough went by: wheels have cleared their tracks,
+ * slush lies between them and a bank along the kerb.
  *
  * Models meet end to end, so everything irregular follows the place in the world, not in the model. Only
  * the streaks that tyres leave run along the model. They repeat every 2 metres, so a road model has to be
@@ -16,8 +17,12 @@ export const ROAD_PARS = /* glsl */ `
 const float ROAD_HALF = 3.6; // half as wide as a road, and half as long as a crossing
 float surfWet = 0.0; // how much of this pixel is a wet or icy film that mirrors
 
-// Metres from the nearest wheel track (below 0: towards the middle of the road): two to a lane, on a road 7.2 metres wide.
+// Metres from the nearest wheel track (below 0: towards the middle of the road), two to a lane.
+#if CITY > 0
+float roadBeside( float across ) { return across - ( across < 1.65 ? 0.9 : 2.4 ); }
+#else
 float roadBeside( float across ) { return across - ( across < 1.8 ? 1.05 : 2.55 ); }
+#endif
 float roadTrack( float across ) { return abs( roadBeside( across ) ); }
 
 // at: metres along and across the road, from its middle. inside: how far this is a crossing (0 at its edge).
@@ -38,6 +43,18 @@ vec2 roadDepth( vec2 at, float inside, bool marking, vec2 bend, vec4 drift, vec4
   return vec2( clamp( ( deep + 0.7 * lumps.r + 0.3 * drift.r ) * ( 1.0 - 0.95 * rut ) + 0.42 * rut * ( streaks.b + 0.6 * lumps.g ), 0.0, 1.0 ), rut );
 }
 
+#if CITY > 0
+// The same from the map of the snow: a metre of it has only a few texels, noise gives them ragged edges.
+vec2 roadLies( vec4 map, bool marking, vec4 drift, vec4 lumps, vec4 streaks ) {
+  float loose = smoothstep( 0.02, 0.4, map.r ); // where a blade has just been, there is nothing left to be ragged
+  float rut = smoothstep( 0.3, 0.62, map.g + 0.42 * lumps.r + 0.2 * streaks.r );
+  float deep = map.r + loose * ( 0.55 * lumps.r + 0.3 * drift.r ) + ( 1.0 - loose ) * 0.25 * max( lumps.r, 0.0 ) - ( marking ? 0.13 * loose : 0.0 );
+  deep = mix( deep, 1.0, smoothstep( 0.1, 0.4, map.b ) );
+  deep = deep * ( 1.0 - 0.93 * rut ) + 0.36 * rut * loose * ( streaks.b + 0.6 * lumps.g );
+  return vec2( clamp( deep - map.a * ( 0.22 + 0.3 * lumps.b ) * ( 1.0 - deep ), 0.0, 1.0 ), rut );
+}
+#endif
+
 // The print of a tyre: slanted blocks on either side of a groove. across: -1 to 1 over its width.
 float roadPrint( float along, float across ) {
   float side = abs( across );
@@ -50,6 +67,15 @@ float roadPrint( float along, float across ) {
 void roadSurface( bool crossing, bool marking, vec2 dx, vec2 dy, vec2 ox, vec2 oy, vec4 fine, inout vec3 colour, inout float height, inout float rough ) {
   vec2 world = vSurfWorld.xz, at = vSurfPos.xz;
   float inside = 0.0;
+  #if CITY > 0
+  vec2 way;
+  vec3 street = cityStreet( world, way );
+  at = street.xy;
+  ox = vec2( dot( dx, way ), dot( dx, vec2( - way.y, way.x ) ) );
+  oy = vec2( dot( dy, way ), dot( dy, vec2( - way.y, way.x ) ) );
+  inside = 1.0 - smoothstep( 4.6, 6.6, street.z );
+  crossing = false;
+  #endif
   if ( crossing ) { // it takes over from the road that ends nearest by
     if ( abs( at.x ) < abs( at.y ) ) { at = at.yx; ox = ox.yx; oy = oy.yx; }
     at.x = abs( at.x ) - ROAD_HALF;
@@ -65,7 +91,12 @@ void roadSurface( bool crossing, bool marking, vec2 dx, vec2 dy, vec2 ox, vec2 o
   const vec2 LONG = vec2( 1.0 / 1.7, 0.5 );
   vec2 bend = textureGrad( surfSheet, world / 11.0, vec2( 0.12, 0.0 ), vec2( 0.0, 0.12 ) ).rg - 0.5;
   vec4 streaks = ( 1.0 - inside ) * ( textureGrad( surfSheet, LONG * vec2( abs( at.y ) + bend.x, at.x ), LONG * ox.yx, LONG * oy.yx ) - 0.5 );
+  #if CITY > 0
+  vec4 map = snowOnGround( world );
+  vec2 lie = roadLies( map, marking, drift, lumps, streaks );
+  #else
   vec2 lie = roadDepth( crossing ? vec2( at.x + ROAD_HALF, at.y ) : at, inside, marking, bend, drift, lumps, streaks );
+  #endif
   float depth = lie.x + 0.14 * crumbs.r + 0.05 * crumbs.a * ( 1.0 - lie.y );
   float slush = smoothstep( 0.1, 0.19, depth ); // a wet film that the road shows through
   float packed = smoothstep( 0.29, 0.4, depth ); // driven down hard, with a ragged edge
@@ -74,6 +105,9 @@ void roadSurface( bool crossing, bool marking, vec2 dx, vec2 dy, vec2 ox, vec2 o
   // Bare asphalt is wet: darker, and it shines.
   colour *= 0.78;
   rough = 0.46 + 0.5 * fine.r;
+  #if CITY > 0
+  colour *= 1.0 - 0.25 * map.a; // salted, it is wetter still
+  #endif
   // Now and then a car strays from the tracks, and its tyre leaves a print in the snow beside them.
   float across = ( roadBeside( abs( at.y ) + bend.x ) - 0.26 - 4.0 * bend.y ) / 0.1;
   float rolled = ( 1.0 - inside ) * packed * ( 1.0 - smoothstep( 0.85 - 5.0 * px, 1.0 + 5.0 * px, abs( across ) ) );

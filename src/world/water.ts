@@ -27,11 +27,11 @@ export function setFlow(share: number): void {
   uniforms.waterRuns.value = share;
 }
 
-/** All the water inside a rectangle (x, z, width, depth). The material gets its look in surfaces.ts. */
-export function makeWater(renderer: WebGLRenderer, shore: Shore, rect: Vector4Tuple): Mesh {
+/** All the water inside a rectangle (x, z, width, depth). `texels`: to a metre of its chart. The material gets its look in surfaces.ts. */
+export function makeWater(renderer: WebGLRenderer, shore: Shore, rect: Vector4Tuple, texels?: number): Mesh {
   const [x, z, wide, deep] = rect;
   uniforms.waterChart.value.dispose();
-  uniforms.waterChart.value = shore.chart(rect);
+  uniforms.waterChart.value = shore.chart(rect, texels);
   uniforms.waterRect.value.set(x, z, 1 / wide, 1 / deep);
   uniforms.waterRipples.value = rippleSheet(renderer);
   const geometry = new PlaneGeometry(wide, deep).rotateX(-Math.PI / 2).translate(x + wide / 2, WATER_LEVEL, z + deep / 2);

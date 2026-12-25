@@ -10,13 +10,13 @@
  * Metres, three.js space: the houses face +z, their front line is z = 0, and the river is nearest by.
  */
 import { BufferAttribute, BufferGeometry, Color, ExtrudeGeometry, Group, Matrix4, Mesh, Quaternion, Shape, Vector3, type MeshStandardMaterial, type Object3D, type PerspectiveCamera, type Vector4Tuple, type WebGLRenderer } from 'three';
-import paletteJson from '../../blender/palette.json';
 import { CAMERA } from '../config/game';
 import type { Assets } from '../core/assets';
 import { waterInView } from '../core/mirror';
 import { batch, type Placed } from './batch';
 import { bankHeight, lump, makeLand, Shore, WATER_LEVEL, type Pond, type River } from './shore';
 import { Floes, type LanePlan } from './floes';
+import { swatchPlace } from './palette';
 import { makeWater, setFlow } from './water';
 
 export interface TableView {
@@ -165,9 +165,7 @@ const FAMILIES = [...new Set(LAYOUT.map(([model]) => model.split('/')[0]!))];
 
 /** Palette colour for a geometry made here: every corner samples the swatch's texel. */
 function painted(geometry: BufferGeometry, swatch: string): BufferGeometry {
-  const { size, swatches } = paletteJson;
-  const n = swatches.findIndex(({ name }) => name === swatch);
-  const at = [((n % size) + 0.5) / size, (Math.floor(n / size) + 0.5) / size];
+  const at = swatchPlace(swatch);
   const count = geometry.getAttribute('position').count;
   geometry.setAttribute('uv', new BufferAttribute(new Float32Array(Array.from({ length: 2 * count }, (_, i) => at[i % 2]!)), 2));
   return geometry;

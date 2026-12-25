@@ -75,6 +75,29 @@ const vec2 surfClimb = vec2( 0.0 );
   if ( steep * ( 1.0 - side ) > 0.0 ) look += steep * ( 1.0 - side ) * snowLook( vSurfPos.xy, px.xy, py.xy );
   diffuseColor.rgb = snowPaint( look );
   surfHeight = look.y;
+  #if CITY > 0
+  if ( vSurfWorld.y < 0.75 && steep < 0.5 ) { // on the ground: people have trodden paths
+    vec2 at = vSurfWorld.xz, dx = dFdx( at ), dy = dFdy( at );
+    vec2 field = ( at - snowField.xy ) * snowField.zw;
+    float tracks = min( min( field.x, field.y ), min( 1.0 - field.x, 1.0 - field.y ) ) > 0.0 ? snowOnGround( at ).g : 0.0;
+    if ( tracks > 0.02 ) {
+      vec4 ragged = textureLod( surfSheet, at / 2.9, 1.0 ) - 0.5;
+      float trod = smoothstep( 0.28, 0.62, tracks + 0.7 * ragged.r );
+      float px = max( length( dx ), length( dy ) );
+      // Prints of boots, this way and that, where they still show.
+      float prints = 0.0;
+      for ( int i = 0; i < 2; i ++ ) {
+        vec2 q = at / 0.47 + 0.5 * float( i ), id = floor( q );
+        float turn = 6.2832 * surfHash( id + 3.7 * float( i ) ), c = cos( turn ), s = sin( turn );
+        vec2 off = ( q - id - 0.5 - 0.22 * ( vec2( surfHash( id + 1.3 ), surfHash( id + 8.1 ) ) - 0.5 ) ) * mat2( c, - s, s, c );
+        prints = max( prints, 1.0 - smoothstep( 0.6, 1.0 + 5.0 * px, length( off / vec2( 0.15, 0.33 ) ) ) );
+      }
+      prints *= smoothstep( 0.05, 0.5, tracks + 0.6 * ragged.b ) * ( 1.0 - smoothstep( 0.05, 0.13, px ) );
+      diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.74, 0.81, 0.9 ), trod ) * ( 1.0 - 0.2 * prints );
+      surfHeight = mix( surfHeight, 0.35 * surfHeight - 0.02, trod ) - 0.035 * prints;
+    }
+  }
+  #endif
   snowy = 1.0;
   snowAt = steep < 0.5 ? vSurfPos.xz : ( side > 0.5 ? vSurfPos.zy : vSurfPos.xy );
   snowPx = max( length( px ), length( py ) );
