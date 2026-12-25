@@ -197,9 +197,28 @@ I'll push all the Phase 1 asset families in one batch to keep round trips down, 
 
 ## Phase 1: the street corner (by 15 Dec). The requirements are unchanged.
 
-### Brought up to date on 25 Dec 2026 (proposal: Phase 1 starts only on the user's word)
+### Approved on 25 Dec 2026, and bigger: a piece of city instead of one corner
 
-The requirements below stay as approved. This is where they stand after the 12 look steps:
+**The user's words:** "ok start phase 1 but i dont want a small city u showed in ur screenshots i want a bit city ok but not too big that its endless it should be big enough to go around a bit".
+
+So the corner below is built as planned, at full quality, but it stands in the middle of a real piece of city. **The size is that of the final city** (SPEC 5: crossing it with the keyboard takes 25 to 35 seconds), so later phases only add to it.
+
+| | |
+|---|---|
+| **Streets** | A grid of 5 streets by 4, with a ring road round the outside so that traffic can circle: 6 crossings with traffic lights, 10 junctions with stop signs, 4 bends. 12 m wide, with parking at the kerb |
+| **Blocks** | 12 (4 by 3), each 56 by 44 m inside its pavements. The town is about 320 by 210 m |
+| **North row** | Wooden houses, apartments and a hotel, and Downtown with its towers in the north-east, where they are the skyline and hide nothing |
+| **Middle row** | The park with the frozen pond, Town Square (snow and firs for now, the giant tree is Phase 3), the shops of Maple Street, painted townhouses |
+| **South row** | Wooden houses, brownstone rows, the church |
+| **South edge** | A promenade with lamps and benches along the river |
+| **Round it** | Snowy hills and fir woods that fade into the haze. The camera stops at the edge: it is not endless |
+| **The start view** | The corner of this plan, where Maple Street crosses Pine Avenue |
+
+**Two corners swap places:** the wooden house now stands at the south-west corner and the lot with the snowed-in car at the south-east one. The game looks from the south-east, so the porch, its lights and the snowman would otherwise face away from the player.
+
+**It comes earlier than planned (from Phase 2):** the street grid, more cars and people, and light far-away versions of every model, which a city of this size needs. **It still waits for its own phase:** the mini map, the regions with their lit and dark states, the playground, fireworks, the giant tree, Santa's hill, sound.
+
+The requirements below stay as approved. This is where they stood after the 12 look steps:
 
 | Part of Phase 1 | State |
 |---|---|
@@ -214,10 +233,10 @@ The requirements below stay as approved. This is where they stand after the 12 l
 | Traffic light cycle, moving car, walking people, chimney smoke | **Missing** |
 
 **Order of work**
-1. **Models:** a sedan in several colours, a sedan buried in snow, and the orange snowplough with its angled blade, amber beacon and salt spreader. All from the kit, with the same checks as every other model.
-2. **Map and camera:** the layout as data, wider roads, the four corners, then pan, zoom, rotate and Home.
+1. **Models:** cars in several shapes and colours, a sedan buried in snow, the orange snowplough with its angled blade, amber beacon and salt spreader, wide road pieces, and a light far-away version of every building. All from the kit, with the same checks as every other model.
+2. **Map and camera:** the layout as data, the streets, the four corners and the blocks round them, then pan, zoom, rotate and Home.
 3. **Snow:** the depth map with ploughed lanes, banks at the kerb, tyre tracks, and snow that slowly comes back.
-4. **Life:** the traffic light cycle, the car that stops at red, 4 to 6 people walking and crossing, the plough on its round, chimney smoke.
+4. **Life:** the traffic light cycle, cars that stop at red and give way, people walking and crossing, the plough on its round, chimney smoke.
 5. **Checks,** pictures at three zoom levels, a series of pictures of the plough at work, and the steps for the laptop. Then **STOP**.
 
 **What differs from the text below**
@@ -225,7 +244,6 @@ The requirements below stay as approved. This is where they stand after the 12 l
 - The models that the corner uses go into `public/models`. The laptop then only needs `npm ci` and `npm run dev`, and FPS can be measured for the first time.
 - Everything is drawn in batches (`src/world/batch.ts`) instead of `InstancedMesh`.
 - N8AO is not needed: our own contact shade does its job on High.
-- Behind the houses that the plan names, more houses from the catalogue fill the blocks, so the corner does not stand in an empty field.
 
 **Dates:** 24 Dec has passed and 30 Dec is the next release. Which games fit until then is a question for the user after this checkpoint.
 

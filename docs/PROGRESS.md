@@ -6,7 +6,7 @@ Updated at the end of every work session. Newest entries first.
 
 **Approved by the user on 25 Dec.** With that, all 12 look steps are approved.
 
-**The user's decision on 24 Dec:** "do step 5 to 12 at once but dont compromise on the work take ur time". Step 5 is approved. Steps 6 to 12 followed without stops in between. **Next:** Phase 1, the street corner. Its plan is brought up to date in `docs/PLAN.md` and waits for the user's word.
+**The user's decision on 24 Dec:** "do step 5 to 12 at once but dont compromise on the work take ur time". Step 5 is approved. Steps 6 to 12 followed without stops in between. **Next:** Phase 1. The user gave the word on 25 Dec, and asked for a bigger city than one corner (see the decisions log and `docs/PLAN.md`).
 
 ### Step 6: soft shadows (done)
 
@@ -526,6 +526,8 @@ Then open http://localhost:5173/?dev. The FPS panel is at the top left.
 - **Laptop:** Windows with Blender 5.3.1. It runs every Blender build and does the real FPS testing.
 
 ## Decisions log
+- **25 Dec, Phase 1 starts, with a bigger city (user):** "ok start phase 1 but i dont want a small city u showed in ur screenshots i want a bit city ok but not too big that its endless it should be big enough to go around a bit ok start making give ur best". The corner of the plan stands in the middle of 12 blocks with a ring road, a park, shops, Downtown and the river. The size is the final city's (SPEC 5: 25 to 35 seconds from one side to the other), so later phases only add to it.
+- **25 Dec, two corners of the plan swap places:** the wooden house stands at the south-west corner, the lot with the snowed-in car at the south-east one. The game looks from the south-east, and would otherwise only see the back of the porch.
 - **25 Dec, the night's blue:** a dark colour too pure for a screen moves towards grey at the same brightness, instead of losing its red. The sky now shows as about `#0A1A32`, close to the spec's navy `#0E1630`.
 - **25 Dec, shop signs:** lit by a slim lamp under the cap, not by swan-neck lamps in front of them. From the game's camera those would hide the letters.
 - **24 Dec, steps 6 to 12 in one go (user):** "do step 5 to 12 at once but dont compromise on the work take ur time use the game dev skills ,impeccable, ui ux pro max, gsap skill for refrence". One stop for approval, after step 12.

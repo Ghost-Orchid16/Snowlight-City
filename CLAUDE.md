@@ -95,11 +95,7 @@ A snowy American city at night, seen like a tilt-shift miniature diorama, with 8
 ## Checkpoints
 
 - **Before Phase 1 (user, 22 Dec):** the 12 look steps in `docs/PLAN.md`. All of them are done and approved (user, 25 Dec).
-- **Now:** the updated Phase 1 plan in `docs/PLAN.md` waits for the user's word. **Do not start Phase 1 before it.**
-- **Phase 1 needs all of these first** (no. 2 was dropped on 22 Dec, with the laptop builds):
-  1. The Phase 0 checks pass.
-  2. The first laptop round trip passes `npm run verify-models` on the real `pipeline_test.glb`.
-  3. The user approves.
+- **Now: Phase 1** (the user's go on 25 Dec, with a bigger city than one corner: see "Approved on 25 Dec 2026" in `docs/PLAN.md`).
 - **After Phase 1 (hard stop):** send screenshots at three zoom levels, the Blender previews, the laptop test steps and the list of simplifications. **STOP** until the user approves.
 
 ## Definition of done (every phase)
