@@ -114,7 +114,8 @@ A snowy American city at night, seen like a tilt-shift miniature diorama, with 8
 - **Space:** metres, Z up in Blender, the front faces −Y, origin at the base centre, identity object transforms.
 - **Window attribute:** `_WINDOW` (FLOAT2) = (glass mask, per-window seed).
 - **Part attribute:** `_PART` (FLOAT_COLOR vec4) = (part id, pivot in glTF space).
-- **In three.js:** GLTFLoader lowercases custom attribute names, so these arrive as `_window` and `_part`.
+- **Shade attribute:** `_SHADE` (FLOAT2) = (soft shade, warm light from the model's own windows), 0 to 1, written by `blender/kit/shade.py`. The object's `ground` extra is the shade that it lays on the ground around it.
+- **In three.js:** GLTFLoader lowercases custom attribute names, so these arrive as `_window`, `_part` and `_shade`.
 - **Cut-out cards:** material `M_Cutout`, with their place on the mask sheet in the UV layer `UVMask`, always the last UV layer. `src/world/maskShapes.ts` draws the sheet, `src/world/masks.ts` is the material.
 - **Finishes:** every colour is made of something (brick, wool, brass; `surfaces` in `palette.json`), drawn from code by `src/world/surfaces.ts`. No image files. A new colour needs an entry there. `?view=cat-samples-0` to `-5` shows them all.
 - **Glass:** the pane's swatch says what is behind it (`surfaces` in `palette.json`), the seed in `_WINDOW` varies it, and `src/world/windows.ts` draws it.

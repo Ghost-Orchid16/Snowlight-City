@@ -102,7 +102,7 @@ function triangleCount(primitive) {
  * @param {Report} report
  * @param {{ document: import('@gltf-transform/core').Document, validation: any, palette: any, optimised: boolean }} options
  */
-export function checkGeneral(report, { document, validation, palette, optimised }) {
+export function checkGeneral(report, { document, validation, palette, optimised, kit = false }) {
   const root = document.getRoot();
 
   if (validation === false) {
@@ -140,6 +140,7 @@ export function checkGeneral(report, { document, validation, palette, optimised 
 
   checkMarkerNaming(report, document);
   checkAttributeShapes(report, document);
+  checkShade(report, document, kit);
   checkPalette(report, document, palette);
 
   if (optimised) {
@@ -191,11 +192,48 @@ function checkAttributeShapes(report, document) {
         custom.set(`${mesh.getName()}.${semantic}`, describeAccessor(accessor));
         if (/^_+window$/i.test(semantic) && accessor.getType() !== 'VEC2') wrong.push(`${mesh.getName()}.${semantic} is ${accessor.getType()}`);
         if (/^_+part$/i.test(semantic) && accessor.getType() !== 'VEC4') wrong.push(`${mesh.getName()}.${semantic} is ${accessor.getType()}`);
+        if (/^_+shade$/i.test(semantic) && accessor.getType() !== 'VEC2') wrong.push(`${mesh.getName()}.${semantic} is ${accessor.getType()}`);
       }
     }
   }
   report.info('custom attributes', custom.size ? [...custom].map(([k, v]) => `${k}: ${v}`).join(' | ') : 'none');
-  if (wrong.length) report.fail('custom attribute types', `${wrong.join(', ')} (_WINDOW must be VEC2, _PART VEC4)`);
+  if (wrong.length) report.fail('custom attribute types', `${wrong.join(', ')} (_WINDOW and _SHADE must be VEC2, _PART VEC4)`);
+}
+
+/** The soft shade that the kit stores in its models: on every corner of all of them (`required`), or of none. */
+function checkShade(report, document, required) {
+  const without = [];
+  const beyond = [];
+  let corners = 0;
+  let pictures = 0;
+  for (const mesh of document.getRoot().listMeshes()) {
+    for (const primitive of mesh.listPrimitives()) {
+      const semantic = primitive.listSemantics().find((name) => /^_+shade$/i.test(name));
+      const accessor = semantic && primitive.getAttribute(semantic);
+      if (!accessor) {
+        without.push(mesh.getName());
+        continue;
+      }
+      corners += accessor.getCount();
+      const values = accessor.getArray();
+      if (accessor.getCount() !== primitive.getAttribute('POSITION').getCount() || values.some((v) => !(v >= 0 && v <= 1))) beyond.push(mesh.getName());
+    }
+  }
+  const broken = [];
+  for (const node of document.getRoot().listNodes()) {
+    const ground = node.getExtras()?.ground;
+    if (!ground) continue;
+    pictures += 1;
+    const picture = Buffer.from(ground.shade ?? '', 'base64');
+    if (picture.length !== ground.wide * ground.deep || !(ground.cell > 0) || picture.some((v) => v > ground.steps)) broken.push(node.getName());
+  }
+  if (!corners && !pictures && !required) {
+    report.info('soft shade', 'none in this model');
+    return;
+  }
+  report.check(without.length === 0, '_SHADE present', 'on every mesh', `missing on ${unique(without).join(', ')}`);
+  report.check(beyond.length === 0, '_SHADE values', `${corners} corners, all between 0 and 1`, `wrong on ${unique(beyond).join(', ')}`);
+  report.check(broken.length === 0, 'shade on the ground', `${pictures} pictures, each the size it says`, `wrong on ${broken.join(', ')}`);
 }
 
 function checkPalette(report, document, palette) {

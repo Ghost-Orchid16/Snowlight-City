@@ -237,6 +237,8 @@ class Mesh:
         self.materials = list(materials)  # material names, in slot order
         self.positions = []
         self.attributes = {}  # name -> (data_type, [value tuple per vertex])
+        self.corner_attributes = {}  # name -> (data_type, [value tuple per corner]); added to the finished mesh (kit/shade.py)
+        self.extras = {}  # more facts about the object, for the browser (glTF extras; Blender custom properties)
         self.attribute_order = []
         self.triangles = []  # (a, b, c) vertex indices, counter-clockwise seen from outside
         self.normals = []  # one unit normal per corner: 3 per triangle
@@ -291,6 +293,9 @@ class Mesh:
         for name, (_, values) in self.attributes.items():
             if len(values) != len(self.positions):
                 raise ValueError("%s: attribute %s has %d values for %d vertices" % (self.name, name, len(values), len(self.positions)))
+        for name, (_, values) in self.corner_attributes.items():
+            if len(values) != corners:
+                raise ValueError("%s: attribute %s has %d values for %d corners" % (self.name, name, len(values), corners))
         if len(self.tri_material) != len(self.triangles) or len(self.tri_swatch) != len(self.triangles):
             raise ValueError("%s: per-triangle data out of step" % self.name)
         for slot in self.tri_material:

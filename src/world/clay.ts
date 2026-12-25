@@ -17,6 +17,7 @@ import {
 } from 'three';
 import { applyCutouts, CUTOUT_MATERIAL } from './masks';
 import { Moon, MOON_UNIFORMS } from './moon';
+import { shaded } from './shade';
 import { followSwitches } from './switches';
 
 const CLAY = new Color('#c8beb1');
@@ -31,6 +32,7 @@ function clayMaterial(color: Color, name: string): MeshStandardMaterial {
   material.name = name;
   followSwitches(material);
   material.onBeforeCompile = (shader) => {
+    shaded(shader);
     Object.assign(shader.uniforms, MOON_UNIFORMS);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 _window;\nvarying float vGlass;')

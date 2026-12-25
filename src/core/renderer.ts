@@ -1,8 +1,8 @@
 /**
  * The shared WebGL renderer (docs/SPEC.md §3, §12).
  * WebGLRenderer (not WebGPU) for older laptops and phones. AgX tone mapping keeps snow white
- * instead of grey. Frame stats are accumulated across all passes of a frame, so draw-call counts
- * stay correct once post-processing adds more passes (Phase 1).
+ * instead of grey. Frame stats are accumulated across all passes of a frame, so that draw-call
+ * counts include the shadow map, reflections and the effects of post.ts.
  */
 import { AgXToneMapping, PCFShadowMap, SRGBColorSpace, WebGLRenderer } from 'three';
 import { pixelRatioFor, type QualityPreset } from '../config/quality';
@@ -23,12 +23,12 @@ export class Renderer {
   private last: FrameStats = { drawCalls: 0, triangles: 0, points: 0, lines: 0, geometries: 0, textures: 0, programs: 0 };
   private readonly resizeListeners = new Set<(width: number, height: number) => void>();
 
-  constructor(readonly canvas: HTMLCanvasElement, preset: QualityPreset) {
+  /** `smooth`: smooth the edges on the screen itself. Not needed when post.ts puts the picture there. */
+  constructor(readonly canvas: HTMLCanvasElement, preset: QualityPreset, smooth: boolean) {
     this.preset = preset;
     this.three = new WebGLRenderer({
       canvas,
-      // Phase 0 has no post-processing yet, so use built-in MSAA. Phase 1's composer takes over AA.
-      antialias: true,
+      antialias: smooth,
       alpha: false,
       stencil: false,
       powerPreference: 'high-performance',

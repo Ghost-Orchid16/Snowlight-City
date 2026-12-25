@@ -15,9 +15,9 @@ type Attribute = BufferAttribute | InterleavedBufferAttribute;
 
 /** What each material's shader reads: name and numbers per corner. What a model lacks is 0. */
 const LAYOUTS: Record<string, Record<string, number>> = {
-  M_Palette: { position: 3, normal: 3, uv: 2, _window: 2 },
-  M_Snow: { position: 3, normal: 3 },
-  M_Cutout: { position: 3, normal: 3, uv: 2, uv1: 2 },
+  M_Palette: { position: 3, normal: 3, uv: 2, _window: 2, _shade: 2 },
+  M_Snow: { position: 3, normal: 3, _shade: 2 },
+  M_Cutout: { position: 3, normal: 3, uv: 2, uv1: 2, _shade: 2 },
 };
 
 /** A geometry with exactly the attributes that its material reads, as plain floats (normals as bytes). */

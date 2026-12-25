@@ -163,6 +163,8 @@ function painted(geometry: BufferGeometry, swatch: string): BufferGeometry {
 export interface Table {
   readonly root: Group;
   readonly shore: Shore;
+  /** Every model that stands on it, and where. */
+  readonly placed: readonly Placed[];
   /** The highest thing on it, in metres. */
   readonly top: number;
 }
@@ -238,5 +240,5 @@ export async function makeTable(assets: Assets, dress: (root: Object3D) => void,
   );
   dress(root);
   (palette.material as MeshStandardMaterial).color = new Color(0xffffff);
-  return { root, shore, top: 16.5 };
+  return { root, shore, placed, top: 16.5 };
 }

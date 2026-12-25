@@ -75,7 +75,7 @@ void roadSurface( bool crossing, bool marking, vec2 dx, vec2 dy, vec2 ox, vec2 o
   rough = 0.46 + 0.5 * fine.r;
   // Now and then a car strays from the tracks, and its tyre leaves a print in the snow beside them.
   float across = ( roadBeside( abs( at.y ) + bend.x ) - 0.26 - 4.0 * bend.y ) / 0.1;
-  float rolled = ( 1.0 - inside ) * packed * ( 1.0 - smoothstep( 0.85, 1.0, abs( across ) ) );
+  float rolled = ( 1.0 - inside ) * packed * ( 1.0 - smoothstep( 0.85 - 5.0 * px, 1.0 + 5.0 * px, abs( across ) ) );
   float tread = rolled > 0.0 ? rolled * roadPrint( at.x, across ) * ( 1.0 - smoothstep( 0.008, 0.02, px ) ) : 0.0;
 
   vec3 look = snowLook( world, dx, dy );
@@ -86,7 +86,8 @@ void roadSurface( bool crossing, bool marking, vec2 dx, vec2 dy, vec2 ox, vec2 o
   colour = mix( colour, snow, fresh * ( 1.0 - rolled ) );
   colour *= 1.0 - 0.1 * rolled - 0.14 * tread;
   rough = mix( rough, mix( 0.55, 0.95, packed ), slush );
-  height = height * ( 1.0 - slush ) + 0.03 * clamp( depth, 0.0, 1.0 ) + 0.012 * packed + slush * ( 0.005 * crumbs.a + 0.004 * crumbs.g ) + fresh * look.y - 0.012 * rolled - 0.008 * tread;
+  height = height * ( 1.0 - slush ) + 0.03 * clamp( depth, 0.0, 1.0 ) + 0.012 * packed + slush * ( 0.005 * crumbs.a + 0.004 * crumbs.g ) - 0.012 * rolled - 0.008 * tread;
+  height = height * ( 1.0 - smoothstep( 0.003, 0.014, px ) ) + fresh * look.y; // from afar its edges are thinner than a pixel and would break up into dots
   snowy = packed;
   snowAt = world;
   snowPx = px;

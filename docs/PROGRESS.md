@@ -16,6 +16,18 @@ Updated at the end of every work session. Newest entries first.
 - **Few draw calls:** `src/world/batch.ts` puts all models of a scene into one mesh per material. The whole night table (about 90 models) takes 17 draw calls with its shadows.
 - **Fixed on the way:** four shader blends had their limits the wrong way round. That is undefined in GLSL and could look different on another graphics card.
 
+### Step 7: ambient occlusion (done)
+
+- **Every model carries its own soft shade** (`blender/kit/shade.py`, stored per corner in `_SHADE`). The kit fills a fine grid with the model and looks 36 ways from every corner: under cornices, in window reveals, between branches, under a coat.
+- **The second number is warm light:** how much of a model's own lit windows shines on what is right beside them. Step 12 switches it on.
+- **Things stand on the snow:** every model also brings a small picture of the shade it lays on the ground around it. The browser puts them together once, on one map of the ground (`src/world/shade.ts`). This works on every quality level, also on Low, which has no shadows.
+- **High adds contact shade** from the picture's depth (`src/core/occlusion.ts`): fine dark lines at kerbs, sills and boots, at half size, smoothed without crossing edges. It is our own pass, so there is no new package.
+- **The night picture now goes through its own chain** (`src/core/post.ts`): drawn in more colours than a screen can show, then shaded, then graded. Steps 8 to 12 build on it.
+- **Look at it alone:** `?shade` shows only the stored shade, `?contact` only High's. `?off=shade,contact` takes them away.
+- **Cost:** 3 extra draw calls on High, none on Low and Medium. The models grew by about 15% to 10.9 MB for all 126 of them (budget: 15 MB for the first download).
+- **New checks:** 7 kit tests, and `npm run verify-models -- --draft` checks every draft: 238 passed, 0 failed.
+- **Fixed on the way:** rows of dark dots along the slush and the tyre prints when seen from afar.
+
 ## Status: 24 Dec 2026, look step 5 (procedural textures)
 
 **Approved by the user on 24 Dec.** Step 4 was approved on 23 Dec.

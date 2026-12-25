@@ -3,6 +3,7 @@
 //   npm run verify-models                     every model: raw export, optimised copy, browser
 //   npm run verify-models -- --self-test      the same checks on a synthetic stand-in, plus a
 //                                             deliberately broken copy that must fail
+//   npm run verify-models -- --draft          the kit's cloud drafts (`npm run draft` first): general static checks
 //   npm run verify-models -- --skip-browser   static checks only
 //   npm run verify-models -- --only name      one model
 //
@@ -32,9 +33,10 @@ import { ROOT, startServer } from './lib/vite-server.mjs';
 const MOVED_ANGLE = 1.2;
 
 function parseArgs(argv) {
-  const args = { selfTest: false, skipBrowser: false, only: null };
+  const args = { selfTest: false, draft: false, skipBrowser: false, only: null };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--self-test') args.selfTest = true;
+    else if (argv[i] === '--draft') args.draft = args.skipBrowser = true;
     else if (argv[i] === '--skip-browser') args.skipBrowser = true;
     else if (argv[i] === '--only') args.only = argv[++i];
     else throw new Error(`Unknown option ${argv[i]}`);
@@ -53,6 +55,10 @@ const reports = [];
 
 let rawDir = join(ROOT, 'blender', 'export');
 let optDir = join(ROOT, 'public', 'models');
+if (args.draft) {
+  rawDir = join(ROOT, '.cache', 'draft', 'export');
+  optDir = join(ROOT, '.cache', 'draft', 'models');
+}
 if (args.selfTest) {
   const base = join(ROOT, '.cache', 'selftest');
   rmSync(base, { recursive: true, force: true });
@@ -92,8 +98,8 @@ async function staticChecks(report, bytes, name, optimised) {
     report.warn('glTF validator', `could not run: ${error.message}`);
     validation = false;
   }
-  checkGeneral(report, { document, validation, palette, optimised });
-  if (name === PIPELINE_ASSET) checkPipeline(report, document, exp, palette);
+  checkGeneral(report, { document, validation, palette, optimised, kit: args.draft });
+  if (name === PIPELINE_ASSET && !args.draft) checkPipeline(report, document, exp, palette);
 }
 
 const rawNames = new Set();

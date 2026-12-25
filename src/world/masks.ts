@@ -29,6 +29,7 @@ import { LEAN, drawMasks, type MaskTile } from './maskShapes';
 import { MOON_UNIFORMS } from './moon';
 import { nightfall } from './night';
 import { swatchColor } from './palette';
+import { shaded } from './shade';
 import { SNOW_SHADE } from './snow';
 import { followSwitches } from './switches';
 
@@ -158,9 +159,10 @@ function cutOut(material: MeshStandardMaterial, channel: number): MeshStandardMa
   material.transparent = false;
   material.side = DoubleSide;
   followSwitches(material);
-  material.customProgramCacheKey = () => 'snowlight-cutout-5';
+  material.customProgramCacheKey = () => 'snowlight-cutout-6';
   material.onBeforeCompile = (shader) => {
     nightfall(shader, 'vCutWorld');
+    shaded(shader, 'vCutWorld');
     Object.assign(shader.uniforms, MOON_UNIFORMS, { cutSnow: { value: swatchColor('snow') } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <uv_pars_vertex>', inside(ShaderChunk.uv_pars_vertex))

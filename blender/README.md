@@ -13,6 +13,7 @@ npm run check:blender                  # every script compiles, and the kit's te
 npm run check:masks                    # the cut-out shapes are whole at every size (-- --png draws them)
 npm run check:textures                 # every colour has a finish, and the noise has no seams (-- --png draws it)
 npm run check:gaps                     # no model has a see-through hole
+npm run verify-models -- --draft       # attributes, markers, palette and soft shade of every draft
 npm run shoot -- --draft --views cat-trees-0,cat-trees-1-0-d --query "yaw=45&pitch=55"
 ```
 
@@ -52,6 +53,14 @@ A card is a flat piece whose outline comes from a sheet of shapes: twigs, needle
 - **Then** run `npm run check:textures` and look at the sample board (`cat-samples-0` to `cat-samples-5`).
 - **Cloth:** a knitted hat and a wool coat of the same colour are two swatches (`knit_navy`, `coat_blue`), because the swatch decides the finish.
 - **Blender shows plain colours.** Only the browser draws the finishes.
+
+### Soft shade (`kit/shade.py`)
+
+Light from the sky does not get everywhere. The kit works that out for every model when it is built, so nobody has to do anything for a new asset.
+- **On the model:** `_SHADE` on every corner (see Conventions).
+- **On the ground:** `ground` in the object's extras, a small picture of the shade around the model's foot. `src/world/shade.ts` lays them all on one map.
+- **Look at it:** add `shade` to a view's query. Black corners in the open mean that a face lies inside another part.
+- **Lit windows** glow onto what is beside them. Which window is lit follows from its seed and from `surfaces.lit` in `palette.json`, by the same rule in the kit and in the browser.
 
 ### Windows
 
@@ -155,6 +164,7 @@ npm run verify-models   # check attributes, markers and palette, raw and optimis
 - **Custom vertex attributes:** point domain, with names starting with `_`. The exporter writes them as glTF attributes with the same name, and three.js sees them lowercased (`_WINDOW` becomes `geometry.attributes._window`).
   - `_WINDOW` (FLOAT2): x = 1 on window glass and 0 elsewhere; y = a random seed per window (warmth, dark windows, TV flicker).
   - `_PART` (FLOAT_COLOR, read as a vec4): x = part id; y, z, w = that part's pivot in glTF space (x, z, −y), for shader animation.
+  - `_SHADE` (FLOAT2): x = soft shade, 0 in the open to 1 where no light gets in; y = warm light from the model's own lit windows, 0 to 1. The kit writes it (`kit/shade.py`).
   - A position stored in an attribute must be written in glTF space. The exporter converts vertex positions but cannot know that an attribute holds one.
 - **Markers:** empties named `MK_<type>_<nnn>`, with the custom property `marker = "<type>"`. They are exported as nodes with `extras.marker`. They mark bulbs, lamp heads and other light points for the browser.
 - **Palette:** `palette.json` lists the swatches. They become a 16×16 texture with one texel per swatch, and faces get UVs at their swatch's texel centre. **Only append new swatches**: reordering them moves every UV. Unused texels are magenta, so a wrong UV stands out.

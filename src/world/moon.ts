@@ -10,6 +10,7 @@
  */
 import { DirectionalLight, ShaderChunk, Vector3, Vector4, type Box3, type IUniform, type Material, type PerspectiveCamera, type Texture } from 'three';
 import type { QualityPreset } from '../config/quality';
+import { shaded } from './shade';
 import { followSwitches, setSwitches } from './switches';
 
 /** How much a shadow blurs: metres to each side for every metre between a thing and its shadow. */
@@ -191,6 +192,9 @@ export class Moon {
 /** Let shadows fall on a material that has no shader code of its own. */
 export function moonlit<M extends Material>(material: M): M {
   followSwitches(material);
-  material.onBeforeCompile = (shader) => void Object.assign(shader.uniforms, uniforms);
+  material.onBeforeCompile = (shader) => {
+    shaded(shader);
+    Object.assign(shader.uniforms, uniforms);
+  };
   return material;
 }

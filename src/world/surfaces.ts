@@ -29,6 +29,7 @@ import { nightfall } from './night';
 import { noiseSheet } from './noiseSheet';
 import { swatchColor } from './palette';
 import { ROAD_PARS } from './roads';
+import { shaded } from './shade';
 import { SNOW_LIGHT, SNOW_MAP, SNOW_PARS } from './snow';
 import { MIRROR_LIGHT, NORMAL, PALETTE_MAP, PALETTE_PARS, SURFACE_PARS, VERTEX_MAIN, VERTEX_PARS } from './surfaceShader';
 import { followSwitches, setSwitches } from './switches';
@@ -137,9 +138,10 @@ function patch(material: Material, kind: 'palette' | 'snow'): void {
   patched.add(material);
   const palette = kind === 'palette';
   followSwitches(material);
-  material.customProgramCacheKey = () => `snowlight-surfaces-7-${kind}`;
+  material.customProgramCacheKey = () => `snowlight-surfaces-8-${kind}`;
   material.onBeforeCompile = (shader) => {
     nightfall(shader, 'vSurfWorld');
+    shaded(shader, 'vSurfWorld');
     Object.assign(shader.uniforms, MOON_UNIFORMS, {
       surfSheet: { value: noiseSheet() },
       snowColour: { value: swatchColor('snow') },
@@ -185,4 +187,4 @@ export function setSurfaceLevel(level: number): void {
   setSwitches({ SURF_BUMP: level > 0 ? 1 : 0, SURF_STEPS: level >= 2 ? 8 : level === 1 ? 1 : 0 });
 }
 setSurfaceLevel(1);
-setSwitches({ NIGHT: 0 });
+setSwitches({ NIGHT: 0, SHADE: 1 });

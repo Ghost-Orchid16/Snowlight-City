@@ -1,5 +1,6 @@
 """Assemble the kit's models into the objects of an asset family (cloud drafts and Blender builds)."""
 
+from . import shade
 from .brownstone import build_brownstone
 from .figure import build_figure
 from .plinth import build_base
@@ -26,4 +27,5 @@ def build_pipeline_test(spec, palette):
         build_figure(hero["figure"], palette),
         build_base(hero["base"], palette),
     ]
+    shade.bake(meshes, palette)  # they stand together, so they shade each other
     return meshes, markers_of(hero)
