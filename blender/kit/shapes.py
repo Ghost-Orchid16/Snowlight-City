@@ -11,7 +11,9 @@ Faces are wound counter-clockwise seen from outside; generators check this thems
 """
 
 import math
+from contextlib import contextmanager
 
+from . import mesh
 from .mesh import (
     Piece,
     newell_normal,
@@ -25,6 +27,35 @@ from .mesh import (
 )
 
 Z_UP = (0.0, 0.0, 1.0)
+COARSE = False  # whether shapes come out light, for seeing them from afar (coarse())
+
+
+@contextmanager
+def coarse(smallest=(0.2, 0.03)):
+    """Everything built inside this block is for the far version of a model: no rounded edges, half the sides
+    on round things, larger cells in the snow, and nothing tiny (mesh.SMALLEST). The same code builds both
+    versions, so they always agree."""
+    global COARSE
+    before, COARSE = (COARSE, mesh.SMALLEST), True
+    mesh.SMALLEST = smallest
+    try:
+        yield
+    finally:
+        COARSE, mesh.SMALLEST = before
+
+
+def _slim(size, axis):
+    """Whether a face of a box (the one across `axis`) is so narrow that nobody misses it from afar."""
+    b, k = (size[i] for i in range(3) if i != axis)
+    area, most = b * k, max(size[0] * size[1], size[1] * size[2], size[0] * size[2])
+    return min(b, k) < 0.045 and area < 0.5 * most or min(b, k) < 0.09 and area < 0.15 * most
+
+
+def fewer(count, least=5):
+    """How many sides a round thing gets."""
+    return count if not COARSE or count <= least else max(least, int(round(0.5 * count)))
+
+
 _FACE_KEYS = {"-x": (0, -1), "+x": (0, 1), "-y": (1, -1), "+y": (1, 1), "-z": (2, -1), "+z": (2, 1)}
 
 
@@ -53,7 +84,9 @@ def box(size, center=(0.0, 0.0, 0.0), chamfer=0.0, open_faces=()):
     """
     h = tuple(abs(float(s)) / 2.0 for s in size)
     opened = {_FACE_KEYS[key] for key in open_faces}
-    c = max(0.0, float(chamfer))
+    if COARSE:
+        opened |= {(a, s) for a in range(3) for s in (-1, 1) if _slim([2.0 * v for v in h], a)}
+    c = 0.0 if COARSE else max(0.0, float(chamfer))
     c = min(c, 0.45 * 2.0 * min(h))
     piece = Piece()
     index = {}
@@ -507,12 +540,14 @@ def ring(center, rx, ry, segments, z=0.0, phase=0.0, radius_fn=None):
 
 def lathe(profile, segments=12, center=(0.0, 0.0, 0.0), scale_xy=(1.0, 1.0), phase=0.0, caps=(None, None), sharp=(), smooth=True):
     """Revolve [(r, z)] around the vertical axis through `center`. r = 0 at an end makes a pole."""
+    segments = fewer(segments)
     rings = [ring(center, r * scale_xy[0], r * scale_xy[1], segments, z, phase) for r, z in profile]
     return loft(rings, closed=True, caps=caps, sharp_rings=sharp, smooth=smooth)
 
 
 def ellipsoid(center, radii, segments=12, rings_count=8, bump=None):
     """An ellipsoid; bump(i, j) -> radius factor adds lumps (pompoms, snow)."""
+    segments, rings_count = fewer(segments), fewer(rings_count, 3)
     rings = []
     for j in range(rings_count + 1):
         phi = math.pi * j / rings_count
@@ -541,6 +576,7 @@ def cone(base, radius, height, segments=8, cap="flat", smooth=True, phase=0.0):
 
 def tube(points, radius, segments=8, caps=("flat", "flat"), radii=None):
     """A round tube along a polyline (rails, scarf tails, limbs). radii: per point, optional."""
+    segments = fewer(segments, 3)
     rings = []
     a = None
     for i, p in enumerate(points):
@@ -566,6 +602,7 @@ def tube(points, radius, segments=8, caps=("flat", "flat"), radii=None):
 
 def torus(center, major, minor, segments=16, sides=8, scale=(1.0, 1.0, 1.0), bump=None):
     """A ring in the XY plane (rotate the piece for other planes). bump(i, j) -> factor on minor."""
+    segments, sides = fewer(segments, 6), fewer(sides, 3)
     rings = []
     for i in range(segments):
         a = 2.0 * math.pi * i / segments
@@ -648,6 +685,8 @@ def snow_ridge(path, outs, back, front, thickness, droop=0.0, seed=1, noise=0.2,
         frames = _segment_frames(path, outs, ups)
     if step is None:  # finer on small ledges, coarser on long runs
         step = min(0.35, max(0.1, 2.2 * (back + front)))
+    if COARSE:
+        step, sides = max(2.2, 5.0 * step), min(sides, 3)
     # Sample positions along the path (with the segment index for the frame).
     samples = []
     total = 0.0
@@ -727,6 +766,8 @@ def snow_field(x0, x1, y0, y1, z, thickness, cell=0.35, seed=3, noise=0.22, edge
     shape(x, y) -> factor shapes the blanket further (tyre ruts, shovelled paths). scale: size of the
     large drifts in metres. skip(x, y) -> True leaves out the cell centred there (under a building).
     """
+    if COARSE:
+        cell = 2.6 * cell
     edges = dict({"-x": "soft", "+x": "soft", "-y": "soft", "+y": "soft"}, **(edges or {}))
     width = edge_width if edge_width is not None else max(0.12, 1.6 * thickness)
     nx = max(2, int(math.ceil((x1 - x0) / cell)))
@@ -773,6 +814,8 @@ def snow_saddle(x0, x1, yc, z, length, pitch, thickness, cell=0.55, seed=3, nois
     runs along x at (yc, z); each slope is `length` long and falls at `pitch` degrees. The snow runs out
     to nothing at the eaves; at both ends of the ridge it lies `rim` deep against the bargeboards.
     crest: how far down each slope the rounding reaches."""
+    if COARSE:
+        cell = 2.6 * cell
     a = math.radians(pitch)
     nx = max(2, int(math.ceil((x1 - x0) / cell)))
     rows = max(2, int(math.ceil((length - crest) / cell)))

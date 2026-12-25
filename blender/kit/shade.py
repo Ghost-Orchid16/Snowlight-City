@@ -360,7 +360,7 @@ def _ground(bounds, grid):
             "shade": base64.b64encode(bytes(values)).decode("ascii")}
 
 
-def bake(meshes, palette):
+def bake(meshes, palette, ground=True):
     """Give meshes their `_SHADE` and `ground`. Meshes given together stand together: they shade each other."""
     bounds = [m.bounds() for m in meshes]
     lo = tuple(min(b[0][k] for b in bounds) for k in range(3))
@@ -370,7 +370,7 @@ def bake(meshes, palette):
     grid = Grid(triangles, (lo, hi), RANGE)
     for mesh in meshes:
         mesh.corner_attributes[NAME] = ("FLOAT2", _corners(mesh, grid))
-    ground = _ground((lo, hi), grid)
-    if ground:
-        meshes[0].extras["ground"] = ground
+    picture = _ground((lo, hi), grid) if ground else None
+    if picture:
+        meshes[0].extras["ground"] = picture
     return meshes

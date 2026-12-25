@@ -193,13 +193,11 @@ def streetlight_snowflake(spec, palette):
     return A.finish()
 
 
-def snowflake_span(spec, palette):
-    """Snowflakes of every kind on a wire of warm bulbs across a street, for facing buildings."""
-    A = Asset(spec, palette)
+def snowflakes(A, L, h, sag=0.5):
+    """Snowflakes of every kind on a wire of warm bulbs, from (-L/2, 0, h) to (L/2, 0, h)."""
     k = A.k
-    L, h, sag = spec.get("length", 12.0), spec.get("height", 5.8), 0.5
     height = lambda x: h - sag * (1.0 - (2.0 * x / L) ** 2)
-    n = 24
+    n = int(round(2.0 * L))
     wire = [(-L / 2.0 + L * i / n, 0.0, height(-L / 2.0 + L * i / n)) for i in range(n + 1)]
     k.put(shapes.tube(wire, 0.01, segments=3, caps=(None, None)), IRON)
     for i in range(2 * n - 1):  # a bulb at every point of the wire and half way between
@@ -213,6 +211,13 @@ def snowflake_span(spec, palette):
         top = height(x) - drop
         k.put(shapes.tube([(x, 0.0, height(x)), (x, 0.0, top)], 0.006, segments=3, caps=(None, None)), IRON)
         _flake(k, (x, 0.0, top - 0.47 * size), size, FLAKES[(i + A.seed) % 4], "bulb_ice", 34.0 * (parts.rand(A.seed + 3, i) - 0.5))
+
+
+def snowflake_span(spec, palette):
+    """Snowflakes across a street, for facing buildings."""
+    A = Asset(spec, palette)
+    L, h = spec.get("length", 12.0), spec.get("height", 5.8)
+    snowflakes(A, L, h)
     for x in (-L / 2.0, L / 2.0):
-        k.put(cube((x - 0.045, -0.045, h - 0.09), (x + 0.045, 0.045, h + 0.09), 0.0), IRON)
+        A.k.put(cube((x - 0.045, -0.045, h - 0.09), (x + 0.045, 0.045, h + 0.09), 0.0), IRON)
     return A.finish()

@@ -18,13 +18,19 @@ import { listGlbs } from './lib/gltf.mjs';
 import { ROOT, startServer } from './lib/vite-server.mjs';
 
 const LIMIT = 16; // of 400 x 400 pixels: slivers where two rounded pieces meet are fine
-/** Open on purpose: [family/ or family/asset, most pixels in a view, why]. */
+/** Open on purpose: [family/ or family/asset or a pattern, most pixels in a view, why]. The first that fits counts. */
 const ALLOWED = [
   ['street/wall_lantern', 4000, 'hangs on a wall, which covers its open back'],
+  ['street_far/wall_lantern_far', 4000, 'hangs on a wall, which covers its open back'],
   ['pipeline_test/DisplayBase', 800, 'the building stands on its opening'],
+  ['vehicles/', 140, 'glass and wheel arches lie a centimetre proud of the body'],
   ['trees/', 260, 'snow lying along a branch has no underside'],
   ['trees_far/', 120, 'snow lying along a branch has no underside'],
+  ['street_far/', 2400, 'thin boards and rails have no edges when they are seen from afar'],
+  [/^\w+_far\//, 700, 'small parts have no edges and no undersides when they are seen from afar'],
 ];
+/** Light versions, for seeing from afar, have no undersides (kit/catalogue.py): the camera looks down on them. */
+const FROM_ABOVE = /^(?!trees).*_far$/;
 const PAGES = 4;
 // Not square-on: there, the rounding of two edges that meet can open a whole row of pixels at once.
 const VIEWS = [10, 32, 58].flatMap((elevation) => [13, 58, 103, 148, 193, 238, 283, 328].map((azimuth) => ({ azimuth, elevation })));
@@ -68,8 +74,10 @@ try {
     pages.map(async (page) => {
       while (next < tasks.length) {
         const task = tasks[next++];
-        const found = await page.evaluate(([f, n, v]) => window.__gaps.check(f, n, v), [task.file, task.names, VIEWS]);
-        for (const r of found) results.push({ ...r, family: basename(task.file, '.glb') });
+        const family = basename(task.file, '.glb');
+        const views = VIEWS.filter(({ elevation }) => !FROM_ABOVE.test(family) || elevation > 30);
+        const found = await page.evaluate(([f, n, v]) => window.__gaps.check(f, n, v), [task.file, task.names, views]);
+        for (const r of found) results.push({ ...r, family, views });
       }
     }),
   );
@@ -95,16 +103,16 @@ results.sort((a, b) => Math.max(...b.red) - Math.max(...a.red));
 for (const r of results) {
   const id = `${r.family}/${r.name}`;
   const worst = Math.max(...r.red);
-  const [, most, why] = ALLOWED.find(([key]) => (key.endsWith('/') ? id.startsWith(key) : id === key)) ?? ['', LIMIT, ''];
+  const [, most, why] = ALLOWED.find(([key]) => (key instanceof RegExp ? key.test(id) : key.endsWith('/') ? id.startsWith(key) : id === key)) ?? ['', LIMIT, ''];
   if (worst > most) bad += 1;
   else if (worst > LIMIT) onPurpose += 1;
   if (worst > most || args.all) {
-    const at = r.red.map((red, i) => ({ red, ...VIEWS[i] })).filter((v) => v.red > LIMIT).sort((a, b) => b.red - a.red);
+    const at = r.red.map((red, i) => ({ red, ...r.views[i] })).filter((v) => v.red > LIMIT).sort((a, b) => b.red - a.red);
     const where = at.slice(0, 5).map((v) => `${v.red} px at ${v.azimuth},${v.elevation}`).join('; ') || `${worst} px`;
     console.log(`  ${worst > most ? 'GAP ' : 'ok  '} ${id}: ${where}${why && worst <= most ? ` (${why})` : ''}`);
   }
 }
 const noise = problems.flat();
 for (const p of noise) console.log(`  ! ${p.kind}: ${p.text}`);
-console.log(`check:gaps: ${results.length} assets from ${VIEWS.length} sides, ${bad} with see-through gaps, ${onPurpose} open on purpose${noise.length ? `, ${noise.length} console problems` : ''}`);
+console.log(`check:gaps: ${results.length} assets from up to ${VIEWS.length} sides, ${bad} with see-through gaps, ${onPurpose} open on purpose${noise.length ? `, ${noise.length} console problems` : ''}`);
 process.exit(bad || noise.length ? 1 : 0);

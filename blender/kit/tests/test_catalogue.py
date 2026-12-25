@@ -6,6 +6,7 @@ people's six pivoted parts; paving that shows and joins up; windows that keep cl
 """
 
 import json
+import math
 import os
 import struct
 import tempfile
@@ -25,7 +26,9 @@ for _entry in CATALOGUE["assets"]:
     BUILT[_entry["id"]] = (_entry,) + catalogue.build_asset(_entry, PALETTE)
 BUILDING_FAMILIES = ("rowhouses", "houses", "shops", "civic", "towers", "apartments")
 BUDGETS = {"rowhouses": 13000, "houses": 16000, "shops": 14000, "civic": 20000, "towers": 20000, "apartments": 26000,
-           "street": 2500, "people": 4500, "trees": 21000, "trees_far": 1500, "water": 2000}
+           "street": 4000, "people": 4500, "trees": 21000, "trees_far": 1500, "water": 2000, "vehicles": 6000,
+           "rowhouses_far": 3200, "houses_far": 6000, "shops_far": 4000, "civic_far": 5400, "towers_far": 6800, "apartments_far": 11000,
+           "street_far": 1900, "people_far": 1200, "vehicles_far": 1900}
 DEEPEST = {"water": -1.65}  # the quay wall goes down into the river; nothing else reaches below -0.31
 
 
@@ -78,7 +81,8 @@ class TestCatalogue(unittest.TestCase):
         for entry, mesh, markers in BUILT.values():
             self.assertLessEqual(mesh.triangle_count(), BUDGETS[entry["family"]], entry["id"])
             (x0, y0, z0), (x1, y1, z1) = mesh.bounds()
-            self.assertTrue(x0 <= 0.0 <= x1 and y0 <= 0.0 <= y1, "%s: origin inside the footprint" % entry["id"])
+            loose = 0.1 if entry.get("light") else 0.0  # light versions leave thin plates out
+            self.assertTrue(x0 <= loose and x1 >= -loose and y0 <= loose and y1 >= -loose, "%s: origin inside the footprint" % entry["id"])
             if entry["family"] in BUILDING_FAMILIES or entry["family"] == "people":
                 self.assertAlmostEqual(z0, 0.0, delta=0.05, msg="%s stands on z = 0" % entry["id"])
             else:
@@ -91,8 +95,9 @@ class TestCatalogue(unittest.TestCase):
                 n = v_cross(v_sub(b, a), v_sub(c, a))
                 self.assertGreater(v_len(n), 1e-10, "%s: degenerate triangle" % entry["id"])
                 n = v_norm(n)
+                least = -0.05 if entry.get("light") else 0.0  # their round shapes have few corners, up to a right angle apart
                 for k in range(3):
-                    self.assertGreaterEqual(v_dot(n, mesh.normals[3 * t + k]), 0.0, "%s: flipped corner (%s)" % (entry["id"], mesh.tri_swatch[t]))
+                    self.assertGreaterEqual(v_dot(n, mesh.normals[3 * t + k]), least, "%s: flipped corner (%s)" % (entry["id"], mesh.tri_swatch[t]))
 
     def test_snow_is_the_right_way_up(self):
         for entry, mesh, markers in BUILT.values():
@@ -179,6 +184,64 @@ class TestCatalogue(unittest.TestCase):
                 elif pid in (4, 5):
                     self.assertLess(z, 0.95, entry["id"])
             self.assertEqual(seen, set(pivots), entry["id"])
+
+    def test_vehicle_parts(self):
+        """Wheels sit round their pivots and stand on the road, the right ones at -x; lamps look forwards and back; the
+        light version moves just like the full one."""
+        wheels, lamps = {10: (1, -1), 11: (-1, -1), 12: (1, 1), 13: (-1, 1)}, {20: -1, 21: 1}
+        for entry, mesh, markers in by_family("vehicles", "vehicles_far"):
+            parts_ = {}
+            for p, value in zip(mesh.positions, mesh.attributes["_PART"][1]):
+                parts_.setdefault((int(value[0]), tuple(value[1:])), []).append(p)
+            ids = {part for part, _ in parts_}
+            self.assertLessEqual({0, 10, 11, 12, 13, 20, 21}, ids, entry["id"])
+            plough = entry["archetype"] == "snowplough"
+            self.assertEqual(ids - {0, 10, 11, 12, 13, 20, 21}, {22, 30, 31, 32} if plough else set(), entry["id"])
+            for (part, pivot), points in parts_.items():
+                x, y, z = pivot[0], -pivot[2], pivot[1]
+                if part in wheels:
+                    self.assertGreater(x * wheels[part][0], 0.5, entry["id"])
+                    self.assertGreater(y * wheels[part][1], 0.5, entry["id"])
+                    self.assertAlmostEqual(min(p[2] for p in points), 0.0, delta=0.02, msg="%s: its wheels stand on the road" % entry["id"])
+                    self.assertAlmostEqual(max(math.hypot(p[1] - y, p[2] - z) for p in points), z, delta=0.04, msg="%s: wheels are round" % entry["id"])
+                elif part in lamps:
+                    self.assertGreater(y * lamps[part], 1.5, entry["id"])
+                    self.assertLess(max(math.dist(p, (x, y, z)) for p in points), 0.25, entry["id"])
+            if entry["family"] == "vehicles":
+                far = BUILT[entry["id"] + "_far"][1]
+                self.assertEqual({tuple(v) for v in far.attributes["_PART"][1]}, {tuple(v) for v in mesh.attributes["_PART"][1]}, entry["id"])
+
+    def test_traffic_light_parts(self):
+        """Three heads with three lamps each look at the driver, and two boxes at those who walk."""
+        colours = {40: "bulb_red", 41: "beacon_amber", 42: "bulb_green", 43: "bulb_ice", 44: "beacon_amber", 45: "bulb_ice", 46: "beacon_amber"}
+        for name in ("traffic_light", "traffic_light_far"):
+            mesh = BUILT[name][1]
+            parts_ = [int(v[0]) for v in mesh.attributes["_PART"][1]]
+            seen = {}
+            for t, tri in enumerate(mesh.triangles):
+                part = parts_[tri[0]]
+                self.assertEqual({parts_[i] for i in tri}, {part}, name)
+                if part:
+                    self.assertEqual(mesh.tri_swatch[t], colours[part], name)
+                    seen.setdefault(part, []).extend(mesh.positions[i] for i in tri)
+            self.assertEqual(set(seen), set(colours), name)
+            for part in (40, 41, 42):
+                self.assertEqual(len({round(p[0]) for p in seen[part] if p[2] > 4.0}), 2, "two heads hang over the road")
+            self.assertGreater(min(p[2] for p in seen[40]), max(min(p[2] for p in seen[c]) for c in (41, 42)), "red is on top")
+
+    def test_streets_fit_together(self):
+        """The pieces of the 12-metre streets meet without gaps or steps."""
+        for name, x, y in (("avenue_straight", 4.0, 6.0), ("avenue_short", 2.0, 6.0), ("avenue_crosswalk", 2.8, 6.0), ("avenue_crossing", 6.0, 6.0)):
+            for version in (name, name + "_far"):
+                mesh = BUILT[version][1]
+                (x0, y0, _), (x1, y1, z1) = mesh.bounds()
+                self.assertEqual([round(v, 6) for v in (x0, x1, y0, y1)], [-x, x, -y, y], version)
+                self.assertLess(z1, -0.13, version)
+        bend = BUILT["avenue_bend"][1]
+        for swatch, inner, outer in (("asphalt_crossing", -6.2, 9.6), ("concrete_light", -9.6, -6.3)):
+            ends = [p[1] for t, tri in enumerate(bend.triangles) if bend.tri_swatch[t] == swatch for p in (bend.positions[i] for i in tri) if p[0] > 9.55]
+            self.assertAlmostEqual(min(ends), inner, delta=0.1, msg=swatch)
+            self.assertAlmostEqual(max(ends), outer, delta=0.1, msg=swatch)
 
     def test_lamp_markers(self):
         lamps = [b for b in by_family("street") if b[0]["archetype"].startswith("streetlight") or b[0]["archetype"] in ("wall_lantern", "gate_iron")]

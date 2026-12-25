@@ -8,7 +8,8 @@ laptop (blender/assets/catalogue_family.py copies the meshes 1:1 and exports the
 import json
 import os
 
-from . import civic, houses, ironwork, lights, people, rowhouses, shade, shops, street, towers, trees, water
+from . import avenue, civic, houses, ironwork, lights, people, rowhouses, shade, shapes, shops, street, towers, trees, vehicles, water
+from .mesh import v_cross, v_norm, v_sub
 
 CATALOGUE_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "catalogue.json")
 
@@ -35,6 +36,13 @@ ARCHETYPES = {
     "pavement_straight": street.pavement_straight,
     "pavement_corner": street.pavement_corner,
     "road": street.road,
+    "avenue_straight": avenue.avenue_straight,
+    "avenue_crosswalk": avenue.avenue_crosswalk,
+    "avenue_crossing": avenue.avenue_crossing,
+    "avenue_bend": avenue.avenue_bend,
+    "street_arch": avenue.street_arch,
+    "festoon_post": avenue.festoon_post,
+    "name_sign": street.name_sign,
     "hydrant": street.hydrant,
     "mailbox": street.mailbox,
     "bench": street.bench,
@@ -60,16 +68,31 @@ ARCHETYPES = {
     "ice_floe": water.ice_floe,
     "rocks": water.rocks,
     "reeds": water.reeds,
+    "sedan": vehicles.sedan,
+    "wagon": vehicles.wagon,
+    "pickup": vehicles.pickup,
+    "van": vehicles.van,
+    "school_bus": vehicles.school_bus,
+    "snowplough": vehicles.snowplough,
 }
 
 
+# Metres: what light versions leave out: pieces shorter than the first number, or thinner than the second.
+TINY = {None: (0.2, 0.03), "people_far": (0.12, 0.02), "vehicles_far": (0.14, 0.02)}
+
+
 def load(path=CATALOGUE_PATH):
-    """The catalogue. An entry with "far_of" is the light version of another asset, for seeing it from afar:
-    it takes everything from that entry, so the two always stay the same tree."""
+    """The catalogue, with the light versions of its assets, for seeing them from afar.
+
+    Every asset of the families listed under "light" gets one, <id>_far in <family>_far: the same code builds it,
+    with fewer and larger faces (shapes.coarse()). Trees have their own way to be light: an entry with "far_of"
+    takes everything from that entry, so the two always stay the same tree."""
     with open(path, "r", encoding="utf-8") as handle:
         data = json.load(handle)
     by_id = {entry["id"]: entry for entry in data["assets"]}
-    data["assets"] = [dict(by_id[entry["far_of"]], far=True, **entry) if "far_of" in entry else entry for entry in data["assets"]]
+    assets = [dict(by_id[entry["far_of"]], far=True, **entry) if "far_of" in entry else entry for entry in data["assets"]]
+    data["assets"] = assets + [dict(entry, id=entry["id"] + "_far", family=entry["family"] + "_far", light=True)
+                               for family in data["light"] for entry in assets if entry["family"] == family]
     return data
 
 
@@ -85,10 +108,22 @@ def families(catalogue):
 def build_asset(entry, palette):
     """(mesh, markers) for one catalogue entry. Archetypes return a mesh, or (mesh, markers)."""
     maker = ARCHETYPES[entry["archetype"]]
+    if entry.get("light"):
+        with shapes.coarse(TINY.get(entry["family"], TINY[None])):
+            result = maker(entry, palette)
+        mesh = result[0] if isinstance(result, tuple) else result
+        mesh.keep(lambda t: _seen_from_above(mesh, t))
+        return mesh, []
     result = maker(entry, palette)
     if isinstance(result, tuple):
         return result
     return result, []
+
+
+def _seen_from_above(mesh, t):
+    """The camera never looks from below: it is always higher than 36 degrees above what lies far away."""
+    a, b, c = (mesh.positions[i] for i in mesh.triangles[t])
+    return v_norm(v_cross(v_sub(b, a), v_sub(c, a)))[2] > -0.8
 
 
 def build_family(catalogue, family, palette):
@@ -100,8 +135,9 @@ def build_family(catalogue, family, palette):
         if entry["family"] != family:
             continue
         mesh, local = build_asset(entry, palette)
-        shade.bake([mesh], palette)
-        lights.attach([mesh], palette)
+        shade.bake([mesh], palette, ground=not entry.get("light"))
+        if not entry.get("light") and not (family == "vehicles" or entry["archetype"] == "traffic_light"):  # lamps that move or change: the browser sees to their light (src/world/movers.ts)
+            lights.attach([mesh], palette)
         meshes.append(mesh)
         for marker in local:
             kind = marker["type"]

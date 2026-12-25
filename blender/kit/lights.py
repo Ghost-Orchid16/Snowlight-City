@@ -91,6 +91,8 @@ def _strips(mesh, swatch):
         area = sum(f[4] for f in faces)
         fx, fy = (sum(f[3][k] * f[4] for f in faces) for k in range(2))  # it has no back, so this looks at the street
         size = math.hypot(fx, fy)
+        if size < 1e-6 * area:
+            continue  # a box that shines all round, as on the roof of a taxi
         fx, fy = fx / size, fy / size
         across = [-fy * p[0] + fx * p[1] for p in corners]
         out = sum(fx * p[0] + fy * p[1] for p in corners) / len(corners)

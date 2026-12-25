@@ -39,6 +39,11 @@ class Palette:
         except KeyError:
             raise KeyError("Unknown palette swatch '%s' (add it to blender/palette.json)" % name) from None
 
+    def glows(self, name):
+        """Whether this colour is a lamp, a bulb or a pane of glass that shines at night."""
+        surface = self.surfaces["swatches"][name]
+        return bool(surface.get("glow")) or surface["pattern"] == "glass"
+
     def srgb8(self, name):
         hex_value = self.swatches[self.index_of(name)]["hex"].lstrip("#")
         return tuple(int(hex_value[i:i + 2], 16) for i in (0, 2, 4))

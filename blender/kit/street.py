@@ -144,12 +144,23 @@ def _drift(t):
 SUNK = 0.025  # snow dips this far under the paving at its edges, so it ends in a smooth line
 
 
-def bank(k, x0, x1, y0, y1, height, section, seed, fade=(False, False), step=0.17, rows=6, bend=None):
+def round_corner(cx, cy, radius):
+    """A way for a bank to lie: round a kerb that bends about (cx, cy), with x along the kerb, counted from
+    the middle of the bend at the lower left, and y the distance in from it."""
+    def lay(x, y):
+        a = 1.25 * math.pi + x / radius
+        return (cx + (radius - y) * math.cos(a), cy + (radius - y) * math.sin(a)), (-math.sin(a), math.cos(a))
+    return lay
+
+
+def bank(k, x0, x1, y0, y1, height, section, seed, fade=(False, False), step=0.17, rows=6, lay=None):
     """A bank of shovelled snow along x over the strip (y0, y1), lying on z = 0. At its ends every bank
     has the same plain section, so modules of any seed join up, and the ends are closed, so any module
     can also be the last one. fade: which ends (x0, x1) run out to nothing instead.
-    bend: (cx, cy, radius) wraps it round a kerb: y is then the distance in from the kerb and x runs
-    along the bend, counted from its middle."""
+    lay: where (x, y) lies if the bank follows a bend, and the way along it there."""
+    lay = lay or (lambda x, y: ((x, y), (1.0, 0.0)))
+    if shapes.COARSE:
+        step, rows = max(1.0, 5.0 * step), min(rows, 4)
     cols = max(3, int(round((x1 - x0) / step)))
     xs = [x0 + (x1 - x0) * i / cols for i in range(cols + 1)]
     ys = [y0 + (y1 - y0) * j / rows for j in range(rows + 1)]
@@ -170,16 +181,11 @@ def bank(k, x0, x1, y0, y1, height, section, seed, fade=(False, False), step=0.1
         return (height + SUNK) * level * section((y - y0) / (y1 - y0)) * (1.0 + lumps) - SUNK
 
     def place(x, y, zz):
-        if bend is None:
-            return (x, y, zz)
-        a = 1.25 * math.pi + x / bend[2]
-        return (bend[0] + (bend[2] - y) * math.cos(a), bend[1] + (bend[2] - y) * math.sin(a), zz)
+        return lay(x, y)[0] + (zz,)
 
     def turn(x, n):
-        if bend is None:
-            return n
-        a = 1.25 * math.pi + x / bend[2]
-        return (-n[0] * math.sin(a) - n[1] * math.cos(a), n[0] * math.cos(a) - n[1] * math.sin(a), n[2])
+        ax, ay = lay(x, 0.0)[1]
+        return (n[0] * ax - n[1] * ay, n[0] * ay + n[1] * ax, n[2])
 
     grid = [[z(x, y) for x in xs] for y in ys]
     piece = shapes.Piece()
@@ -196,11 +202,12 @@ def bank(k, x0, x1, y0, y1, height, section, seed, fade=(False, False), step=0.1
             corners = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
             if max(grid[q][p] for p, q in corners) > 0.0:
                 piece.add_face([ids[q][p] for p, q in corners], [normal(p, q) for p, q in corners])
-    foot = [piece.add_point((x, y1, -SUNK)) for x in xs] if grid[rows][0] > 0.0 else None
+    foot = [piece.add_point(place(x, y1, -SUNK)) for x in xs] if grid[rows][0] > 0.0 else None
     if foot:  # it leans on a wall: close its back, for where there is none
         for i in range(cols):
-            shapes._emit(piece, [foot[i], foot[i + 1], ids[rows][i + 1], ids[rows][i]], [(0.0, 1.0, 0.0)] * 4, (0.0, 1.0, 0.0))
-    for i, out, fades in ((0, (-1.0, 0.0, 0.0), fade[0]), (cols, (1.0, 0.0, 0.0), fade[1])):
+            away = [turn(xs[q], (0.0, 1.0, 0.0)) for q in (i, i + 1)]
+            shapes._emit(piece, [foot[i], foot[i + 1], ids[rows][i + 1], ids[rows][i]], [away[0], away[1], away[1], away[0]], away[0])
+    for i, out, fades in ((0, turn(x0, (-1.0, 0.0, 0.0)), fade[0]), (cols, turn(x1, (1.0, 0.0, 0.0)), fade[1])):
         if not fades:  # close the end: a fan from one foot of the section
             rim = [ids[j][i] for j in range(rows + 1)] + ([foot[i]] if foot else [])
             for p, q in zip(rim[1:-1], rim[2:]):
@@ -210,6 +217,8 @@ def bank(k, x0, x1, y0, y1, height, section, seed, fade=(False, False), step=0.1
 
 def _spill(k, spots, seed):
     """Low spills at the foot of a bank and patches the shovel missed: (x, y, size)."""
+    if shapes.COARSE:
+        return
     n = 14
     for m, (x, y, size) in enumerate(spots):
         phase = [6.28 * parts.rand(seed + 7 * m, i) for i in range(3)]
@@ -235,7 +244,8 @@ JOINT = 0.012  # half a joint; snow stays in the joints when the paving is shove
 
 def pavement_straight(spec, palette):
     """Paving along x between a granite kerb and the buildings, shovelled: snow is left in the joints
-    and in a few patches, piled along the kerb, and drifted against the buildings."""
+    and in a few patches, piled along the kerb, and drifted against the buildings. crossing: people cross
+    the road here, so the bank along the kerb leaves a gap."""
     A = Asset(spec, palette)
     k = A.k
     L, D = spec.get("length", 4.0), spec.get("depth", 3.6)
@@ -250,9 +260,16 @@ def pavement_straight(spec, palette):
             a, c = x0 + L * i / cols, ya + (D - 0.3) * j / rows
             k.put(cube((a + JOINT, c + JOINT, -0.04), (a + L / cols - JOINT, c + (D - 0.3) / rows - JOINT, 0.0), 0.008, ("-z",)), "concrete_light")
     _kerb(k, x0, x1, y0 + 0.15)
-    bank(k, x0, x1, y0 + 0.05, y0 + 0.85, 0.24, heap, A.seed)
+    if spec.get("crossing"):
+        bank(k, x0, x0 + 0.6, y0 + 0.05, y0 + 0.85, 0.24, heap, A.seed, fade=(False, True))
+        bank(k, x1 - 0.6, x1, y0 + 0.05, y0 + 0.85, 0.24, heap, A.seed + 1, fade=(True, False))
+    else:
+        bank(k, x0, x1, y0 + 0.05, y0 + 0.85, 0.24, heap, A.seed)
     bank(k, x0, x1, y1 - 0.34, y1, 0.11, _drift, A.seed + 3, step=0.25, rows=3)
-    _spill(k, [(x0 + 0.85, y0 + 0.86, 0.36), (x0 + 2.75, y0 + 0.88, 0.28), (x0 + 1.9, y1 - 0.33, 0.24)], A.seed + 7)
+    for n in range(max(1, int(round(L / 4.0)))):  # in every piece they lie a little elsewhere
+        slide = [0.0 if n == 0 else 0.9 * (parts.rand(A.seed + n, i) - 0.5) for i in range(3)]
+        x = x0 + 4.0 * n
+        _spill(k, [(x + 0.85 + slide[0], y0 + 0.86, 0.36), (x + 2.75 + slide[1], y0 + 0.88, 0.28), (x + 1.9 + slide[2], y1 - 0.33, 0.24)], A.seed + 7 + 40 * n)
     return A.finish()
 
 
@@ -289,7 +306,7 @@ def pavement_corner(spec, palette):
     with k.b.at(m_rotate("z", -90.0)):
         _kerb(k, -h, h - R, -h + 0.15)
     # The heap at the bend, and the banks of the two streets running out before the crossings.
-    bank(k, -1.1, 1.1, 0.05, 1.16, 0.44, _mound, A.seed, fade=(True, True), step=0.14, rows=9, bend=(cx, cy, R))
+    bank(k, -1.1, 1.1, 0.05, 1.16, 0.44, _mound, A.seed, fade=(True, True), step=0.14, rows=9, lay=round_corner(cx, cy, R))
     bank(k, h - 0.95, h, -h + 0.05, -h + 0.85, 0.24, heap, A.seed + 1, fade=(True, False))
     with k.b.at(m_rotate("z", -90.0)):
         bank(k, -h, -h + 0.95, -h + 0.05, -h + 0.85, 0.24, heap, A.seed + 2, fade=(False, True))
@@ -374,30 +391,88 @@ def bench(spec, palette):
     return A.finish()
 
 
+# Part ids of a traffic light's lamps (people have 0 to 5, vehicles 10 to 32): what each of them shows is up
+# to the browser (src/world/movers.ts). WALK and WAIT face the same way as the traffic, the CROSS ones look
+# along the arm, at those who walk across its street.
+RED, AMBER, GREEN, WALK, WAIT, CROSS_WALK, CROSS_WAIT = 40, 41, 42, 43, 44, 45, 46
+
+
+def _signal_head(A, x, y, top, housing="taxi_yellow"):
+    """Three lamps under each other, looking -y, with their hoods."""
+    k = A.k
+    k.put(cube((x - 0.19, y - 0.1, top - 1.16), (x + 0.19, y + 0.14, top), 0.03), housing)
+    k.put(cube((x - 0.165, y - 0.112, top - 1.135), (x + 0.165, y - 0.1, top - 0.025), 0.0, ("+y",)), IRON)
+    for i, (part, swatch) in enumerate(((RED, "bulb_red"), (AMBER, "beacon_amber"), (GREEN, "bulb_green"))):
+        z = top - 0.21 - 0.37 * i
+        with A.b.using(_PART=(float(part), 0.0, 0.0, 0.0)), k.b.at(m_translate((x, y - 0.112, z)), m_rotate("x", 90.0)):
+            k.put(shapes.ellipsoid((0.0, 0.0, 0.0), (0.125, 0.125, 0.05), 12, 6), swatch)
+        hood = [(x + r * math.cos(t), z + r * math.sin(t)) for r, way in ((0.17, 1), (0.145, -1)) for t in [math.radians(90.0 + way * (100.0 - 25.0 * j)) for j in range(9)]]
+        k.put(shapes.prism(hood, 0.24, ((0.0, y - 0.112, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, -1.0, 0.0)), smooth_angle=40.0, centered=False), IRON)
+    k.snow(shapes.snow_field(x - 0.18, x + 0.18, y - 0.09, y + 0.13, top, 0.08, cell=0.12, seed=A.seed + int(10 * x)))
+
+
+def _walk_signal(A, parts_, turn):
+    """The box that tells people when to cross: a hand and a walking figure behind one dark pane."""
+    k = A.k
+    with k.b.at(m_rotate("z", turn), m_translate((0.0, -0.1, 2.55))):
+        k.put(cube((-0.05, -0.02, -0.03), (0.05, 0.06, 0.03), 0.0, ("+y",)), IRON)
+        k.put(cube((-0.24, -0.24, -0.19), (0.24, -0.02, 0.19), 0.02), "taxi_yellow")
+        k.put(cube((-0.215, -0.25, -0.165), (0.215, -0.24, 0.165), 0.0, ("+y",)), IRON)
+        k.snow(shapes.snow_field(-0.23, 0.23, -0.23, -0.03, 0.19, 0.06, cell=0.11, seed=A.seed + int(turn)))
+        hand = [(-0.165, -0.115), (-0.075, -0.115), (-0.045, 0.0), (-0.06, 0.02), (-0.08, -0.01), (-0.085, 0.11), (-0.1, 0.11), (-0.103, 0.03), (-0.108, 0.125),
+                (-0.126, 0.125), (-0.128, 0.03), (-0.135, 0.11), (-0.152, 0.11), (-0.152, 0.02), (-0.16, 0.08), (-0.176, 0.08), (-0.176, -0.06)]
+        with A.b.using(_PART=(float(parts_[1]), 0.0, 0.0, 0.0)):
+            k.put(parts.plate(hand, -0.262, -0.25), "beacon_amber")
+        with A.b.using(_PART=(float(parts_[0]), 0.0, 0.0, 0.0)):
+            for shape in ([(0.105 + 0.026 * math.cos(math.radians(45.0 * i)), 0.105 + 0.026 * math.sin(math.radians(45.0 * i))) for i in range(8)],
+                          [(0.085, -0.02), (0.125, -0.02), (0.13, 0.07), (0.09, 0.07)],
+                          [(0.088, -0.01), (0.112, -0.01), (0.085, -0.125), (0.06, -0.125)],
+                          [(0.1, -0.01), (0.124, -0.01), (0.165, -0.12), (0.14, -0.125)],
+                          [(0.092, 0.065), (0.1, 0.045), (0.062, -0.01), (0.048, 0.0)],
+                          [(0.122, 0.065), (0.128, 0.04), (0.168, 0.0), (0.176, 0.016)]):
+                k.put(parts.plate(shape, -0.262, -0.25), "bulb_ice")
+
+
 def traffic_light(spec, palette):
+    """A signal on a mast arm, as on every American crossing: it stands on the far right corner, seen from the
+    driver, and holds its lamps over the lane. The driver comes from -y; the arm reaches to -x."""
     A = Asset(spec, palette)
+    A.b.attribute("_PART", "FLOAT_COLOR", (0.0, 0.0, 0.0, 0.0))
     k = A.k
     pole = spec.get("colour", "steel")
-    k.put(cube((-0.22, -0.22, 0.0), (0.22, 0.22, 0.25), 0.02, ("-z",)), "concrete_light")
-    k.put(shapes.lathe([(0.13, 0.0), (0.09, 6.2)], 10, (0.0, 0.0, 0.25), caps=(None, "flat")), pole)
-    reach = spec.get("reach", 5.0)
-    k.put(shapes.tube([(0.0, 0.0, 5.9), (0.0, -reach, 6.0)], 0.06, segments=6), pole)
-    k.put(shapes.tube([(0.0, 0.0, 5.2), (0.0, -1.6, 5.95)], 0.03, segments=4), pole)
-    for yh in (-reach + 0.4, -reach * 0.55):
-        k.put(cube((-0.17, yh - 0.15, 4.75), (0.17, yh + 0.15, 5.9), 0.025), IRON)
-        for i, colour in enumerate(("bulb_red", "bulb_gold", "bulb_green")):
-            zc = 5.65 - i * 0.37
-            with k.b.at(m_translate((0.0, yh - 0.15, zc)), m_rotate("x", 90.0)):
-                k.put(shapes.cylinder((0.0, 0.0, 0.0), 0.12, 0.02, segments=10), colour)
-            k.put(cube((-0.14, yh - 0.36, zc + 0.1), (0.14, yh - 0.15, zc + 0.14), 0.0, ("+y",)), IRON)
-        k.snow(shapes.snow_field(-0.16, 0.16, yh - 0.14, yh + 0.14, 5.9, 0.07, cell=0.15, seed=A.seed + int(yh * 10)))
-    k.put(cube((-0.02, -2.6, 6.08), (0.02, -1.2, 6.42), 0.0), "sign_green")
-    with k.b.at(m_translate((-0.02, -1.9, 0.0)), m_rotate("z", -90.0)):
-        k.puts(letters.text_pieces(spec.get("sign", "MAPLE ST"), 0.0, 6.16, 0.17, depth=0.006, y_face=0.0), "paint_white")
-    with k.b.at(m_translate((0.02, -1.9, 0.0)), m_rotate("z", 90.0)):
-        k.puts(letters.text_pieces(spec.get("sign", "MAPLE ST"), 0.0, 6.16, 0.17, depth=0.006, y_face=0.0), "paint_white")
-    k.put(cube((0.09, -0.16, 2.4), (0.33, 0.16, 2.85), 0.015), IRON)
-    k.put(cube((0.33, -0.12, 2.45), (0.34, 0.12, 2.8), 0.0), "bulb_warm")
+    reach = spec.get("reach", 5.6)
+    k.put(cube((-0.26, -0.26, 0.0), (0.26, 0.26, 0.14), 0.02, ("-z",)), "concrete_light")
+    k.put(shapes.lathe([(0.2, 0.0), (0.2, 0.3), (0.15, 0.42), (0.13, 0.46)], 8, (0.0, 0.0, 0.14), phase=math.radians(22.5), caps=(None, None)), pole)
+    k.put(shapes.lathe([(0.12, 0.0), (0.085, 5.95)], 10, (0.0, 0.0, 0.55), caps=(None, None)), pole)
+    k.put(shapes.ellipsoid((0.0, 0.0, 6.5), (0.1, 0.1, 0.07), 10, 5), pole)
+    arm = [(0.0, 0.0, 5.55), (-0.35, 0.0, 5.92), (-1.1, 0.0, 6.12), (-2.6, 0.0, 6.24), (-reach, 0.0, 6.3)]
+    k.put(shapes.tube(arm, 0.06, segments=7, radii=[0.075, 0.07, 0.065, 0.055, 0.045]), pole)
+    k.snow(shapes.tube([(x, 0.0, z + 0.05) for x, _, z in arm[2:]], 0.035, segments=5))
+    for x in (0.35 - reach, -0.56 * reach):
+        k.put(cube((x - 0.03, -0.03, 6.0), (x + 0.03, 0.03, 6.3), 0.0, ("-z", "+z")), pole)
+        _signal_head(A, x, 0.0, 6.06)
+    _signal_head(A, 0.0, -0.24, 3.75)  # and once more on the pole, for whoever stands right under the arm
+    k.put(cube((-0.04, -0.14, 3.0), (0.04, 0.0, 3.06), 0.0, ("+y",)), pole)
+    _walk_signal(A, (WALK, WAIT), 0.0)
+    _walk_signal(A, (CROSS_WALK, CROSS_WAIT), -90.0)
+    k.snow(shapes.ellipsoid((0.0, 0.0, 6.55), (0.085, 0.085, 0.045), 8, 4))
+    return A.finish()
+
+
+def name_sign(spec, palette):
+    """The name of the street that crosses here: a green board that hangs from the arm of a traffic light."""
+    A = Asset(spec, palette)
+    k = A.k
+    name = spec["name"]
+    top, wide = 6.02, 0.22 + 0.165 * len(name)
+    for x in (-0.3 * wide, 0.3 * wide):
+        k.put(cube((x - 0.012, -0.012, top - 0.02), (x + 0.012, 0.012, top + 0.16), 0.0, ("-z",)), IRON)
+    k.put(cube((-0.5 * wide, -0.02, top - 0.4), (0.5 * wide, 0.02, top), 0.0), "paint_white")
+    k.put(cube((-0.5 * wide + 0.025, -0.026, top - 0.375), (0.5 * wide - 0.025, 0.026, top - 0.025), 0.0), "sign_green")
+    for turn in (0.0, 180.0):
+        with k.b.at(m_rotate("z", turn)):
+            k.puts(letters.text_pieces(name, 0.0, top - 0.3, 0.2, depth=0.008, y_face=-0.026), "paint_white")
+    k.snow(shapes.snow_sill(-0.5 * wide + 0.01, 0.5 * wide - 0.01, 0.02, -0.02, top, 0.045, droop=0.01, seed=A.seed, sides=4, step=0.3))
     return A.finish()
 
 
@@ -469,14 +544,10 @@ def snowman(spec, palette):
 
 # -- festive lights ------------------------------------------------------------------------------
 
-def garland_span(spec, palette):
-    """A garland across a street, between two anchors (x = -L/2 and L/2, at height h): evergreen
-    swags with bows and warm bulbs. Hang it from facing buildings on the map."""
-    A = Asset(spec, palette)
-    k = A.k
-    L, h = spec.get("length", 12.0), spec.get("height", 5.5)
-    sag = 0.9
-    n = 28
+def garland(A, L, h, sag=0.9):
+    """An evergreen garland with bows and warm bulbs, from (-L/2, 0, h) to (L/2, 0, h)."""
+    k, spec = A.k, A.spec
+    n = int(round(L * 28 / 12.0))
     pts = []
     for i in range(n + 1):
         t = i / float(n)
@@ -504,8 +575,16 @@ def garland_span(spec, palette):
             continue
         x, y, z = pts[i]
         k.put(shapes.ellipsoid((x, 0.0, z - 0.13), (0.035, 0.035, 0.05), 4, 3), spec.get("bulb", "bulb_warm"))
+
+
+def garland_span(spec, palette):
+    """A garland across a street, between two anchors (x = -L/2 and L/2, at height h). Hang it from facing
+    buildings on the map."""
+    A = Asset(spec, palette)
+    L, h = spec.get("length", 12.0), spec.get("height", 5.5)
+    garland(A, L, h)
     for x in (-L / 2.0, L / 2.0):
-        k.put(cube((x - 0.05, -0.05, h - 0.1), (x + 0.05, 0.05, h + 0.1), 0.0), IRON)
+        A.k.put(cube((x - 0.05, -0.05, h - 0.1), (x + 0.05, 0.05, h + 0.1), 0.0), IRON)
     return A.finish()
 
 

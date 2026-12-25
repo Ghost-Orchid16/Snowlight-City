@@ -155,7 +155,14 @@
     { "name": "reed_straw", "hex": "#B89B62" },
     { "name": "sign_lamp", "hex": "#FFD79A" },
     { "name": "sign_lit", "hex": "#FFF0D8" },
-    { "name": "flood_lamp", "hex": "#FFE1B4" }
+    { "name": "flood_lamp", "hex": "#FFE1B4" },
+    { "name": "car_blue", "hex": "#3E6FA3" },
+    { "name": "car_cream", "hex": "#EFE2C4" },
+    { "name": "car_green", "hex": "#4B7F5E" },
+    { "name": "car_silver", "hex": "#B4BDC7" },
+    { "name": "bus_yellow", "hex": "#F6B01E" },
+    { "name": "car_glass", "hex": "#18233A" },
+    { "name": "beacon_amber", "hex": "#FFA21F" }
   ],
   "surfaces": {
     "about": [
@@ -210,7 +217,8 @@
       "bark": { "clouds": 0.4, "grain": 0.14, "fibres": 0.34, "warm": 0.09, "sheet": 0.5, "bump": 0.004 },
       "birch": { "clouds": 0.12, "grain": 0.08, "warm": 0.05, "sheet": 0.5, "bump": 0.001 },
       "needles": { "clouds": 0.3, "warm": 0.07, "sheet": 0.9 },
-      "glass": {}
+      "glass": {},
+      "glaze": { "clouds": 0.1, "sheet": 0.9, "gloss": 0.04, "mirror": 2 }
     },
     "swatches": {
       "midnight_navy": { "pattern": "none", "roughness": 0.5 },
@@ -366,7 +374,14 @@
       "reed_straw": { "pattern": "wood", "roughness": 0.85 },
       "sign_lamp": { "pattern": "none", "roughness": 0.5, "glow": 1 },
       "sign_lit": { "pattern": "none", "roughness": 0.5, "glow": 0.32 },
-      "flood_lamp": { "pattern": "none", "roughness": 0.5, "glow": 0.6 }
+      "flood_lamp": { "pattern": "none", "roughness": 0.5, "glow": 0.6 },
+      "car_blue": { "pattern": "enamel", "roughness": 0.36 },
+      "car_cream": { "pattern": "enamel", "roughness": 0.36 },
+      "car_green": { "pattern": "enamel", "roughness": 0.36 },
+      "car_silver": { "pattern": "enamel", "roughness": 0.3 },
+      "bus_yellow": { "pattern": "enamel", "roughness": 0.36 },
+      "car_glass": { "pattern": "glaze", "roughness": 0.12 },
+      "beacon_amber": { "pattern": "none", "roughness": 0.4, "glow": 2.2 }
     }
   }
 }

@@ -1,5 +1,16 @@
 {
   "about": "The asset catalogue (visual-quality pass): each entry is one separate asset - a building, a street piece or a person - built by the geometry kit (blender/kit/catalogue.py) in the cloud and in Blender alike. Assets are grouped by family, one GLB per family; each object keeps its own origin at its base centre (identity transform), so the map can place it anywhere. Blender space: metres, Z up, the front faces -Y. Seeds feed the per-window lights and small variations.",
+  "light": [
+    "rowhouses",
+    "houses",
+    "shops",
+    "civic",
+    "towers",
+    "apartments",
+    "street",
+    "people",
+    "vehicles"
+  ],
   "assets": [
     {
       "id": "row_brick_keystone",
@@ -1152,8 +1163,7 @@
       "id": "traffic_light",
       "family": "street",
       "archetype": "traffic_light",
-      "seed": 0.77,
-      "sign": "MAPLE ST"
+      "seed": 0.77
     },
     {
       "id": "stop_sign",
@@ -1257,6 +1267,127 @@
       "seed": 0.983,
       "style": "picket",
       "colour": "paint_white"
+    },
+    {
+      "id": "pavement_long_a",
+      "family": "street",
+      "archetype": "pavement_straight",
+      "seed": 0.1417,
+      "length": 8.0,
+      "depth": 3.6
+    },
+    {
+      "id": "pavement_long_b",
+      "family": "street",
+      "archetype": "pavement_straight",
+      "seed": 0.3361,
+      "length": 8.0,
+      "depth": 3.6
+    },
+    {
+      "id": "pavement_long_c",
+      "family": "street",
+      "archetype": "pavement_straight",
+      "seed": 0.6473,
+      "length": 8.0,
+      "depth": 3.6
+    },
+    {
+      "id": "pavement_gap",
+      "family": "street",
+      "archetype": "pavement_straight",
+      "seed": 0.2719,
+      "length": 3.6,
+      "depth": 3.6,
+      "crossing": true
+    },
+    {
+      "id": "avenue_straight",
+      "family": "street",
+      "archetype": "avenue_straight",
+      "seed": 0.371,
+      "length": 8.0
+    },
+    {
+      "id": "avenue_short",
+      "family": "street",
+      "archetype": "avenue_straight",
+      "seed": 0.373,
+      "length": 4.0
+    },
+    {
+      "id": "avenue_crosswalk",
+      "family": "street",
+      "archetype": "avenue_crosswalk",
+      "seed": 0.481,
+      "length": 5.6
+    },
+    {
+      "id": "avenue_crossing",
+      "family": "street",
+      "archetype": "avenue_crossing",
+      "seed": 0.591
+    },
+    {
+      "id": "avenue_bend",
+      "family": "street",
+      "archetype": "avenue_bend",
+      "seed": 0.593
+    },
+    {
+      "id": "arch_garland",
+      "family": "street",
+      "archetype": "street_arch",
+      "seed": 0.931,
+      "dress": "garland"
+    },
+    {
+      "id": "arch_snowflakes",
+      "family": "street",
+      "archetype": "street_arch",
+      "seed": 0.937,
+      "dress": "snowflakes"
+    },
+    {
+      "id": "festoon_post",
+      "family": "street",
+      "archetype": "festoon_post",
+      "seed": 0.951
+    },
+    {
+      "id": "sign_maple",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.771,
+      "name": "MAPLE ST"
+    },
+    {
+      "id": "sign_park",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.773,
+      "name": "PARK ST"
+    },
+    {
+      "id": "sign_cedar",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.775,
+      "name": "CEDAR AVE"
+    },
+    {
+      "id": "sign_pine",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.777,
+      "name": "PINE AVE"
+    },
+    {
+      "id": "sign_elm",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.779,
+      "name": "ELM AVE"
     },
     {
       "id": "person_red_coat",
@@ -1555,6 +1686,25 @@
       "boughs": 9
     },
     {
+      "id": "fir_town",
+      "family": "trees",
+      "archetype": "fir",
+      "seed": 0.482,
+      "height": 11.0,
+      "radius": 3.0,
+      "tiers": 15,
+      "boughs": 9,
+      "lights": [
+        "bulb_warm",
+        "bulb_gold",
+        "bulb_red",
+        "bulb_warm",
+        "bulb_green",
+        "bulb_blue"
+      ],
+      "star": true
+    },
+    {
       "id": "tree_street_far",
       "family": "trees_far",
       "far_of": "tree_street"
@@ -1613,6 +1763,11 @@
       "id": "fir_tall_far",
       "family": "trees_far",
       "far_of": "fir_tall"
+    },
+    {
+      "id": "fir_town_far",
+      "family": "trees_far",
+      "far_of": "fir_town"
     },
     {
       "id": "quay_straight",
@@ -1763,6 +1918,129 @@
       "seed": 0.66,
       "stems": 24,
       "spread": 0.8
+    },
+    {
+      "id": "car_sedan_red",
+      "family": "vehicles",
+      "archetype": "sedan",
+      "seed": 0.11,
+      "paint": "car_red",
+      "roof": "car_cream"
+    },
+    {
+      "id": "car_sedan_teal",
+      "family": "vehicles",
+      "archetype": "sedan",
+      "seed": 0.23,
+      "paint": "car_teal"
+    },
+    {
+      "id": "car_sedan_blue",
+      "family": "vehicles",
+      "archetype": "sedan",
+      "seed": 0.37,
+      "paint": "car_blue",
+      "roof": "car_cream"
+    },
+    {
+      "id": "car_sedan_cream",
+      "family": "vehicles",
+      "archetype": "sedan",
+      "seed": 0.42,
+      "paint": "car_cream",
+      "roof": "car_green"
+    },
+    {
+      "id": "car_sedan_silver",
+      "family": "vehicles",
+      "archetype": "sedan",
+      "seed": 0.58,
+      "paint": "car_silver"
+    },
+    {
+      "id": "car_taxi",
+      "family": "vehicles",
+      "archetype": "sedan",
+      "seed": 0.64,
+      "paint": "taxi_yellow",
+      "taxi": true
+    },
+    {
+      "id": "car_wagon_tree",
+      "family": "vehicles",
+      "archetype": "wagon",
+      "seed": 0.17,
+      "paint": "car_green",
+      "roof": "car_cream",
+      "wood": true,
+      "tree": true
+    },
+    {
+      "id": "car_wagon_blue",
+      "family": "vehicles",
+      "archetype": "wagon",
+      "seed": 0.29,
+      "paint": "car_blue"
+    },
+    {
+      "id": "car_wagon_red",
+      "family": "vehicles",
+      "archetype": "wagon",
+      "seed": 0.71,
+      "paint": "car_red"
+    },
+    {
+      "id": "car_pickup_red",
+      "family": "vehicles",
+      "archetype": "pickup",
+      "seed": 0.35,
+      "paint": "car_red"
+    },
+    {
+      "id": "car_pickup_teal",
+      "family": "vehicles",
+      "archetype": "pickup",
+      "seed": 0.83,
+      "paint": "car_teal"
+    },
+    {
+      "id": "car_van_green",
+      "family": "vehicles",
+      "archetype": "van",
+      "seed": 0.47,
+      "paint": "car_green",
+      "trim": "trim_cream"
+    },
+    {
+      "id": "car_van_red",
+      "family": "vehicles",
+      "archetype": "van",
+      "seed": 0.52,
+      "paint": "car_red",
+      "trim": "paint_white"
+    },
+    {
+      "id": "car_snowed_in",
+      "family": "vehicles",
+      "archetype": "sedan",
+      "seed": 0.66,
+      "paint": "car_blue",
+      "roof": "car_cream",
+      "snowed_in": true
+    },
+    {
+      "id": "school_bus",
+      "family": "vehicles",
+      "archetype": "school_bus",
+      "seed": 0.74,
+      "paint": "bus_yellow"
+    },
+    {
+      "id": "snowplough",
+      "family": "vehicles",
+      "archetype": "snowplough",
+      "seed": 0.88,
+      "paint": "plough_orange"
     }
   ]
 }
