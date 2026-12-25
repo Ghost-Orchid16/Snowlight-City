@@ -2,7 +2,8 @@
 //
 //   npm run check:city              every building fits its lot and stands on its own ground; nothing stands in
 //                                   a road, a crossing, a doorway, a path or another thing; the roads have no gaps;
-//                                   half an hour of traffic, in which nobody is run over or stands about for ever
+//                                   half an hour of traffic, in which nobody is run over, no car drives into another, and
+//                                   nobody stands about for ever
 //   npm run check:city -- --map x.json   also write every thing with its real size, to draw a plan from
 //
 // Cloud-only: it runs the game's own TypeScript through Vite and measures the draft models (`npm run draft`).
@@ -199,6 +200,11 @@ try {
   const stands = new Map(); // for how long already
   const longest = { car: 0, person: 0 };
   const places = new Map();
+  /** What a vehicle takes up, but for 10 cm all round, and for the snow that runs off the blade of a plough. */
+  const outline = ({ x, z, turn, front, back, round }) => {
+    const [s, c, wide] = [Math.sin(turn), Math.cos(turn), round ? 1.5 : 0.95];
+    return [[-wide, 0.1 - back], [wide, 0.1 - back], [wide, front - 0.1], [-wide, front - 0.1]].map(([a, b]) => [x + a * c + b * s, z - a * s + b * c]);
+  };
   for (let time = 0; time < 30 * 60; time += STEP) {
     traffic.step(STEP);
     walkers.step(STEP);
@@ -212,7 +218,10 @@ try {
         places.set(one, [one.x, one.z]);
       }
     }
-    for (const car of traffic.cars) {
+    for (const [n, car] of traffic.cars.entries()) {
+      for (const other of traffic.cars.slice(n + 1)) {
+        if (Math.hypot(car.x - other.x, car.z - other.z) < 10 && overlap(outline(car), outline(other))) problems.push(`${car.model} drives into ${other.model} at ${car.x.toFixed(1)}, ${car.z.toFixed(1)} after ${time.toFixed(0)} s`);
+      }
       const [s, c] = [Math.sin(car.turn), Math.cos(car.turn)];
       for (const { x, z, model } of walkers.people) {
         const along = (x - car.x) * s + (z - car.z) * c;

@@ -218,7 +218,7 @@ So the corner below is built as planned, at full quality, but it stands in the m
 
 **It comes earlier than planned (from Phase 2):** the street grid, more cars and people, and light far-away versions of every model, which a city of this size needs. **It still waits for its own phase:** the mini map, the regions with their lit and dark states, the playground, fireworks, the giant tree, Santa's hill, sound.
 
-The requirements below stay as approved. This is where they stood after the 12 look steps:
+**All of it is built (25 Dec) and waits for the user's approval.** What there is now stands in `docs/PROGRESS.md`. The requirements below stay as approved. This is where they stood after the 12 look steps, before Phase 1 began:
 
 | Part of Phase 1 | State |
 |---|---|

@@ -11,7 +11,7 @@ Updated at the end of every work session. Newest entries first.
 - **12 blocks between 5 streets by 4, and a ring road:** 320 by 209 m, 140 buildings, 200 trees and shrubs, 227 lamps, 76 parked cars, about 1,700 things in all. The map is plain data (`src/world/layout.ts`, `blocks.ts`), so moving a house means changing one line.
 - **What is where:** wooden houses, flats and a hotel, Downtown with its towers, the park with the frozen pond, Town Square (snow and firs until the giant tree comes in Phase 3), the shops of Maple Street, painted townhouses, brownstones, the church, and a promenade along the river.
 - **Round it** (`land.ts`): snowy hills with fir woods, and the half-frozen river, which bends away behind them. The camera stops at the edge of the town.
-- **The start:** the four corners of the plan, where Maple Street crosses Pine Street. Brownstones with a stoop, a fire escape and wreaths; Maple Street Bakery with its striped awning; the wooden house with porch, eave lights, picket fence and snowman; the lot with the snowed-in car, bench, hydrant and firs.
+- **The start:** the four corners of the plan, where Maple Street crosses Pine Avenue. Three rowhouses with a stoop, fire escapes and wreaths; Maple Street Bakery with its striped awning; the wooden house with porch, eave lights, picket fence and snowman; the lot with the snowed-in car, bench, hydrant and firs.
 - **New models** (all from the kit, 161 in the catalogue now): 16 vehicles (sedans, wagons, pickups, vans, a taxi, a school bus, a car buried in snow, the orange snowplough), 12 m wide roads, long pavements, street-name signs, arches of lights over the streets, and backs for the houses, because one can now walk round them.
 - **Light versions for far away:** 9 families have a second set of models with a fraction of the triangles. `chunks.ts` swaps them by distance, and leaves out small things that nobody could see.
 
@@ -47,11 +47,17 @@ Updated at the end of every work session. Newest entries first.
 - **The river's ice floes** drifted against two rocks and piled up there. Two of their lanes moved, and `check:water` now looks at the city's river too.
 - **The first download was too big** (17.7 MB). Positions are rounded to a millimetre now, which nobody can see: 14.1 MB.
 - **The pond's ice:** skates had cut rings into it that looked stamped, and its snow drifts repeated every 3 m.
-- **People who were run over,** cars that waited for each other for ever, and a plough that never came back to some streets: `check:city` now lets half an hour of full traffic pass and fails if any of this happens.
+- **People who were run over,** cars that jumped, touched or waited for each other for ever: `check:city` now lets half an hour of full traffic pass and fails if any of this happens.
+- **A warning on every frame, but only on laptops:** most graphics chips allow a shader fewer textures than this machine does. `npm run shoot` now pretends to have a laptop's limits, and fails above them.
 
 ### Check results (25 Dec, cloud)
 
-RESULTS
+- **`npm run typecheck` and `npm run build`:** no errors. The whole game is 14.88 MB in 35 files (limit: 15 MB).
+- **`npm run verify-models`:** 416 passed, 0 failed, 28 warnings (window panes whose UVs span their texel, on purpose). All drafts: 436 passed, 0 failed. The synthetic pipeline asset: 85 passed, 0 failed.
+- **`npm run check:blender`:** 67 kit tests in 7 files passed. **`check:gaps`:** 288 models from up to 24 sides, no see-through holes. **`check:masks`** and **`check:textures`:** no problems.
+- **`npm run check:city`:** 140 buildings and about 1,700 things, none in another's way. In half an hour of full traffic (50 cars and ploughs, 103 people) nobody is run over, no car drives into another, and the longest waits are 105 s for a car and 35 s for a person.
+- **`npm run check:camera`:** 12 checks passed. **`check:water`:** no floe touches another one, a rock or a bank, in the city either.
+- **`npm run shoot`, 14 views, dev and production:** no errors or warnings in the console, 48 to 69 draw calls (limit: 300), 0.4 to 5.9 million triangles.
 
 ### Not verified, and honest notes
 
