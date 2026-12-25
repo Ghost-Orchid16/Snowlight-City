@@ -1,0 +1,205 @@
+// Check the map of the city (Phase 1) without a browser.
+//
+//   npm run check:city              every building fits its lot and stands on its own ground; nothing stands in
+//                                   a road, a crossing, a doorway, a path or another thing; the roads have no gaps
+//   npm run check:city -- --map x.json   also write every thing with its real size, to draw a plan from
+//
+// Cloud-only: it runs the game's own TypeScript through Vite and measures the draft models (`npm run draft`).
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createServer } from 'vite';
+import { ROOT } from './lib/vite-server.mjs';
+
+const problems = [];
+const flag = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
+
+// -- the real size of every model ----------------------------------------------------------------
+const drafts = join(ROOT, '.cache/draft/export');
+if (!existsSync(drafts)) {
+  console.error('check:city: there are no draft models. Run `npm run draft` first.');
+  process.exit(1);
+}
+/** family/model -> [x0, x1, z0, z1, height] */
+const sizes = new Map();
+for (const file of readdirSync(drafts).filter((name) => name.endsWith('.glb'))) {
+  const glb = readFileSync(join(drafts, file));
+  const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString());
+  for (const node of json.nodes) {
+    if (node.mesh === undefined) continue;
+    const boxes = json.meshes[node.mesh].primitives.map(({ attributes }) => json.accessors[attributes.POSITION]);
+    const least = (k) => Math.min(...boxes.map(({ min }) => min[k]));
+    const most = (k) => Math.max(...boxes.map(({ max }) => max[k]));
+    sizes.set(`${file.slice(0, -4)}/${node.name}`, [least(0), most(0), least(2), most(2), most(1)]);
+  }
+}
+
+const vite = await createServer({ root: ROOT, logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true } });
+try {
+  const L = await vite.ssrLoadModule('/src/world/layout.ts');
+  const B = await vite.ssrLoadModule('/src/world/blocks.ts');
+  const { turned, STREETS_X, STREETS_Z, EDGE, ROAD } = L;
+
+  /** The corners of a thing on the ground, `trim` metres smaller all round. */
+  const corners = ({ model, x, z, turn, size = 1, stretch = 1 }, trim = 0) => {
+    const [x0, x1, z0, z1] = sizes.get(model);
+    const s = size;
+    return [[x0 * stretch + trim, z0 + trim], [x1 * stretch - trim, z0 + trim], [x1 * stretch - trim, z1 - trim], [x0 * stretch + trim, z1 - trim]].map(([a, b]) => {
+      const [dx, dz] = turned(a * s, b * s, turn);
+      return [x + dx, z + dz];
+    });
+  };
+  /** Do two turned rectangles overlap? (separating axes) */
+  const overlap = (a, b) => {
+    for (const shape of [a, b]) {
+      for (const [p, q] of [[0, 1], [1, 2]]) {
+        const [nx, nz] = [shape[q][1] - shape[p][1], shape[p][0] - shape[q][0]];
+        const span = (points) => { const d = points.map(([x, z]) => x * nx + z * nz); return [Math.min(...d), Math.max(...d)]; };
+        const [a0, a1] = span(a);
+        const [b0, b1] = span(b);
+        if (a1 <= b0 || b1 <= a0) return false;
+      }
+    }
+    return true;
+  };
+  const name = ({ model, x, z }) => `${model.split('/')[1]} at ${x.toFixed(1)}, ${z.toFixed(1)}`;
+
+  const streets = L.streetSpots();
+  const blocks = B.blockSpots();
+  const people = B.standingPeople();
+  const all = [...streets, ...blocks, ...L.PARKED_SPOTS, ...people];
+  for (const spot of all) {
+    if (!sizes.has(spot.model)) problems.push(`${spot.model}: there is no such model`);
+    const [family, id] = spot.model.split('/');
+    if (sizes.size && family !== 'water' && !sizes.has(`${family}_far/${id}_far`)) problems.push(`${spot.model}: has no light version for afar`);
+  }
+  if (problems.length) throw new Error('missing models');
+
+  // 1. The lots in blocks.ts are as big as the models.
+  for (const [id, [wide, front, back]] of Object.entries(B.LOTS)) {
+    const key = [...sizes.keys()].find((k) => k.endsWith(`/${id}`));
+    if (!key) { problems.push(`${id}: a lot without a model`); continue; }
+    const [x0, x1, z0, z1] = sizes.get(key);
+    // Rows share their party walls, so eaves and cornices may reach into the neighbour's.
+    const share = /^(row|painted|shop|cafe|restaurant)_/.test(id) ? 0.78 : 0.02;
+    const half = Math.max(-x0, x1);
+    if (half > 0.5 * wide + share) problems.push(`${id}: is ${(2 * half).toFixed(2)} m wide, but its lot only ${wide}`);
+    const awning = /^(shop|restaurant)_/.test(id) ? 1.85 : 0.02; // awnings hang over the pavement
+    if (z1 > front + awning) problems.push(`${id}: reaches ${z1.toFixed(2)} m to the front, but its lot only ${front}`);
+    if (-z0 > back + 0.55) problems.push(`${id}: reaches ${(-z0).toFixed(2)} m to the back, but its lot only ${back}`);
+  }
+
+  // 2. Buildings stand on their own ground, inside their block.
+  const buildings = B.BUILDINGS.filter(({ model }) => !model.startsWith('street/'));
+  const prints = buildings.map((spot) => B.footprint(spot));
+  buildings.forEach((one, i) => {
+    const [x0, x1, z0, z1] = prints[i];
+    const c = STREETS_X.findIndex((x, n) => one.x > x && one.x < STREETS_X[n + 1]);
+    const r = STREETS_Z.findIndex((z, n) => one.z > z && one.z < STREETS_Z[n + 1]);
+    const b = B.block(c, r);
+    if (x0 < b.x0 - 0.05 || x1 > b.x1 + 0.05 || z0 < b.z0 - 0.05 || z1 > b.z1 + 0.05) problems.push(`${name(one)}: sticks out of its block (${[x0 - b.x0, b.x1 - x1, z0 - b.z0, b.z1 - z1].map((v) => v.toFixed(2)).join(', ')} m to spare)`);
+    for (let j = 0; j < i; j += 1) {
+      const [a0, a1, b0, b1] = prints[j];
+      const wide = Math.min(x1, a1) - Math.max(x0, a0);
+      const deep = Math.min(z1, b1) - Math.max(z0, b0);
+      if (wide > 0.02 && deep > 0.02) problems.push(`${name(one)} and ${name(buildings[j])} overlap by ${wide.toFixed(2)} x ${deep.toFixed(2)} m`);
+    }
+  });
+  const twins = new Map();
+  let nearest = Infinity;
+  for (const one of buildings) {
+    for (const other of twins.get(one.model) ?? []) nearest = Math.min(nearest, Math.hypot(one.x - other.x, one.z - other.z));
+    twins.set(one.model, [...(twins.get(one.model) ?? []), one]);
+  }
+
+  // 3. Everything small keeps clear of the others, of the walls and of the roads.
+  const flat = /pavement|avenue|string_lights|garland|snowflake_span|wall_|arch_|sign_/;
+  const trees = /^trees\//;
+  const small = [...streets, ...blocks, ...people].filter(({ model }) => !buildings.some((b) => b.model === model) && !flat.test(model));
+  const round = (spot) => { // trees: only the trunk and the low branches count
+    const id = spot.model.split('/')[1];
+    if (/traffic_light|streetlight|festoon_post|street_sign|stop_sign/.test(id)) return 0.3;
+    return trees.test(spot.model) ? (/fir|shrub/.test(id) ? 0.8 * B.CROWN[id] : 0.45) : null;
+  };
+  const shapeOf = (spot) => {
+    const r = round(spot);
+    return r ? [[-r, -r], [r, -r], [r, r], [-r, r]].map(([a, b]) => [spot.x + a, spot.z + b]) : corners(spot, 0.03);
+  };
+  const cars = L.PARKED_SPOTS;
+  const shapes = [...small, ...cars].map((spot) => [spot, shapeOf(spot)]);
+  for (let i = 0; i < shapes.length; i += 1) {
+    const [one, a] = shapes[i];
+    for (let j = 0; j < i; j += 1) {
+      const [other, b] = shapes[j];
+      if (Math.hypot(one.x - other.x, one.z - other.z) > 12) continue;
+      if (/fence/.test(one.model) && /fence|gate/.test(other.model)) continue;
+      if (overlap(a, b)) problems.push(`${name(one)} and ${name(other)} stand in each other's way`);
+    }
+    for (let j = 0; j < prints.length; j += 1) {
+      // A snowman may stand in a front garden: only the house counts then, not its lot.
+      const [x0, x1, z0, z1] = /snowman/.test(one.model) && /house_/.test(buildings[j].model) ? B.footprint(buildings[j], 6.5) : prints[j];
+      if (overlap(a, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]])) problems.push(`${name(one)} stands in ${name(buildings[j])}`);
+    }
+    // The road is for cars, and those park beside the lanes.
+    const inRoad = (x, z) => {
+      if (z > STREETS_Z[3] + ROAD || z < STREETS_Z[0] - ROAD || x < STREETS_X[0] - ROAD || x > STREETS_X[4] + ROAD) return -1;
+      const dx = Math.min(...STREETS_X.map((s) => Math.abs(x - s)));
+      const dz = Math.min(...STREETS_Z.map((s) => Math.abs(z - s)));
+      return ROAD - Math.min(dx, dz);
+    };
+    const worst = Math.max(...a.map(([x, z]) => inRoad(x, z)));
+    if (one.model.startsWith('vehicles/') && one.y < 0) {
+      if (worst > 2.75) problems.push(`${name(one)} is parked ${(worst - 2.7).toFixed(2)} m into the lane`);
+      const corner = Math.min(...a.map(([x, z]) => Math.max(Math.min(...STREETS_X.map((s) => Math.abs(x - s))), Math.min(...STREETS_Z.map((s) => Math.abs(z - s))))));
+      if (corner < 12.6) problems.push(`${name(one)} is parked ${corner.toFixed(1)} m from a crossing, on the way over the road`);
+    } else if (worst > 0.05) problems.push(`${name(one)} stands ${worst.toFixed(2)} m in the road`);
+  }
+
+  // 4. Paths are free.
+  for (const { wide, along } of B.PATHS) {
+    for (let i = 1; i < along.length; i += 1) {
+      const [ax, az] = along[i - 1];
+      const [bx, bz] = along[i];
+      const long = Math.hypot(bx - ax, bz - az);
+      for (const [spot] of shapes) {
+        const t = Math.max(0, Math.min(1, ((spot.x - ax) * (bx - ax) + (spot.z - az) * (bz - az)) / long ** 2));
+        const away = Math.hypot(spot.x - ax - t * (bx - ax), spot.z - az - t * (bz - az));
+        const r = round(spot) ?? 0.5;
+        if (/fence|gate/.test(spot.model)) continue;
+        if (away < 0.5 * wide - 0.35 + r * 0.6) problems.push(`${name(spot)} stands on a path (${away.toFixed(2)} m from its middle)`);
+      }
+    }
+  }
+
+  // 5. The roads have no gaps and no overlaps: walk along every street and count the pieces under each point.
+  const roads = streets.filter(({ model }) => /avenue_/.test(model)).map((spot) => corners(spot, 0));
+  const inside = (shape, x, z) => shape.every(([ax, az], i) => { const [bx, bz] = shape[(i + 1) % 4]; return (bx - ax) * (z - az) - (bz - az) * (x - ax) >= -1e-3; });
+  const under = (x, z) => roads.filter((shape) => inside(shape, x, z)).length;
+  const count = [];
+  for (const x of STREETS_X) for (let z = STREETS_Z[0]; z <= STREETS_Z[3]; z += 0.37) count.push([x + 0.4, z, under(x + 0.4, z)]);
+  for (const z of STREETS_Z) for (let x = STREETS_X[0]; x <= STREETS_X[4]; x += 0.37) count.push([x, z + 0.4, under(x, z + 0.4)]);
+  const holes = count.filter(([, , n]) => n === 0);
+  const twice = count.filter(([, , n]) => n > 1);
+  if (holes.length) problems.push(`${holes.length} places in the road without a road piece, such as ${holes[0].slice(0, 2).map((v) => v.toFixed(1))}`);
+  if (twice.length > 4) problems.push(`${twice.length} places in the road with two road pieces, such as ${twice[0].slice(0, 2).map((v) => v.toFixed(1))}`);
+
+  const count2 = (test) => all.filter(({ model }) => test.test(model)).length;
+  console.log(`${buildings.length} buildings (the nearest twins are ${nearest.toFixed(0)} m apart), ${count2(/^trees/)} trees and shrubs, ${count2(/streetlight|festoon_post/)} lamps, ${L.PARKED_SPOTS.length} parked cars, ${people.length} people standing, ${streets.length} street pieces and things, ${all.length} in all`);
+  console.log(`the town is ${STREETS_X[4] - STREETS_X[0] + 2 * EDGE} x ${(STREETS_Z[3] - STREETS_Z[0] + 2 * EDGE).toFixed(0)} m`);
+  if (flag('--map')) {
+    writeFileSync(flag('--map'), JSON.stringify({
+      buildings: buildings.map((spot, i) => ({ id: spot.model, box: corners(spot), lot: prints[i], turn: spot.turn })),
+      things: [...streets, ...blocks].filter(({ model }) => !buildings.some((b) => b.model === model)).map((spot) => ({ id: spot.model, x: spot.x, z: spot.z, r: round(spot), box: corners(spot), tall: sizes.get(spot.model)[4] })),
+      cars: cars.map((spot) => ({ id: spot.model, box: corners(spot) })),
+      people: people.map(({ model, x, z }) => ({ id: model, x, z })),
+      paths: B.PATHS, pond: B.POND_OUTLINE, streets: { x: STREETS_X, z: STREETS_Z },
+    }));
+  }
+} catch (error) {
+  if (error.message !== 'missing models') throw error;
+} finally {
+  await vite.close();
+}
+
+for (const problem of problems.slice(0, 80)) console.error(`  ! ${problem}`);
+console.log(problems.length ? `check:city: FAILED (${problems.length} problems)` : 'check:city: OK');
+process.exit(problems.length ? 1 : 0);
