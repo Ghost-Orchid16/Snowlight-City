@@ -57,6 +57,7 @@ import { Night } from './world/night';
 import { batch, type Placed } from './world/batch';
 import { CITY_VIEWS, makeCity, MIST_FIELD, SHADE_FIELD, type City } from './world/city';
 import { PLAIN } from './world/land';
+import { Life } from './world/life';
 import { applySurfaces, setSurfaceLevel } from './world/surfaces';
 import { swatchColor } from './world/palette';
 import { layGroundShade, setWindowGlow } from './world/shade';
@@ -238,6 +239,7 @@ async function boot(): Promise<void> {
   /** What moves by itself: everything follows from the time, in seconds. */
   const moves: ((time: number) => void)[] = [];
   let city: City | null = null;
+  let life: Life | null = null;
   let table: Table | null = null;
   if (tableView) {
     table = await tableView.makeTable(renderer.three, assets, dress, sources, off.has('flow'));
@@ -258,6 +260,9 @@ async function boot(): Promise<void> {
     layGroundShade(renderer.three, placed, SHADE_FIELD);
     veil?.setMist(MIST_FIELD, off.has('mist') ? 0 : 1);
     moves.push(city.update);
+    setSwitches({ CITY: 1 });
+    life = new Life(renderer.three, resolveQuality(qualitySetting));
+    moves.push((time) => life!.update(time));
   } else if (catalogue) {
     const testAsset = await assets.model(overview ? OVERVIEW_ROWS[0] : catalogue.family);
     sources[testAsset.name] = testAsset.source;
@@ -345,6 +350,7 @@ async function boot(): Promise<void> {
     const [step, looks, beams] = preset.veil;
     veil?.setLevel(step, looks, off.has('volume') ? 0 : beams);
     snowfall?.setCount(preset.snowflakes, calm ? 0.5 : 1);
+    life?.applyPreset(preset);
     setSurfaceLevel(preset.relief);
     setLampLevel(lit > 0 ? preset.lamps : 0);
     events.emit('quality:changed', { setting, level: preset.level });

@@ -8,11 +8,13 @@
  *   blue   how high the bank along the kerb is that ploughs have thrown up
  *   alpha  salt: what is left melts, and the road is wet
  *
- * Whatever moves draws into it with soft strokes (stroke()): first what they take away, then what they
- * add. And all the time a little snow falls back: a cleared road is white again after SNOW.regrowSeconds.
+ * Whatever moves draws into it with soft strokes (stroke(), called by clearing.ts): first what they take
+ * away, then what they leave. And all the time a little snow falls back: a cleared road is white again after
+ * SNOW.regrowSeconds.
  */
 import {
   AddEquation,
+  MaxEquation,
   CustomBlending,
   DataTexture,
   DynamicDrawUsage,
@@ -40,15 +42,13 @@ import {
 } from 'three';
 import { SNOW } from '../config/game';
 import { drawFull } from '../core/fullScreen';
-import { EDGE, LANE, STREETS_X, STREETS_Z } from './layout';
+import { EDGE, STREETS_X, STREETS_Z } from './layout';
 import { noiseSheet, SHEET_PARS } from './noiseSheet';
 
 /** The part of the world that it shows: x, z, width, depth. The town with its pavements, and nothing else. */
 export const SNOW_FIELD = [STREETS_X[0] - EDGE, STREETS_Z[0] - EDGE, STREETS_X[4] - STREETS_X[0] + 2 * EDGE, STREETS_Z[3] - STREETS_Z[0] + 2 * EDGE] as const;
 /** In the bends at the corners of the town: how far from the middle of their curve the middle of the road is. */
 export const BEND = 7.6;
-/** A wheel runs so far from the middle of its lane. */
-export const WHEEL = 0.75;
 
 const nothing = new DataTexture(new Uint8Array([255, 0, 0, 0]), 1, 1, RGBAFormat, UnsignedByteType);
 nothing.needsUpdate = true;
@@ -94,7 +94,7 @@ vec3 cityStreet( vec2 at, out vec2 way ) {
 #endif
 `;
 
-/** What a stroke does to red, green, blue and alpha: the share that it takes away, and then how far it fills up what is left. */
+/** What a stroke does to red, green, blue and alpha: the share that it takes away, and then how much there is at least. */
 export type Amounts = readonly [depth: number, tracks: number, bank: number, salt: number];
 const NONE: Amounts = [0, 0, 0, 0];
 
@@ -114,13 +114,13 @@ varying vec3 vBrush;
 varying vec2 vAlong;
 void main() {
   vec2 way = span.zw - span.xy;
-  float long = length( way );
-  way = long > 1e-4 ? way / long : vec2( 1.0, 0.0 );
+  float far = length( way );
+  way = far > 1e-4 ? way / far : vec2( 1.0, 0.0 );
   float rim = brush.x + brush.y;
-  float t = position.x * ( 0.5 * long + rim ), s = position.y * rim;
+  float t = position.x * ( 0.5 * far + rim ), s = position.y * rim;
   vec2 at = 0.5 * ( span.xy + span.zw ) + way * t + vec2( - way.y, way.x ) * s;
   vAlong = vec2( t, s );
-  vBrush = vec3( brush.xy, 0.5 * long );
+  vBrush = vec3( brush.xy, 0.5 * far );
   vAmount = amount;
   gl_Position = vec4( ( at - snowField.xy ) * snowField.zw * 2.0 - 1.0, 0.0, 1.0 );
 }`;
@@ -170,7 +170,7 @@ void main() {
   gl_FragColor = floor( rate + dice ) / 255.0;
 }`;
 
-const blending = (src: BlendingSrcFactor, dst: BlendingDstFactor, srcAlpha: BlendingSrcFactor, dstAlpha: BlendingDstFactor, equation: typeof AddEquation | typeof ReverseSubtractEquation = AddEquation) =>
+const blending = (src: BlendingSrcFactor, dst: BlendingDstFactor, srcAlpha: BlendingSrcFactor, dstAlpha: BlendingDstFactor, equation: typeof AddEquation | typeof ReverseSubtractEquation | typeof MaxEquation = AddEquation) =>
   ({ blending: CustomBlending, blendEquation: equation, blendSrc: src, blendDst: dst, blendSrcAlpha: srcAlpha, blendDstAlpha: dstAlpha, transparent: true, depthTest: false, depthWrite: false }) as const;
 
 export class SnowMap {
@@ -179,7 +179,7 @@ export class SnowMap {
   private readonly more = new ShaderMaterial({ name: 'SnowReturns', uniforms: { ...uniforms, rate: { value: new Vector4() }, seed: { value: 0 } }, fragmentShader: REGROW, ...blending(OneFactor, OneFactor, OneFactor, OneFactor) });
   private readonly less = new ShaderMaterial({ name: 'TracksVanish', uniforms: { ...uniforms, rate: { value: new Vector4() }, seed: { value: 0 } }, fragmentShader: REGROW, ...blending(OneFactor, OneFactor, OneFactor, OneFactor, ReverseSubtractEquation) });
   private readonly wipe = new ShaderMaterial({ name: 'SnowTaken', uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, ...blending(ZeroFactor, OneMinusSrcColorFactor, ZeroFactor, OneMinusSrcAlphaFactor) });
-  private readonly heap = new ShaderMaterial({ name: 'SnowAdded', uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, ...blending(OneFactor, OneMinusSrcColorFactor, OneFactor, OneMinusSrcAlphaFactor) });
+  private readonly heap = new ShaderMaterial({ name: 'SnowAdded', uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, ...blending(OneFactor, OneFactor, OneFactor, OneFactor, MaxEquation) });
   private readonly shape = new InstancedBufferGeometry();
   private readonly spans = new InstancedBufferAttribute(new Float32Array(4 * MOST), 4).setUsage(DynamicDrawUsage);
   private readonly brushes = new InstancedBufferAttribute(new Float32Array(4 * MOST), 4).setUsage(DynamicDrawUsage);
@@ -296,6 +296,3 @@ export class SnowMap {
   }
 }
 
-/** The two wheels of an axle, drawn along with it. */
-export const TYRE = 0.17;
-export { LANE };
