@@ -62,7 +62,7 @@ import { applySurfaces, setSurfaceLevel } from './world/surfaces';
 import { swatchColor } from './world/palette';
 import { layGroundShade, setWindowGlow } from './world/shade';
 import { Snowfall } from './world/snowfall';
-import { findEdges, Spray } from './world/spray';
+import { findEdges, makeSpray, setPuffView } from './world/spray';
 import { setSwitches } from './world/switches';
 import type { Table } from './world/table';
 import { registerPlaceholders } from './world/placeholders';
@@ -262,8 +262,8 @@ async function boot(): Promise<void> {
     moves.push(city.update);
     setSwitches({ CITY: 1 });
     life = new Life(renderer.three, city, resolveQuality(qualitySetting));
-    dress(life.movers.group);
-    scene.add(life.movers.group);
+    dress(life.root);
+    scene.add(life.root);
   } else if (catalogue) {
     const testAsset = await assets.model(overview ? OVERVIEW_ROWS[0] : catalogue.family);
     sources[testAsset.name] = testAsset.source;
@@ -325,8 +325,7 @@ async function boot(): Promise<void> {
   const lamps = gatherLamps(placed);
   layLamps(lamps);
   if (!off.has('volume')) veil?.setLamps(lamps);
-  const spray = night && !city && !off.has('spray') ? new Spray(findEdges(placed)) : null;
-  if (spray) scene.add(spray.points);
+  if (night && !city && !off.has('spray')) scene.add(makeSpray(findEdges(placed)));
   setLitAmount(lit);
   setWindowGlow(lit);
   const middle = bounds.getCenter(new Vector3());
@@ -378,7 +377,7 @@ async function boot(): Promise<void> {
     veil?.setFocus(away);
     const tall = renderer.three.domElement.height;
     snowfall?.update(camera, view ? target : middle, away, time, tall);
-    spray?.setView(tall, camera.fov);
+    setPuffView(tall, camera.fov);
     if (city) {
       city.chunks.update(camera.position);
       moon.follow(camera, bounds, city.chunks.top(...groundInView(camera)));

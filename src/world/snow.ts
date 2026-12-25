@@ -92,9 +92,12 @@ const vec2 surfClimb = vec2( 0.0 );
       float prints = 0.0;
       for ( int i = 0; i < 2; i ++ ) {
         vec2 q = at / 0.47 + 0.5 * float( i ), id = floor( q );
-        float turn = 6.2832 * surfHash( id + 3.7 * float( i ) ), c = cos( turn ), s = sin( turn );
-        vec2 off = ( q - id - 0.5 - 0.22 * ( vec2( surfHash( id + 1.3 ), surfHash( id + 8.1 ) ) - 0.5 ) ) * mat2( c, - s, s, c );
-        prints = max( prints, 1.0 - smoothstep( 0.6, 1.0 + 5.0 * px, length( off / vec2( 0.15, 0.33 ) ) ) );
+        vec3 lots = fract( vec3( id, id.x + 91.7 * float( i ) ) * vec3( 0.1031, 0.103, 0.0973 ) ); // surfHash() repeats every few cells
+        lots += dot( lots, lots.yxz + 33.33 );
+        lots = fract( ( lots.xxy + lots.yzz ) * lots.zyx );
+        float turn = 6.2832 * lots.z, c = cos( turn ), s = sin( turn );
+        vec2 off = ( q - id - 0.5 - 0.5 * ( lots.xy - 0.5 ) ) * mat2( c, - s, s, c );
+        prints = max( prints, smoothstep( 0.1, 0.7, fract( 5.0 * ( lots.x + lots.y ) ) ) * ( 1.0 - smoothstep( 0.6, 1.0 + 5.0 * px, length( off / vec2( 0.15, 0.33 ) ) ) ) );
       }
       prints *= smoothstep( 0.05, 0.5, tracks + 0.6 * ragged.b ) * ( 1.0 - smoothstep( 0.05, 0.13, px ) );
       diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.74, 0.81, 0.9 ), trod ) * ( 1.0 - 0.2 * prints );

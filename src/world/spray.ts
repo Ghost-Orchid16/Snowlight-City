@@ -26,7 +26,7 @@ const APART = 0.85;
 const PUFFS = 12;
 const GRAINS = 16;
 
-const halton = (n: number, base: number): number => {
+export const halton = (n: number, base: number): number => {
   let sum = 0;
   for (let f = 1 / base, i = n; i > 0; i = Math.floor(i / base), f /= base) sum += f * (i % base);
   return sum;
@@ -92,7 +92,8 @@ export function findEdges(placed: readonly Placed[]): Vector3[] {
   return edges;
 }
 
-const uniforms = {
+/** For the powder, the smoke of chimneys (smoke.ts) and the snow from a blade (ploughSpray.ts). */
+export const PUFF_UNIFORMS = {
   ...AIR_UNIFORMS,
   ...LAMP_UNIFORMS,
   ...WIND_UNIFORMS,
@@ -145,7 +146,7 @@ void main() {
   gl_PointSize = drawn;
 }`;
 
-const FRAGMENT = /* glsl */ `
+export const PUFF_FRAGMENT = /* glsl */ `
 ${DEPTH_PARS}
 ${SHEET_PARS}
 varying vec4 vSpray;
@@ -169,48 +170,50 @@ void main() {
   gl_FragColor = vec4( vSpray.rgb * solid, solid );
 }`;
 
-export class Spray {
-  readonly points: Points<BufferGeometry, ShaderMaterial>;
+/** Points that hang in the air, drawn over the finished city. */
+export function makePuffs(name: string, geometry: BufferGeometry, uniforms: Record<string, IUniform>, vertexShader: string, fragmentShader: string): Points {
+  PUFF_UNIFORMS.surfSheet.value = noiseSheet();
+  const material = new ShaderMaterial({
+    name,
+    uniforms,
+    vertexShader,
+    fragmentShader,
+    depthTest: false,
+    depthWrite: false,
+    transparent: true,
+    blending: CustomBlending,
+    blendSrc: OneFactor,
+    blendDst: OneMinusSrcAlphaFactor,
+  });
+  followSwitches(material);
+  const points = new Points(geometry, material);
+  points.name = name;
+  points.frustumCulled = false;
+  points.layers.set(LAYER.air);
+  points.renderOrder = 10;
+  return points;
+}
 
-  constructor(edges: readonly Vector3[]) {
-    uniforms.surfSheet.value = noiseSheet();
-    const each = PUFFS + GRAINS;
-    const count = edges.length * each;
-    const position = new Float32Array(3 * count);
-    const lot = new Float32Array(4 * count);
-    const grain = new Float32Array(count);
-    for (let i = 0; i < count; i += 1) {
-      const { x, y, z } = edges[Math.floor(i / each)]!;
-      position.set([x, y, z], 3 * i);
-      lot.set([halton(i + 1, 2), halton(i + 1, 3), halton(i + 1, 5), halton(i + 1, 7)], 4 * i);
-      grain[i] = i % each < PUFFS ? 0 : 1;
-    }
-    const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new BufferAttribute(position, 3));
-    geometry.setAttribute('lot', new BufferAttribute(lot, 4));
-    geometry.setAttribute('grain', new BufferAttribute(grain, 1));
-    const material = new ShaderMaterial({
-      name: 'Spray',
-      uniforms,
-      vertexShader: VERTEX,
-      fragmentShader: FRAGMENT,
-      depthTest: false,
-      depthWrite: false,
-      transparent: true,
-      blending: CustomBlending,
-      blendSrc: OneFactor,
-      blendDst: OneMinusSrcAlphaFactor,
-    });
-    followSwitches(material);
-    this.points = new Points(geometry, material);
-    this.points.name = 'Spray';
-    this.points.frustumCulled = false;
-    this.points.layers.set(LAYER.air);
-    this.points.renderOrder = 10;
-  }
+/** `tall`: the picture's height in pixels, `fov`: the lens, in degrees. */
+export function setPuffView(tall: number, fov: number): void {
+  PUFF_UNIFORMS.sprayPixels.value = tall / (2 * Math.tan((fov * Math.PI) / 360));
+}
 
-  /** `tall`: the picture's height in pixels, `fov`: the lens, in degrees. */
-  setView(tall: number, fov: number): void {
-    uniforms.sprayPixels.value = tall / (2 * Math.tan((fov * Math.PI) / 360));
+export function makeSpray(edges: readonly Vector3[]): Points {
+  const each = PUFFS + GRAINS;
+  const count = edges.length * each;
+  const position = new Float32Array(3 * count);
+  const lot = new Float32Array(4 * count);
+  const grain = new Float32Array(count);
+  for (let i = 0; i < count; i += 1) {
+    const { x, y, z } = edges[Math.floor(i / each)]!;
+    position.set([x, y, z], 3 * i);
+    lot.set([halton(i + 1, 2), halton(i + 1, 3), halton(i + 1, 5), halton(i + 1, 7)], 4 * i);
+    grain[i] = i % each < PUFFS ? 0 : 1;
   }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(position, 3));
+  geometry.setAttribute('lot', new BufferAttribute(lot, 4));
+  geometry.setAttribute('grain', new BufferAttribute(grain, 1));
+  return makePuffs('Spray', geometry, PUFF_UNIFORMS, VERTEX, PUFF_FRAGMENT);
 }

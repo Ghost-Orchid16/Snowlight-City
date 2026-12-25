@@ -127,7 +127,7 @@ void roadSurface( bool crossing, bool marking, vec2 dx, vec2 dy, vec2 ox, vec2 o
   vec4 pools = textureGrad( surfSheet, world / 9.3 + 0.37, ( dx + vec2( 0.2, 0.0 ) ) / 9.3, ( dy + vec2( 0.0, 0.2 ) ) / 9.3 ) - 0.5;
   float pool = pools.r - 0.25 * max( lie.x - 0.35, 0.0 ) - 0.19;
   #if CITY > 0
-  pool -= 0.05 + 0.9 * max( lie.x - 0.5, 0.0 ); // under deep snow there is none to be seen
+  pool -= 0.05 + 0.9 * max( lie.x - 0.5, 0.0 ) + 0.25 * map.a; // under deep snow there is none to be seen, and salt melts it
   #endif
   float ice = smoothstep( 0.0, 0.02 + 0.2 * px, pool );
   float rim = 1.0 - smoothstep( 0.02, 0.1, pool ); // white with frost at the edge, clear in the middle

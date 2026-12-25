@@ -176,7 +176,8 @@ def dome_snow(k, centre, radius, height, *, reach=38.0, thick=0.13, segments=20,
 # -- roof clutter ----------------------------------------------------------------------------------
 
 def chimney(k, x, y, w, d, z0, z1, *, swatch="brick_red", cap="limestone", pots=2, seed=1):
-    """A brick stack with a corbelled top, a stone cap, clay pots and a snow cap."""
+    """A brick stack with a corbelled top, a stone cap, clay pots and a snow cap. `smoke` in the model's
+    extras lists where smoke may rise from it (src/world/smoke.ts)."""
     xa, xb, ya, yb = x - w / 2.0, x + w / 2.0, y - d / 2.0, y + d / 2.0
     with k.b.using(swatch=swatch):
         k.b.add(cube((xa, ya, z0), (xb, yb, z1), 0.02, ("-z",)))
@@ -188,6 +189,7 @@ def chimney(k, x, y, w, d, z0, z1, *, swatch="brick_red", cap="limestone", pots=
         t = (i + 0.5) / pots
         px, py = (xa + (xb - xa) * t, y) if w >= d else (x, ya + (yb - ya) * t)
         k.put(shapes.lathe(pot, 8, (px, py, top - 0.02)), "terracotta")
+    k.b.mesh.extras.setdefault("smoke", []).append([round(x, 3), round(y, 3), round(top + 0.3, 3)])
     k.snow(shapes.snow_field(xa - 0.08, xb + 0.08, ya - 0.08, yb + 0.08, top, 0.08, cell=0.2, seed=seed))
     return (xa, xb, ya, yb)
 

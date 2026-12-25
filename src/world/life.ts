@@ -3,13 +3,14 @@
  * lights, and the snow on the roads that they go through. traffic.ts and walkers.ts work out who is where,
  * and here they are put on the stage (movers.ts). The game loop calls update() once a frame.
  */
-import { MathUtils, Matrix4, type Vector3, type WebGLRenderer } from 'three';
+import { Group, MathUtils, Matrix4, type Vector3, type WebGLRenderer } from 'three';
 import { QUALITY_PRESETS, type QualityPreset } from '../config/quality';
 import type { Standing } from './batch';
 import type { City } from './city';
 import { Clearing } from './clearing';
 import { CROSSINGS, ROAD_LEVEL, type Crossing } from './layout';
 import { Movers } from './movers';
+import { PloughSpray } from './ploughSpray';
 import { RoadLight, Spot } from './roadLight';
 import { SnowMap } from './snowMap';
 import { signalAt, Traffic, type Car } from './traffic';
@@ -33,7 +34,9 @@ interface Signal {
 export class Life {
   readonly traffic: Traffic;
   readonly walkers: Walkers;
-  readonly movers: Movers;
+  readonly root = new Group();
+  private readonly movers: Movers;
+  private readonly thrown = new PloughSpray(PLOUGHS);
   private readonly snow: SnowMap;
   private readonly clearing: Clearing;
   private readonly signals: readonly Signal[];
@@ -58,6 +61,7 @@ export class Life {
       ...city.signals,
     ];
     this.movers = new Movers(copies);
+    this.root.add(this.movers.group, this.thrown.points);
     this.signals = city.signals.map(({ matrix }) => {
       const e = matrix.elements;
       const at = CROSSINGS.reduce((best, one) => (Math.hypot(one.x - e[12]!, one.z - e[14]!) < Math.hypot(best.x - e[12]!, best.z - e[14]!) ? one : best));
@@ -141,6 +145,7 @@ export class Life {
       const { brakes, wave } = this.smooth.get(car) ?? { brakes: 0, wave: 0.8 };
       place(car.x, ROAD_LEVEL, car.z, car.turn);
       movers.put(n, spot, eye, car.rolled, car.steer, brakes, wave, car.round ? beacon(time, n) : 0, car.round ? beacon(time, n + 0.5) : 0, 0, 0);
+      if (car.round) this.thrown.set(n, car.x, car.z, car.turn, car.speed, wave);
     });
     this.walkers.people.forEach((walker, n) => {
       const child = walker.model.includes('kid_');

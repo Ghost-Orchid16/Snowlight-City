@@ -20,6 +20,7 @@ import { Land, layCountry, QUAY, RIM, TOWN, WATER_FIELD } from './land';
 import { PARKED_SPOTS, ROAD_LEVEL, START, STREETS_X, streetSpots, type Spot } from './layout';
 import { swatchPlace } from './palette';
 import { WATER_LEVEL, type Shore } from './shore';
+import { makeSmoke } from './smoke';
 import { fromAfar } from './surfaces';
 import type { TableView } from './table';
 import { makeWater } from './water';
@@ -193,7 +194,7 @@ export async function makeCity(renderer: WebGLRenderer, assets: Assets, dress: (
   const ground = layCountry(land).map((geometry) => [{ model: new Mesh(geometry, snow!), matrix: new Matrix4() }]);
   const country = merge(ground, 'Land').group;
   const banks = makeBanks();
-  root.add(country, banks);
+  root.add(country, banks, makeSmoke(placed));
 
   root.add(makeWater(renderer, shore, WATER_FIELD, 2));
   const floes = new Floes(FLOES.map(([name]) => near(`water/${name}`)), shore, FLOE_LANES, FLOE_FIELD);
