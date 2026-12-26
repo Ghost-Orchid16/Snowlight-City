@@ -101,7 +101,7 @@ const vec2 surfClimb = vec2( 0.0 );
         prints = max( prints, smoothstep( 0.1, 0.7, fract( 5.0 * ( lots.x + lots.y ) ) ) * ( 1.0 - smoothstep( 0.6, 1.0 + 5.0 * px, length( off / vec2( 0.15, 0.33 ) ) ) ) );
       }
       prints *= smoothstep( 0.05, 0.5, tracks + 0.6 * ragged.b ) * ( 1.0 - smoothstep( 0.05, 0.13, px ) );
-      diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.74, 0.81, 0.9 ), trod ) * ( 1.0 - 0.2 * prints );
+      diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.6, 0.68, 0.8 ), trod ) * ( 1.0 - 0.2 * prints );
       surfHeight = mix( surfHeight, 0.35 * surfHeight - 0.02, trod ) - 0.035 * prints;
     }
   }

@@ -76,7 +76,9 @@ try {
   const name = ({ model, x, z }) => `${model.split('/')[1]} at ${x.toFixed(1)}, ${z.toFixed(1)}`;
 
   const streets = L.streetSpots();
-  const blocks = B.blockSpots();
+  const land = await vite.ssrLoadModule('/src/world/land.ts');
+  const woods = new Set(land.woods());
+  const blocks = [...B.blockSpots(), ...woods];
   const people = B.standingPeople();
   const all = [...streets, ...blocks, ...B.KERB_CARS, ...people];
   for (const model of new Set(all.map((spot) => spot.model))) {
@@ -166,6 +168,7 @@ try {
     for (const j of new Set(around.flatMap(([x, z]) => others.at(x, z)))) {
       const [other, b] = shapes[j];
       if (/fence/.test(one.model) && /fence|gate/.test(other.model)) continue;
+      if (woods.has(one) && woods.has(other) && Math.hypot(one.x - other.x, one.z - other.z) > 2.5) continue; // branches may touch in a wood
       if (overlap(a, b)) problems.push(`${name(one)} and ${name(other)} stand in each other's way`);
     }
     others.add(i, rect);
@@ -225,7 +228,7 @@ try {
   const { SKATERS, skate } = await vite.ssrLoadModule('/src/world/skaters.ts');
   const { ICE } = await vite.ssrLoadModule('/src/world/landmarks.ts');
   const { WATER_LEVEL } = await vite.ssrLoadModule('/src/world/shore.ts');
-  const { shore } = new (await vite.ssrLoadModule('/src/world/land.ts')).Land();
+  const { shore } = new land.Land();
   const onIce = shapes.filter(([{ x, z }]) => shore.out(x, z) > -3).map(([spot, shape]) => [spot, rectOf(shape)]);
   let closest = Infinity;
   for (let time = 0; time < 10 * 60; time += 0.5) {

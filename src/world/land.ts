@@ -8,14 +8,15 @@
  */
 import { Matrix4, Mesh, type Material, type Vector4Tuple } from 'three';
 import { toPath } from './blocks';
-import { Cells, type Rect } from './cells';
-import { BUILDINGS, toHouse, toStreet } from './houses';
+import { OUTSIDE } from './districts';
+import { toHouse, toStreet } from './houses';
 import { ICE } from './landmarks';
 import { BLOCKS, blockAt, chance, EDGE, RIVER_ROW, SANTA_HILL, STREETS, STREETS_X, STREETS_Z, type Block, type Spot } from './layout';
-import { footprint, outside } from './lots';
+import { outside } from './lots';
 import { POND_OUTLINE, SLEDGE_HILL } from './park';
 import { bankHeight, even, layLand, lump, Shore, WATER_LEVEL, type Pond, type River } from './shore';
 import { Stock, type Kind } from './stock';
+import { alone } from './yards';
 
 const LAST_X = STREETS_X.length - 1;
 const LAST_Z = STREETS_Z.length - 1;
@@ -136,22 +137,21 @@ export class Land {
   }
 }
 
-/** Fir woods on the hills round the town: thick patches with a ragged edge, and open fields between them. */
+/** Fir woods round the town: thick patches with a ragged edge, some of them right behind the last gardens, and open fields between them. */
 export function woods(): Spot[] {
   const CELL = 6.4;
-  const [OPEN, END] = [26, 175]; // metres from the nearest street
-  const houses = new Cells<Rect>(32, 10);
-  for (const spot of BUILDINGS) if (!spot.model.startsWith('street/')) houses.add(footprint(spot), footprint(spot));
+  const [OPEN, END] = [12, 240]; // metres from the nearest street
   const out: Spot[] = [];
   for (let i = Math.floor((WEST - END) / CELL); i * CELL < EAST + END; i += 1) {
     for (let j = Math.floor((NORTH - END) / CELL); j * CELL < SOUTH + END; j += 1) {
-      const x = CELL * (i + chance(i, j, 1));
-      const z = CELL * (j + chance(i, j, 2));
+      const x = CELL * (i + 0.2 + 0.6 * chance(i, j, 1));
+      const z = CELL * (j + 0.2 + 0.6 * chance(i, j, 2));
       const off = farFromTown(x, z);
-      const deep = lump(x / 44, z / 44, 11) + 0.3 * lump(x / 13, z / 13, 12) - 0.3; // in the wood: above 0
+      const [u, v] = [0.88 * x + 0.47 * z, 0.88 * z - 0.47 * x]; // askew, or their edges would run along the streets
+      const deep = lump(u / 44, v / 44, 11) + 0.3 * lump(u / 13, v / 13, 12) - 0.1 - 0.12 * smooth((60 - off) / 50) - 0.5 * smooth((off - 150) / 90); // in the wood: above 0
       if (off < OPEN || off > END || deep < 0.25 * chance(i, j, 6)) continue;
       if (blockOf(x, z) || Math.hypot(x - SANTA_HILL[0], z - SANTA_HILL[1]) < SANTA_HILL[3] + 14) continue;
-      if (farFromWater(x, z) < 22 || houses.at(x, z).some((rect) => outside(rect, x, z) < 10)) continue;
+      if (farFromWater(x, z) < 16 || toHouse(x, z) < 3.9 || toPath(x, z) < 2.4 || !alone(x, z, 2.4) || OUTSIDE.some(({ x0, x1, z0, z1 }) => x > x0 && x < x1 && z > z0 && z < z1)) continue;
       const tall = chance(i, j, 3) < 3 * deep;
       out.push({ model: tall ? 'trees/fir_tall' : 'trees/fir_medium', x, z, turn: 360 * chance(i, j, 4), size: (tall ? 0.8 : 0.9) + 0.5 * chance(i, j, 5) });
     }

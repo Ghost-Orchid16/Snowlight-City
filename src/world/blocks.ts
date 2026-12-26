@@ -64,7 +64,9 @@ function yardTrees(): Spot[] {
   return out;
 }
 
+const TREES = yardTrees();
+
 /** Everything inside the blocks. */
-export const blockSpots = (): Spot[] => [...BUILDINGS, ...THINGS, ...yardTrees()];
+export const blockSpots = (): Spot[] => [...BUILDINGS, ...THINGS, ...TREES];
 
 export { plaza };

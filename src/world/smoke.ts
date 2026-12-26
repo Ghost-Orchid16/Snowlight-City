@@ -59,35 +59,42 @@ void main() {
   gl_FragColor = vec4( vPuff.rgb * ( 0.8 + 0.35 * at.y ) * solid, solid ); // the moon shines on it from above
 }`;
 
-/** Where smoke rises over all these models. */
-function fires(placed: readonly Placed[]): Vector3[] {
-  const out: Vector3[] = [];
-  for (const { model, matrix } of placed) {
+/** Where smoke rises over all these models, and out of which of them. */
+function fires(placed: readonly Placed[]): { readonly at: Vector3; readonly from: number }[] {
+  const out: { at: Vector3; from: number }[] = [];
+  placed.forEach(({ model, matrix }, from) => {
     model.updateMatrixWorld(true);
     model.traverse((object) => {
       const own = object.userData.smoke as readonly (readonly [number, number, number])[] | undefined;
       const place = new Matrix4().multiplyMatrices(matrix, object.matrixWorld);
       for (const [x, y, z] of own ?? []) {
         const at = new Vector3(x, z, -y).applyMatrix4(place);
-        if (object.name === 'shop_bakery' || chance(at.x, at.z, 21) < LIT) out.push(at); // the baker is always up
+        if (object.name === 'shop_bakery' || chance(at.x, at.z, 21) < LIT) out.push({ at, from }); // the baker is always up
       }
     });
-  }
+  });
   return out;
 }
 
-export function makeSmoke(placed: readonly Placed[]): Points {
+/** `lower`: a house sinks so many metres (chunks.ts), and its smoke goes with it. */
+export function makeSmoke(placed: readonly Placed[]): { points: Points; lower: (house: number, by: number) => void } {
   const lit = fires(placed);
   const position = new Float32Array(3 * PUFFS * lit.length);
   const lot = new Float32Array(2 * PUFFS * lit.length);
-  lit.forEach(({ x, y, z }, n) => {
+  lit.forEach(({ at: { x, y, z } }, n) => {
     for (let i = 0; i < PUFFS; i += 1) {
       position.set([x, y, z], 3 * (n * PUFFS + i));
       lot.set([(i + chance(x, z)) / PUFFS, chance(x, z, 22)], 2 * (n * PUFFS + i));
     }
   });
   const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(position, 3));
+  const places = new BufferAttribute(position, 3);
+  geometry.setAttribute('position', places);
   geometry.setAttribute('lot', new BufferAttribute(lot, 2));
-  return makePuffs('Smoke', geometry, PUFF_UNIFORMS, VERTEX, FRAGMENT);
+  const lower = (house: number, by: number): void => lit.forEach(({ at, from }, n) => {
+    if (from !== house) return;
+    for (let i = 0; i < PUFFS; i += 1) places.setY(n * PUFFS + i, at.y - 1.4 * by); // out of sight under the snow
+    places.needsUpdate = true;
+  });
+  return { points: makePuffs('Smoke', geometry, PUFF_UNIFORMS, VERTEX, FRAGMENT), lower };
 }

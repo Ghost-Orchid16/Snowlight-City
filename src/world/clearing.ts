@@ -11,6 +11,7 @@ import { DRIVES, MOUTHS, PATHS, PLACES } from './blocks';
 import { Cells } from './cells';
 import { WAYS, type Place, type Way } from './lanes';
 import { chance, EDGE, LANE, onStrip, STRIPS } from './layout';
+import { SLEDGE_RUNS } from './park';
 import type { SnowMap } from './snowMap';
 import type { Car, Traffic } from './traffic';
 
@@ -149,6 +150,11 @@ export class Clearing {
       for (let i = 1; i < along.length; i += 1) map.stroke(...along[i - 1]!, ...along[i]!, 0.5 * wide - 0.15, 0.5, [0, 0, 0, 0], [0, 0.9, 0, 0]);
     }
     for (const [x, z, r] of PLACES) if (r > 2) map.stroke(x, z, x, z, r - 1.5, 0.8, [0, 0, 0, 0], [0, 0.95, 0, 0]);
+    // Sledges have two runners.
+    for (const [ax, az, bx, bz] of SLEDGE_RUNS) {
+      const turn = Math.atan2(bx - ax, bz - az);
+      for (const s of [-0.24, 0.24]) map.stroke(...beside({ x: ax, z: az, turn }, { x: bx, z: bz, turn }, s), 0.06, 0.12, [0, 0, 0, 0], [0, 0.9, 0, 0]);
+    }
     // In town, people wear down the snow that is left between the pavement and the walls.
     for (const strip of STRIPS) {
       if (!['shops', 'downtown'].includes(strip.style)) continue;

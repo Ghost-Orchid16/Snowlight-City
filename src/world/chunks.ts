@@ -9,16 +9,19 @@
  * a few hundred triangles. stock.ts draws them all, city.ts says from where on which step does. The mirror in
  * ice and wet road (core/mirror.ts) gets by with step 2.
  *
- * And a high-rise that stands between the camera and the place that it looks at sinks into the snow, and comes
- * up again when it is out of the way: some are taller than the camera is high.
+ * And a tall house that stands between the camera and the place that it looks at, or right before the lens, sinks
+ * into the snow, and comes up again when it is out of the way: some towers are taller than the camera is high.
  */
 import { Box3, Group, MathUtils, Matrix4, Ray, Vector3, type Object3D } from 'three';
-import type { Placed } from './stock';
-import type { Stock } from './stock';
+import { LOTS } from './lots';
+import type { Placed, Stock } from './stock';
 
-/** They sink while the camera is nearer to its target than this (metres), and so eagerly (shares of what is left, a second). */
-const HIGH_RISE = /^(apartment|hotel|office|deco)_/;
-const CLOSE = 95;
+/** Metres: houses higher than this sink while they hide a place that is nearer to the camera than CLOSE. */
+const HIGH = 17;
+const CLOSE = 130;
+/** Before the lens: nearer to it than this share of the way to the place that it looks at. */
+const LENS = 0.2;
+/** So eagerly do they sink: shares of what is left, a second. */
 const SINK = 5;
 /** Metres: what is lower than this throws no long shadow into the picture. */
 const TALL = 6;
@@ -34,8 +37,8 @@ export class Chunks {
   private readonly last = new Vector3(Infinity, Infinity, Infinity);
   private reach = 1;
 
-  /** `things`: all that `placed` lists, in the same order. `ground`: what lies under it. */
-  constructor(private readonly things: Stock, private readonly ground: readonly Stock[], placed: readonly Placed[]) {
+  /** `things`: all that `placed` lists, in the same order. `ground`: what lies under it. `lower`: hears of every house that sinks, and how far. */
+  constructor(private readonly things: Stock, private readonly ground: readonly Stock[], placed: readonly Placed[], private readonly lower: (index: number, by: number) => void) {
     this.group.name = 'City';
     this.group.add(things.group, ...ground.map(({ group }) => group));
     const sizes = new Map<Object3D, Box3>();
@@ -45,7 +48,7 @@ export class Chunks {
       return own.clone().applyMatrix4(matrix);
     });
     this.tall = boxes.filter(({ max }) => max.y > TALL);
-    this.high = placed.flatMap(({ model, matrix }, index) => (HIGH_RISE.test(model.name) ? [{ index, matrix, box: boxes[index]!, sunk: 0 }] : []));
+    this.high = placed.flatMap(({ model, matrix }, index) => (model.name in LOTS && boxes[index]!.max.y > HIGH ? [{ index, matrix, box: boxes[index]!, sunk: 0 }] : []));
   }
 
   /** From the quality preset: 1 as usual, less to go over to light versions sooner. */
@@ -61,17 +64,19 @@ export class Chunks {
     for (const stock of [this.things, ...this.ground]) stock.look(eye, this.reach);
   }
 
-  /** Let high-rises sink that stand between a camera and the place on the ground that it looks at. `dt`: seconds. */
+  /** Let tall houses sink that stand between a camera and the place on the ground that it looks at. `dt`: seconds. */
   clear(eye: Vector3, target: Vector3, dt: number): void {
-    const near = eye.distanceTo(target) < CLOSE;
+    const far = eye.distanceTo(target);
     sight.set(target, spot.subVectors(eye, target).normalize());
     for (const high of this.high) {
       const { box, index, matrix } = high;
-      const inTheWay = near && (box.containsPoint(eye) || (sight.intersectBox(box, spot) !== null && spot.y < eye.y && !box.containsPoint(target)));
+      const inTheWay = box.distanceToPoint(eye) < LENS * far || (far < CLOSE && sight.intersectBox(box, spot) !== null && spot.y < eye.y && !box.containsPoint(target));
       if (high.sunk === Number(inTheWay)) continue;
       high.sunk = MathUtils.damp(high.sunk, Number(inTheWay), SINK, dt);
       if (Math.abs(high.sunk - Number(inTheWay)) < 0.002) high.sunk = Number(inTheWay);
-      this.things.put(index, down.makeTranslation(0, -high.sunk * (box.max.y + 1), 0).multiply(matrix));
+      const by = high.sunk * (box.max.y + 1);
+      this.things.put(index, down.makeTranslation(0, -by, 0).multiply(matrix));
+      this.lower(index, by);
     }
   }
 

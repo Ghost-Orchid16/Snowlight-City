@@ -201,13 +201,14 @@ export async function makeCity(renderer: WebGLRenderer, assets: Assets, dress: (
   dress(country.group);
   dress(banks.group);
   for (const low of [country, banks]) low.group.traverse((object) => (object.castShadow = false));
-  const chunks = new Chunks(things, [country, banks], placed);
+  const smoke = makeSmoke(placed);
+  const chunks = new Chunks(things, [country, banks], placed, smoke.lower);
 
   const root = new Group();
   root.name = 'City';
   const rest = new Group();
   const floes = new Floes(FLOES.map(([name]) => kind(`water/${name}`).looks[0]!), shore, FLOE_LANES, FLOE_FIELD);
-  rest.add(makeSmoke(placed), makeWater(renderer, shore, WATER_FIELD, 1), floes.group);
+  rest.add(smoke.points, makeWater(renderer, shore, WATER_FIELD, 1), floes.group);
   dress(rest);
   root.add(chunks.group, rest);
 
