@@ -4,8 +4,8 @@
  *
  *   ?view=city             as the game begins: its own angles, distance and place (the default)
  *   ?view=city-near        close enough to see faces
- *   ?view=city-whole       the whole town
- *   ?view=city-<place>     closer looks: square, park, shops, rows, homes, downtown, church, river, street, roofs
+ *   ?view=city-half        a part of the city, city-whole: all of it
+ *   ?view=city-<place>     a look at every district: see the list below
  */
 import { Box3, Group, Matrix4, Quaternion, Vector3, type Material, type Mesh, type Object3D, type PerspectiveCamera, type Vector4Tuple, type WebGLRenderer } from 'three';
 import { CAMERA } from '../config/game';
@@ -31,18 +31,24 @@ const { yawDeg: yaw, pitchDeg: pitch, fovDeg: fov, defaultDistance } = CAMERA;
 export const CITY_VIEWS: Record<string, TableView> = {
   city: { target: [X - 4, 0, Z - 6.6], yaw, pitch, distance: defaultDistance, fov },
   'city-near': { target: [7, 0, 25], yaw, pitch: 48, distance: 30, fov },
-  'city-whole': { target: [0, 0, 2], yaw, pitch: 60, distance: 600, fov },
-  'city-half': { target: [-20, 0, 10], yaw, pitch: 57, distance: 190, fov },
-  'city-square': { target: [-40.6, 2, 0], yaw, pitch: 44, distance: 62, fov },
-  'city-park': { target: [-113, 0, 2], yaw, pitch: 48, distance: 66, fov },
+  'city-half': { target: [40, 0, -30], yaw, pitch: 57, distance: 420, fov },
+  'city-whole': { target: [0, 0, -70], yaw, pitch: 60, distance: 1750, fov },
+  'city-square': { target: [-40.6, 2, 0], yaw, pitch: 44, distance: 72, fov },
+  'city-park': { target: [-192, 0, -26], yaw, pitch: 48, distance: 210, fov },
   'city-shops': { target: [30, 2.5, 26], yaw: 14, pitch: 24, distance: 46, fov },
   'city-rows': { target: [112, 5, 18], yaw: -24, pitch: 30, distance: 50, fov },
-  'city-homes': { target: [-106, 0, -58], yaw, pitch: 45, distance: 72, fov },
-  'city-downtown': { target: [34, 14, -58], yaw, pitch: 34, distance: 128, fov },
+  'city-homes': { target: [-338, 0, -250], yaw, pitch: 45, distance: 110, fov },
+  'city-downtown': { target: [196, 20, -176], yaw, pitch: 36, distance: 300, fov },
+  'city-hall': { target: [40, 6, -190], yaw, pitch: 38, distance: 110, fov },
   'city-church': { target: [97, 6, 84], yaw, pitch: 34, distance: 76, fov },
-  'city-river': { target: [-20, 0, 112], yaw: 24, pitch: 26, distance: 70, fov },
+  'city-chapel': { target: [-37.6, 5, -250], yaw, pitch: 38, distance: 96, fov },
+  'city-school': { target: [-150, 3, -316], yaw, pitch: 42, distance: 120, fov },
+  'city-river': { target: [-20, 0, 128], yaw: 24, pitch: 26, distance: 80, fov },
+  'city-bridges': { target: [70, 0, 136], yaw, pitch: 46, distance: 230, fov },
+  'city-lofts': { target: [-60, 4, 212], yaw, pitch: 42, distance: 130, fov },
+  'city-lake': { target: [-338, 0, 238], yaw, pitch: 42, distance: 170, fov },
   'city-street': { target: [-3, 2.4, 31], yaw: -68, pitch: 9, distance: 30, fov: 34 },
-  'city-roofs': { target: [20, 8, 0], yaw: 60, pitch: 18, distance: 120, fov: 30 },
+  'city-roofs': { target: [120, 20, -90], yaw: 60, pitch: 18, distance: 240, fov: 30 },
 };
 
 /** Floes from the largest to the smallest, with half their width in metres. */

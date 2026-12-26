@@ -69,14 +69,9 @@ function distances(far: (x: number, z: number) => number): (x: number, z: number
   };
 }
 const farFromTown = distances((x, z) => STREETS.reduce((least, rect) => Math.min(least, outside(rect, x, z)), Infinity));
-const BANKS = [[...LAKE.outline, LAKE.outline[0]!], RIVER.left, RIVER.right].flatMap((points) => points.slice(1).map((to, i) => [points[i]!, to] as const));
-const farFromWater = distances((x, z) =>
-  BANKS.reduce((least, [[ax, az], [bx, bz]]) => {
-    const [ex, ez] = [bx - ax, bz - az];
-    const t = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez)));
-    return Math.min(least, Math.hypot(ax + t * ex - x, az + t * ez - z));
-  }, Infinity),
-);
+const shore = new Shore({ rivers: [RIVER], ponds: [POND, LAKE] });
+/** Below 0 in the water. */
+const farFromWater = distances((x, z) => -shore.out(x, z));
 
 /** Santa's hill, north of the town: x, z of its top, how high, how wide that is, and where its foot is. */
 export const SANTA_HILL = [40, -612, 27, 44, 128] as const;
@@ -91,7 +86,7 @@ const before = (lines: readonly number[], at: number): number => {
 const blockOf = (x: number, z: number): Block | null => blockAt(before(STREETS_X, x), before(STREETS_Z, z));
 
 export class Land {
-  readonly shore = new Shore({ rivers: [RIVER], ponds: [POND, LAKE] });
+  readonly shore = shore;
 
   /** How high the ground is, anywhere. */
   height(x: number, z: number): number {
