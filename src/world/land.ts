@@ -39,7 +39,7 @@ export const RIVER: River = {
   left: [[760, 330], [690, 262], [610, 208], [540, 180], [496, 168.6], [474, FAR_QUAY + 0.3], [466, FAR_QUAY], [380, FAR_QUAY], [280, FAR_QUAY], [180, FAR_QUAY], [80, FAR_QUAY], [-20, FAR_QUAY], [-120, FAR_QUAY], [-200, FAR_QUAY], [-238, FAR_QUAY], [-246, FAR_QUAY + 0.4], [-272, 166.5], [-306, 163], [-344, 165.5], [-384, 171], [-424, 176], [-462, 186], [-500, 204], [-546, 238], [-600, 292], [-660, 366]],
   right: [[800, 270], [720, 204], [636, 154], [560, 125], [504, 112.4], [476, QUAY + 0.3], [466, QUAY], [380, QUAY], [280, QUAY], [180, QUAY], [80, QUAY], [-20, QUAY], [-120, QUAY], [-220, QUAY], [-320, QUAY], [-420, QUAY], [-466, QUAY], [-478, QUAY + 0.4], [-512, 118], [-560, 140], [-620, 184], [-690, 256], [-760, 344]],
   speed: 0.55,
-  rocks: [[42, 136.9, 1.3], [-86, 149.6, 1], [-300, 122.9, 1.5], [-338, 150.3, 1.1], [232, 136, 0.9], [402, 122.2, 1.2]], // in line with the piers of the bridges: the floes drift past between them
+  rocks: [[42, 136.7, 1.3], [-86, 150, 1], [-300, 122.1, 1.5], [-338, 150.3, 1.1], [232, 136.4, 0.9], [402, 122.2, 1.2]], // in line with the piers of the bridges: the floes drift past between them
 };
 /** All the water there is lies in here: x, z, width, depth. */
 export const WATER_FIELD: Vector4Tuple = [-640, -14, 1280, 324];
