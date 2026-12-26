@@ -39,13 +39,15 @@ export const CITY_VIEWS: Record<string, TableView> = {
   'city-rows': { target: [112, 5, 18], yaw: -24, pitch: 30, distance: 50, fov },
   'city-homes': { target: [-338, 0, -250], yaw, pitch: 45, distance: 110, fov },
   'city-downtown': { target: [196, 20, -176], yaw, pitch: 36, distance: 300, fov },
+  'city-rink': { target: [187, 1, -200], yaw: 12, pitch: 50, distance: 78, fov },
   'city-hall': { target: [40, 6, -190], yaw, pitch: 38, distance: 110, fov },
   'city-church': { target: [97, 6, 84], yaw, pitch: 34, distance: 76, fov },
   'city-chapel': { target: [-37.6, 5, -250], yaw, pitch: 38, distance: 96, fov },
   'city-school': { target: [-150, 3, -316], yaw, pitch: 42, distance: 120, fov },
   'city-river': { target: [-20, 0, 128], yaw: 24, pitch: 26, distance: 80, fov },
-  'city-bridges': { target: [70, 0, 136], yaw, pitch: 46, distance: 230, fov },
+  'city-bridges': { target: [146, 6, 136], yaw: 62, pitch: 24, distance: 150, fov },
   'city-lofts': { target: [-60, 4, 212], yaw, pitch: 42, distance: 130, fov },
+  'city-market': { target: [40, 2, 208], yaw, pitch: 42, distance: 92, fov },
   'city-lake': { target: [-338, 0, 238], yaw, pitch: 42, distance: 170, fov },
   'city-street': { target: [-3, 2.4, 31], yaw: -68, pitch: 9, distance: 30, fov: 34 },
   'city-roofs': { target: [120, 20, -90], yaw: 60, pitch: 18, distance: 240, fov: 30 },
@@ -92,7 +94,7 @@ function riverside(shore: Shore): Spot[] {
   const out: Spot[] = [];
   /** From a place in the water towards the land, as far as its edge. */
   const ashore = (x: number, z: number, dx: number, dz: number, n: number): void => {
-    for (let k = 0; k < 160 && shore.at(x, z).out > 0.1; k += 1) [x, z] = [x + 0.4 * dx, z + 0.4 * dz];
+    while (shore.at(x, z).out > 0.1) [x, z] = [x + 0.4 * dx, z + 0.4 * dz];
     out.push({ model: `water/${['reeds_wide', 'reeds_tuft', 'rock_single', 'reeds_wide', 'rock_pair'][n % 5]!}`, x: x - 0.4 * dx, z: z - 0.4 * dz, turn: 360 * chance(n, 1), y: WATER_LEVEL });
   };
   for (let n = 0, x = -540; x < STREETS_X[3]! - EDGE - 6; n += 1, x += 7 + 9 * chance(n)) {

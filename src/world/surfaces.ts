@@ -46,7 +46,7 @@ function patch(material: Material, kind: 'palette' | 'snow' | 'water'): void {
   followSwitches(material, { ...(afar ? { SURF_BUMP: 0, SURF_STEPS: 0 } : {}), ...(moves ? { MOVING: 1 } : {}), ...(material.userData.bank ? { BANK: 1 } : {}) });
   // Snow has no underside, nor have models for seeing from afar: from their back faces alone, light would shine through them.
   if (kind === 'snow' || afar) material.shadowSide = DoubleSide;
-  material.customProgramCacheKey = () => `snowlight-surfaces-14-${kind}`;
+  material.customProgramCacheKey = () => `snowlight-surfaces-15-${kind}`;
   material.onBeforeCompile = (shader) => {
     lamplit(shader, 'vSurfWorld', 'snowy', true);
     shaded(shader, 'vSurfWorld');

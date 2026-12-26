@@ -1,7 +1,7 @@
 /**
  * Everything in the city that moves by itself (docs/SPEC.md 6): traffic, snowploughs, people, traffic
- * lights, and the snow on the roads that they go through. traffic.ts and walkers.ts work out who is where,
- * and here they are put on the stage (movers.ts). The game loop calls update() once a frame.
+ * lights, and the snow on the roads that they go through. traffic.ts, walkers.ts and skaters.ts work out who
+ * is where, and here they are put on the stage (movers.ts). The game loop calls update() once a frame.
  */
 import { Group, MathUtils, Matrix4, type Vector3, type WebGLRenderer } from 'three';
 import { QUALITY_PRESETS, type QualityPreset } from '../config/quality';
@@ -12,6 +12,7 @@ import { Movers } from './movers';
 import { PAINTS } from './paints';
 import { PloughSpray } from './ploughSpray';
 import { RoadLight, Spot } from './roadLight';
+import { skate, SKATERS } from './skaters';
 import { SnowMap } from './snowMap';
 import type { Copy } from './stock';
 import { signalAt, Traffic, type Car } from './traffic';
@@ -42,7 +43,7 @@ export class Life {
   private readonly clearing: Clearing;
   private readonly signals: readonly Signal[];
   /** Where each kind of them begins among the copies. */
-  private readonly first: { readonly people: number; readonly standing: number; readonly signals: number };
+  private readonly first: { readonly people: number; readonly skaters: number; readonly standing: number; readonly signals: number };
   private readonly glow: RoadLight;
   private readonly smooth = new Map<Car, { brakes: number; wave: number }>();
   private time = 0;
@@ -53,11 +54,13 @@ export class Life {
     preset: QualityPreset,
   ) {
     this.traffic = new Traffic(PLOUGHS, MOST_CARS - PLOUGHS);
-    this.walkers = new Walkers(this.traffic, MOST_PEOPLE - city.standing.length, (x, z) => city.land.height(x, z));
+    this.walkers = new Walkers(this.traffic, MOST_PEOPLE - city.standing.length - SKATERS.length, (x, z) => city.land.height(x, z));
     const [cars, people] = [this.traffic.cars.length, this.walkers.people.length];
-    this.first = { people: cars, standing: cars + people, signals: cars + people + city.standing.length };
+    const skaters = cars + people;
+    const standing = skaters + SKATERS.length;
+    this.first = { people: cars, skaters, standing, signals: standing + city.standing.length };
     const copies: Copy[] = [
-      ...[...this.traffic.cars, ...this.walkers.people].map(({ model }, n) => ({ kind: city.kind(model), matrix: new Matrix4(), paint: Math.floor(PAINTS * chance(n, 47)) })),
+      ...[...this.traffic.cars, ...this.walkers.people, ...SKATERS].map(({ model }, n) => ({ kind: city.kind(model), matrix: new Matrix4(), paint: Math.floor(PAINTS * chance(n, 47)) })),
       ...city.standing,
       ...city.signals,
     ];
@@ -77,9 +80,9 @@ export class Life {
 
   applyPreset(preset: QualityPreset): void {
     this.traffic.setCount(preset.maxCars - PLOUGHS);
-    this.walkers.setCount(preset.maxPeople - this.city.standing.length);
+    this.walkers.setCount(preset.maxPeople - this.city.standing.length - SKATERS.length);
     for (let n = this.traffic.cars.length; n < this.first.people; n += 1) this.movers.hide(n);
-    for (let n = this.first.people + this.walkers.people.length; n < this.first.standing; n += 1) this.movers.hide(n);
+    for (let n = this.first.people + this.walkers.people.length; n < this.first.skaters; n += 1) this.movers.hide(n);
     this.movers.setReach(preset.reach);
     this.snow.setSize(preset.snowMaskSize);
     this.glow.setSize(glowSize(preset));
@@ -152,12 +155,16 @@ export class Life {
       if (car.round) this.thrown.set(n, car.x, car.z, car.turn, car.speed, wave);
     });
     this.walkers.people.forEach((walker, n) => {
-      const child = walker.model.includes('kid_');
-      const small = child ? 0.7 : 1;
+      const small = size(walker);
       place(walker.x, walker.y, walker.z, walker.turn);
       const stride = STRIDE * MathUtils.clamp(walker.speed / 1.1, 0, 1.15);
       const phase = (2 * Math.PI * walker.gone) / (PACES * small) + 2.4 * n;
       movers.put(first.people + n, spot, phase, stride, walker.model.includes('cocoa') ? 0.35 : 0.95, 0, look(time, n), 0, 0, 0.86 * small);
+    });
+    SKATERS.forEach((skater, n) => {
+      const { x, z, turn, phase } = skate(skater, time);
+      place(x, skater.y, z, turn);
+      movers.put(first.skaters + n, spot, phase, 0.42, 0.9, 0, look(time, n + 0.61), 0, 0, 0.86 * size(skater));
     });
     this.city.standing.forEach(({ matrix, model }, n) => {
       movers.put(first.standing + n, matrix, 0, 0, 0, 0, look(time, n + 0.37), /cocoa/.test(model.name) ? sip(time + 7.3 * n) : 0, 0, 0.86);
@@ -174,6 +181,9 @@ const glowSize = ({ level }: QualityPreset): number => ({ low: 512, medium: 1024
 function place(x: number, y: number, z: number, turn: number): void {
   spot.makeRotationY(turn).setPosition(x, y, z);
 }
+
+/** Children take shorter steps. */
+const size = ({ model }: { readonly model: string }): number => (model.includes('kid_') ? 0.7 : 1);
 
 /** Light on the ground, linear. Red and amber also take some of the blue night away, or snow would turn pink. */
 const HEADLIGHT = [1.25, 1.12, 0.86] as const;

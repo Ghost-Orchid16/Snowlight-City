@@ -10,10 +10,11 @@ import { Matrix4, Mesh, type Material, type Vector4Tuple } from 'three';
 import { toPath } from './blocks';
 import { Cells, type Rect } from './cells';
 import { BUILDINGS, toHouse, toStreet } from './houses';
+import { ICE } from './landmarks';
 import { BLOCKS, blockAt, chance, EDGE, RIVER_ROW, SANTA_HILL, STREETS, STREETS_X, STREETS_Z, type Block, type Spot } from './layout';
 import { footprint, outside } from './lots';
 import { POND_OUTLINE, SLEDGE_HILL } from './park';
-import { bankHeight, even, layLand, lump, Shore, type Pond, type River } from './shore';
+import { bankHeight, even, layLand, lump, Shore, WATER_LEVEL, type Pond, type River } from './shore';
 import { Stock, type Kind } from './stock';
 
 const LAST_X = STREETS_X.length - 1;
@@ -35,6 +36,7 @@ const COPING = 0.55;
 export const POND: Pond = { outline: POND_OUTLINE };
 export const LAKE: Pond = {
   outline: [[-438, 236], [-430, 214], [-404, 199], [-372, 193], [-338, 196], [-306, 191.5], [-276, 197], [-256, 212], [-250, 234], [-258, 256], [-282, 268], [-308, 272], [-326, 284], [-352, 296], [-384, 295], [-412, 283], [-430, 262]],
+  skated: ICE.filter(({ 4: y }) => y === WATER_LEVEL).map(([x, z, wide, deep]) => [x, z, wide, deep]),
 };
 export const RIVER: River = {
   left: [[760, 330], [690, 262], [610, 208], [540, 180], [496, 168.6], [474, FAR_QUAY + 0.3], [466, FAR_QUAY], [380, FAR_QUAY], [280, FAR_QUAY], [180, FAR_QUAY], [80, FAR_QUAY], [-20, FAR_QUAY], [-120, FAR_QUAY], [-200, FAR_QUAY], [-238, FAR_QUAY], [-246, FAR_QUAY + 0.4], [-272, 166.5], [-306, 163], [-344, 165.5], [-384, 171], [-424, 176], [-462, 186], [-500, 204], [-546, 238], [-600, 292], [-660, 366]],

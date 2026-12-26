@@ -24,6 +24,8 @@ export interface River {
 
 export interface Pond {
   readonly outline: readonly Point[];
+  /** Where people skate, if not everywhere on it: x, z, and how far to the sides and to the front. */
+  readonly skated?: readonly (readonly [x: number, z: number, wide: number, deep: number])[];
 }
 
 /** A curve as many short pieces, and an index of them: which are nearest to a square of ground, and which cross a row of it. */
@@ -143,6 +145,7 @@ const smooth = (t: number): number => {
 export class Shore {
   private readonly rivers: { river: River; left: Line; right: Line; area: Line }[];
   private readonly ponds: Line[];
+  private readonly skated: readonly Pond['skated'][];
 
   constructor({ rivers = [], ponds = [] }: { rivers?: readonly River[]; ponds?: readonly Pond[] }) {
     this.rivers = rivers.map((river) => {
@@ -153,6 +156,7 @@ export class Shore {
       return { river, left, right, area: line(new Float32Array([...left.points, ...back])) };
     });
     this.ponds = ponds.map(({ outline }) => curve(outline, true));
+    this.skated = ponds.map(({ skated }) => skated);
   }
 
   /** Only how far it is from the shore: metres, above 0 in the water. */
@@ -215,9 +219,15 @@ export class Shore {
     return { out, flow, pond };
   }
 
+  /** 1 where people skate on a pond, 0 where the snow lies as the wind has left it. */
+  private skaters(x: number, z: number): number {
+    const own = this.skated[this.ponds.findIndex((line) => inside(line, x, z))];
+    return own ? Math.max(...own.map(([cx, cz, wide, deep]) => smooth((1.12 - Math.hypot((x - cx) / wide, (z - cz) / deep)) / 0.2))) : 1;
+  }
+
   /**
-   * The same as a picture for shaders, over a rectangle (x, z, width, depth in metres): red and green the
-   * flow in metres a second, blue the metres from the shore, alpha 1 where the water is a pond.
+   * The same as a picture for shaders, over a rectangle (x, z, width, depth in metres): red and green the flow
+   * in metres a second, blue the metres from the shore, alpha 0 for a river, and for a pond 0.6 to 1: where people skate.
    */
   chart([x0, z0, wide, deep]: Vector4Tuple, texels = 4): DataTexture {
     const w = Math.round(wide * texels);
@@ -226,12 +236,13 @@ export class Shore {
     /** One tile of texels. All over dry land one look serves for the whole tile; otherwise its quarters are looked at. */
     const fill = (ti: number, tj: number, size: number): void => {
       if (ti >= w || tj >= h) return;
-      const { out, flow, pond } = this.at(x0 + ((ti + 0.5 * size) / w) * wide, z0 + ((tj + 0.5 * size) / h) * deep);
+      const [x, z] = [x0 + ((ti + 0.5 * size) / w) * wide, z0 + ((tj + 0.5 * size) / h) * deep];
+      const { out, flow, pond } = this.at(x, z);
       if (size > 1 && out > -4 - size / texels) {
         for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) fill(ti + 0.5 * size * a, tj + 0.5 * size * b, 0.5 * size);
         return;
       }
-      const all = [DataUtils.toHalfFloat(flow[0]), DataUtils.toHalfFloat(flow[1]), DataUtils.toHalfFloat(out), pond ? 0x3c00 : 0]; // 1 or 0
+      const all = [flow[0], flow[1], out, pond ? 0.6 + 0.4 * this.skaters(x, z) : 0].map((value) => DataUtils.toHalfFloat(value));
       for (let j = tj; j < Math.min(h, tj + size); j += 1) for (let i = ti; i < Math.min(w, ti + size); i += 1) data.set(all, 4 * (w * j + i));
     };
     for (let tj = 0; tj < h; tj += 64) for (let ti = 0; ti < w; ti += 64) fill(ti, tj, 64);

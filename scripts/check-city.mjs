@@ -221,14 +221,33 @@ try {
   if (holes.length) problems.push(`${holes.length} places in the road without a road piece, such as ${holes[0].slice(0, 2).map((v) => v.toFixed(1))}`);
   if (twice.length > 4) problems.push(`${twice.length} places in the road with two road pieces, such as ${twice[0].slice(0, 2).map((v) => v.toFixed(1))}`);
 
-  // 6. Half an hour with as many cars and people as there can be (Quality: High).
+  // 6. Skaters stay on the ice, and keep clear of each other and of all that stands there.
+  const { SKATERS, skate } = await vite.ssrLoadModule('/src/world/skaters.ts');
+  const { ICE } = await vite.ssrLoadModule('/src/world/landmarks.ts');
+  const { WATER_LEVEL } = await vite.ssrLoadModule('/src/world/shore.ts');
+  const { shore } = new (await vite.ssrLoadModule('/src/world/land.ts')).Land();
+  const onIce = shapes.filter(([{ x, z }]) => shore.out(x, z) > -3).map(([spot, shape]) => [spot, rectOf(shape)]);
+  let closest = Infinity;
+  for (let time = 0; time < 10 * 60; time += 0.5) {
+    const here = SKATERS.map((one) => ({ ...skate(one, time), model: one.model, y: one.y }));
+    for (const [n, one] of here.entries()) {
+      for (const other of here.slice(n + 1)) closest = Math.min(closest, Math.hypot(one.x - other.x, one.z - other.z));
+      const where = `${one.model} at ${one.x.toFixed(1)}, ${one.z.toFixed(1)} after ${time} s`;
+      const [cx, cz, wide, deep] = ICE[0]; // the rink
+      if (one.y === WATER_LEVEL ? shore.out(one.x, one.z) < 1.2 : Math.abs(one.x - cx) > wide || Math.abs(one.z - cz) > deep) problems.push(`${where} skates off the ice`);
+      for (const [spot, [x0, x1, z0, z1]] of onIce) if (one.x > x0 - 0.5 && one.x < x1 + 0.5 && one.z > z0 - 0.5 && one.z < z1 + 0.5) problems.push(`${where} skates into ${name(spot)}`);
+    }
+  }
+  if (closest < 0.8) problems.push(`two skaters come within ${closest.toFixed(2)} m of each other`);
+
+  // 7. Half an hour with as many cars and people as there can be (Quality: High).
   if (!process.argv.includes('--plan')) {
   const { Traffic } = await vite.ssrLoadModule('/src/world/traffic.ts');
   const { Walkers } = await vite.ssrLoadModule('/src/world/walkers.ts');
   const { PLOUGHS } = await vite.ssrLoadModule('/src/world/life.ts');
   const { maxCars, maxPeople } = (await vite.ssrLoadModule('/src/config/quality.ts')).QUALITY_PRESETS.high;
   const traffic = new Traffic(PLOUGHS, maxCars - PLOUGHS);
-  const walkers = new Walkers(traffic, maxPeople - people.length);
+  const walkers = new Walkers(traffic, maxPeople - people.length - SKATERS.length);
   const STEP = 0.1;
   const stands = new Map(); // for how long already
   const longest = { car: 0, person: 0 };
@@ -271,7 +290,7 @@ try {
       }
     }
   }
-  if (traffic.cars.length !== maxCars || walkers.people.length !== maxPeople - people.length) problems.push(`only ${traffic.cars.length} cars and ${walkers.people.length} people are on their way`);
+  if (traffic.cars.length !== maxCars || walkers.people.length !== maxPeople - people.length - SKATERS.length) problems.push(`only ${traffic.cars.length} cars and ${walkers.people.length} people are on their way`);
   if (longest.car > 150) problems.push(`a car stands for ${longest.car.toFixed(0)} s`);
   if (longest.person > 90) problems.push(`somebody stands for ${longest.person.toFixed(0)} s`);
   console.log(`${traffic.cars.length} cars and ploughs and ${walkers.people.length} people on their way for half an hour; the longest waits: ${longest.car.toFixed(0)} s and ${longest.person.toFixed(0)} s`);
@@ -281,7 +300,7 @@ try {
   const kinds = (list, key) => new Set(list.map(key)).size;
   console.log(`${BLOCKS.length} blocks, ${CROSSINGS.length} crossings (${CROSSINGS.filter(({ kind }) => kind === 'lights').length} with traffic lights), ${(segments.reduce((sum, [ax, az, bx, bz]) => sum + bx - ax + bz - az, 0) / 1000).toFixed(1)} km of streets`);
   console.log(`${buildings.length} buildings: ${kinds(buildings, ({ model }) => model)} models in ${kinds(buildings, ({ model, paint = 0, flip }) => `${model} ${paint} ${flip}`)} looks; the nearest of the same model are ${nearest.toFixed(0)} m apart, of the same look ${likest.toFixed(0)} m`);
-  console.log(`${count2(/^trees/)} trees and shrubs, ${count2(/streetlight|festoon_post/)} lamps, ${count2(/^vehicles/)} parked cars, ${people.length} people standing, ${streets.length} street pieces and things, ${all.length} in all`);
+  console.log(`${count2(/^trees/)} trees and shrubs, ${count2(/streetlight|festoon_post/)} lamps, ${count2(/^vehicles/)} parked cars, ${people.length} people standing and ${SKATERS.length} skating, ${streets.length} street pieces and things, ${all.length} in all`);
   if (flag('--map')) {
     writeFileSync(flag('--map'), JSON.stringify({
       buildings: buildings.map((spot, i) => ({ id: spot.model, box: corners(spot), lot: prints[i], turn: spot.turn })),

@@ -16,7 +16,7 @@ export const LANDMARKS = emptyPlot();
 const { buildings, things, people, yards, paths, drives, rounds } = LANDMARKS;
 /** Parts of these blocks where houses with gardens stand, as anywhere (yards.ts). */
 export const GARDENS: Ground[] = [];
-/** Where people skate: x, z, how far it is to the sides and to the front, and how high the ice is. */
+/** Where people skate (skaters.ts): x, z, how far it is to the sides and to the front, and how high the ice is. The rink first. */
 export const ICE: (readonly [x: number, z: number, wide: number, deep: number, y: number])[] = [];
 
 type Place = readonly [t: number, inn: number];
@@ -295,7 +295,7 @@ function lakeside(): void {
     ...([[-392, 263, 40], [-408.6, 247, 110], [-376.4, 277.6, 200], [-281, 249.4, -60]] as const).map(([x, z, turn], n) => ({ model: 'lake/ice_hut', x, z, turn, y: WATER_LEVEL, paint: n })),
     ...([[-388.6, 260.6], [-405.4, 244.6], [-373.4, 274.6]] as const).map(([x, z]) => ({ model: 'lake/lantern_post', x, z, turn: 45, y: WATER_LEVEL })),
   );
-  ICE.push([-312, 232, 38, 20, WATER_LEVEL], [-366, 232, 26, 22, WATER_LEVEL]);
+  ICE.push([-312, 232, 36, 19, WATER_LEVEL], [-374, 231, 19, 21, WATER_LEVEL]);
   const by = (x: number, z: number, turn: number, who: string, y?: number): Spot => ({ model: `people/${who}`, x, z, turn, ...(y === undefined ? {} : { y }) });
   people.push(
     by(-308.8, 181.3, 180, 'person_red_coat'), by(-310.4, 181.4, 170, 'kid_teal'), by(-321.4, 183.4, 160, 'person_mustard'), by(-338, 207.6, 10, 'person_grey', 0.16), by(-339, 206.2, -30, 'kid_coral', 0.16),

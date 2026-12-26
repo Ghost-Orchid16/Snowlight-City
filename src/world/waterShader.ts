@@ -4,7 +4,7 @@
  * which way the water runs there.
  *
  * - Ice: clear and dark, milky in places, with long cracks that go down into it, the arcs that skates have
- *   cut, and snow that the wind has left on it in drifts.
+ *   cut, and snow that the wind has left on it in drifts: a lot of it where nobody skates.
  * - Open water: dark, with ripples that run with the river. They bend what is mirrored in it, and draw the
  *   lamps out into long broken streaks. Slush drifts along, more of it beside the ice.
  * It needs the snow of snow.ts, `cityTime` of lamps.ts, nightSky() of night.ts and the mirror of mirror.ts.
@@ -16,7 +16,7 @@ const DRIFT = 4;
 
 export const WATER_PARS = /* glsl */ `
 #define SHINY // lamps glint in it on every quality level
-uniform sampler2D waterChart; // red, green: the flow in metres a second; blue: metres from the shore; alpha: a pond
+uniform sampler2D waterChart; // red, green: the flow in metres a second; blue: metres from the shore; alpha: 0 a river, 0.6 to 1 a pond, 1 where people skate
 uniform vec4 waterRect; // the chart's corner (x, z), and one over its size
 uniform sampler2D waterRipples;
 uniform float waterRuns; // 0: the flow map is left out
@@ -99,21 +99,27 @@ vec2 surfClimb = vec2( 0.0 );
   vec2 at = vSurfWorld.xz, dx = dFdx( at ), dy = dFdy( at );
   float px = max( length( dx ), length( dy ) );
   vec4 shore = textureLod( waterChart, ( at - waterRect.xy ) * waterRect.zw, 0.0 );
-  bool pond = shore.a > 0.5;
+  bool pond = shore.a > 0.3;
+  float wild = pond ? clamp( 2.5 - 2.5 * shore.a, 0.0, 1.0 ) : 0.0; // nobody skates here
   shore.rg *= waterRuns;
   float far = shore.b;
+  float shut = pond ? 0.0 : smoothstep( 470.0, 690.0, abs( at.x ) ); // far from the town the river is frozen over, and then under snow
+  float shelf = 1.2; // metres of ice along its banks: some more of it where it is wide
+  #if CITY > 0
+    shelf = 5.0 + 9.0 * ( surfNoise( vec2( at.x / 23.0, 3.7 * step( 136.4, at.y ) ) ) - 0.4 ) + 60.0 * shut;
+  #endif
   // Snow and ice have soft outlines: nothing in them is smaller than a hand (or a finger, in mid).
   float hand = surfWider( dx, dy, 0.2, 1.0 ), finger = surfWider( dx, dy, 0.06, 1.0 );
   vec4 big = textureGrad( surfSheet, at / 7.0, dx * hand / 7.0, dy * hand / 7.0 ) - 0.5;
   vec4 mid = textureGrad( surfSheet, at.yx / 1.9, dx.yx * finger / 1.9, dy.yx * finger / 1.9 ) - 0.5;
   // Metres from the edge of the ice; below 0 is open water. A pond has none. A river's ice ends in broken
   // plates: whole ones belong to it or not, and water shows between the last of them.
-  float edge = pond ? 9.0 : 1.2 + 2.3 * big.r + 0.3 * mid.r - far;
+  float edge = pond ? 9.0 : shelf + 2.3 * big.r + 0.3 * mid.r - far;
   float lip = 0.0; // the wet blue rim of a plate
   waterOpen = edge > 0.0 ? 0.0 : 1.0;
   if ( abs( edge ) < 1.5 ) {
     vec3 plate = icePlates( at + 0.16 * vec2( mid.r, mid.b ), 0.62 );
-    float reach = 1.2 + 2.3 * ( textureLod( surfSheet, plate.yz / 7.0, 1.0 ).r - 0.5 ) - textureLod( waterChart, ( plate.yz - waterRect.xy ) * waterRect.zw, 0.0 ).b;
+    float reach = shelf + 2.3 * ( textureLod( surfSheet, plate.yz / 7.0, 1.0 ).r - 0.5 ) - textureLod( waterChart, ( plate.yz - waterRect.xy ) * waterRect.zw, 0.0 ).b;
     float loose = 1.0 - smoothstep( 0.05, 0.75, reach );
     float in_ = plate.x - 0.055 * loose;
     float whole = reach > 0.0 ? mix( 1.0, smoothstep( - 0.6 * px - 0.003, 0.6 * px + 0.003, in_ ), smoothstep( 0.0, 0.12, loose ) ) : 0.0;
@@ -127,11 +133,16 @@ vec2 surfClimb = vec2( 0.0 );
     vec3 eye = normalize( cameraPosition - vSurfWorld );
     vec2 lean = - 0.75 * eye.xz / max( eye.y, 0.3 );
     // The snow on it: along the banks, and in drifts that the wind has drawn out.
-    vec4 blown = textureGrad( surfSheet, vec2( 0.12 * at.x + 0.044 * at.y, 0.052 * at.y - 0.032 * at.x ) + 0.17, 0.12 * dx * hand, 0.12 * dy * hand ) - 0.5;
+    // No two of them are alike: every few metres the sheet jumps to another part of itself.
+    float lot = 9.0 * textureLod( surfSheet, at / 131.0, 5.0 ).r, part = floor( lot );
+    vec2 along = vec2( 0.12 * at.x + 0.044 * at.y, 0.052 * at.y - 0.032 * at.x ) + 0.17 + part * vec2( 0.37, 0.61 );
+    vec4 blown = mix( textureGrad( surfSheet, along, 0.12 * dx * hand, 0.12 * dy * hand ), textureGrad( surfSheet, along + vec2( 0.37, 0.61 ), 0.12 * dx * hand, 0.12 * dy * hand ), smoothstep( 0.15, 0.85, lot - part ) ) - 0.5;
+    vec2 field = vec2( 0.94 * at.x + 0.34 * at.y, 0.94 * at.y - 0.34 * at.x ) / vec2( 41.0, 17.0 );
+    float thick = wild * ( 0.9 * surfNoise( field ) + 0.5 * surfNoise( 2.7 * field + 7.3 ) - 0.58 ); // here more, there less
     float bank = pond ? 1.0 - smoothstep( 0.1, 1.5, far + 2.6 * big.r + 0.8 * mid.r ) : 1.0 - 0.9 * smoothstep( 0.1, 0.34, blown.r + 0.5 * mid.r );
-    float drifts = smoothstep( 0.1, 0.3, blown.r + 0.45 * big.g + 0.25 * mid.r ) * ( pond ? 1.0 - 0.7 * smoothstep( 1.4, 2.8, far ) : 1.0 );
+    float drifts = smoothstep( 0.1, 0.3, blown.r + thick + 0.45 * big.g + 0.25 * mid.r ) * ( pond ? 1.0 - 0.7 * ( 1.0 - wild ) * smoothstep( 1.4, 2.8, far ) : 1.0 );
     float deep = clamp( max( bank, drifts ) + 0.12 * mid.g * ( bank + drifts ), 0.0, 1.0 );
-    float cover = smoothstep( 0.2, 0.52, deep );
+    float cover = max( smoothstep( 0.2, 0.52, deep ), smoothstep( 0.4, 0.9, shut + 0.4 * big.r ) );
     float dust = smoothstep( 0.0, 0.42, deep + 0.4 * mid.b ); // thin snow that the ice shows through
 
     // The ice: two layers of milk in it, the lower one shifted by the view.
@@ -140,7 +151,8 @@ vec2 surfClimb = vec2( 0.0 );
     vec3 ice = mix( vec3( 0.008, 0.026, 0.042 ), vec3( 0.075, 0.15, 0.2 ), milk );
     vec2 cracks = iceCracks( at, lean, px );
     ice += vec3( 0.13, 0.2, 0.25 ) * cracks.y * ( 0.35 + 0.4 * milk );
-    float cuts = pond ? iceSkates( at, px ) * smoothstep( 0.6, 1.6, far ) : 0.0;
+    if ( far > 12.0 ) cracks.x = max( cracks.x, iceCracks( at / 9.0, lean, px / 9.0 ).x ); // a wide lake has great ones too
+    float cuts = pond ? ( 1.0 - wild ) * iceSkates( at, px ) * smoothstep( 0.6, 1.6, far ) : 0.0;
     float white = max( cracks.x, 0.85 * cuts );
     ice = mix( ice, vec3( 0.55, 0.66, 0.74 ), 0.9 * white );
     ice = mix( ice, snowColour * vec3( 0.42, 0.5, 0.58 ), 0.55 * dust );
