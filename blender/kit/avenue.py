@@ -32,6 +32,9 @@ def _line(k, x0, x1, y0, y1, colour):
 
 def _lines(k, x0, x1):
     """The double yellow line in the middle, and the white ones that part the lanes from the parked cars."""
+    if shapes.COARSE == 2:
+        k.put(shapes.quad((x0, -0.12, ROAD + 0.004), (x1, -0.12, ROAD + 0.004), (x1, 0.12, ROAD + 0.004), (x0, 0.12, ROAD + 0.004)), "road_line_yellow", keep=True)
+        return
     for y in (-0.12, 0.12):
         _line(k, x0, x1, y - 0.055, y + 0.055, "road_line_yellow")
     for y in (-LANE, LANE):
@@ -95,7 +98,7 @@ def avenue_bend(spec, palette):
         return at, turn + 2.0 * run
 
     along, whole = lay(outer)
-    steps = 8 if shapes.COARSE else 22
+    steps = (22, 8, 5)[shapes.COARSE]
     flat_up = lambda z: ((0.0, 0.0, z), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
 
     def strip(near, far, z, n=steps):
@@ -124,6 +127,10 @@ def avenue_bend(spec, palette):
     for i in range(steps):
         back.add_face([rows[i + 1][0], rows[i][0], rows[i][1], rows[i + 1][1]], [outward[i + 1], outward[i], outward[i], outward[i + 1]])
     k.put(back, "concrete")
+    if shapes.COARSE == 2:
+        k.put(strip(0.15, PAVED, 0.0), "concrete_light")
+        bank(k, 0.0, whole, 0.05, 0.85, 0.27, heap, A.seed, lay=along)
+        return A.finish()
     k.snow(strip(0.15, PAVED, -0.012))
     count = int(round(whole / (0.8 * FLAG)))
     for i in range(count):

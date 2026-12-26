@@ -167,8 +167,10 @@ def write_glb(path, meshes, palette, materials, markers=()):
     stats = []
     node_of = {}
     for mesh in meshes:
-        writer.gltf["meshes"].append({"name": mesh.name, "primitives": _primitives(writer, mesh, material_index)})
-        node = {"name": mesh.name, "mesh": len(writer.gltf["meshes"]) - 1}
+        node = {"name": mesh.name}
+        if mesh.triangles:  # a small thing may have nothing left in its lightest version
+            writer.gltf["meshes"].append({"name": mesh.name, "primitives": _primitives(writer, mesh, material_index)})
+            node["mesh"] = len(writer.gltf["meshes"]) - 1
         if mesh.extras:
             node["extras"] = mesh.extras
         writer.gltf["nodes"].append(node)

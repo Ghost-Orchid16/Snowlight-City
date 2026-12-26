@@ -114,6 +114,8 @@ class Building:
         prof = [(u * scale, v * scale) for u, v in PROFILES[profile]]
         height = max(v for _, v in prof)
         depth = max(u for u, _ in prof)
+        if shapes.COARSE == 2:
+            prof, brackets, dentils = [(0.0, 0.0), (depth, 0.0), (depth, height), (0.0, height)], 0.0, False
         x0, x1, y0, y1 = block.x0, block.x1, block.y0, block.y1
         corners = {"front": ((x0, y0), (x1, y0)), "right": ((x1, y0), (x1, y1)), "back": ((x1, y1), (x0, y1)), "left": ((x0, y1), (x0, y0))}
         outs = {"front": (0.0, -1.0, 0.0), "right": (1.0, 0.0, 0.0), "back": (0.0, 1.0, 0.0), "left": (-1.0, 0.0, 0.0)}

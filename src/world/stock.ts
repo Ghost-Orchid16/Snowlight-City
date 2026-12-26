@@ -250,6 +250,8 @@ class Layer extends Mesh {
 const CELL = 40;
 /** Metres by which the borders between two looks are apart, so that nothing flickers between them. */
 const SLACK = 4;
+/** Shadows are soft: lighter versions throw them already from this share of the distance on. */
+const SHADOW_SHARE = 0.6;
 
 const seen = new Matrix4();
 const frustum = new Frustum();
@@ -266,6 +268,8 @@ export class Stock {
   private readonly kindOf: Uint16Array;
   private readonly mirrored: Uint8Array;
   private readonly looks: Int8Array;
+  /** The looks in which their shadows are drawn. */
+  private readonly shades: Int8Array;
   /** x, y, z and radius of a ball round each copy. */
   private readonly balls: Float32Array;
   private readonly around: readonly Sphere[];
@@ -292,6 +296,7 @@ export class Stock {
     this.kindOf = Uint16Array.from(copies, ({ kind }) => numberOf.get(kind)!);
     this.mirrored = Uint8Array.from(copies, ({ matrix }) => Number(matrix.determinant() < 0));
     this.looks = new Int8Array(copies.length).fill(0);
+    this.shades = new Int8Array(copies.length).fill(0);
     this.around = this.kinds.map(({ looks }) => {
       const own = new Sphere(new Vector3(), 0);
       let first = true;
@@ -418,33 +423,37 @@ export class Stock {
   /** Show a copy or not. */
   show(index: number, on: boolean): void {
     if (on === this.looks[index]! >= 0) return;
-    this.looks[index] = on ? 0 : HIDDEN;
+    this.looks[index] = this.shades[index] = on ? 0 : HIDDEN;
     this.version += 1;
   }
 
   /** Choose how fine everything is drawn for an eye at a place. `share`: less than 1 to go over to lighter versions sooner. */
   look(eye: Vector3, share = 1): void {
-    const { kinds, kindOf, looks, balls } = this;
+    const { kinds, kindOf, looks, shades, balls } = this;
     let news = false;
+    const choose = (into: Int8Array, i: number, far: number, reach: Kind['reach']): void => {
+      const had = into[i]!;
+      let next = 0;
+      while (next < GONE && far > reach[next]! * share + (had > next ? -0.5 : 0.5) * SLACK) next += 1;
+      if (next === had) return;
+      into[i] = next;
+      news = true;
+    };
     for (let i = 0; i < looks.length; i += 1) {
-      const had = looks[i]!;
-      if (had === HIDDEN) continue;
+      if (looks[i] === HIDDEN) continue;
       const { reach } = kinds[kindOf[i]!]!;
       const [x, y, z] = [balls[4 * i]! - eye.x, balls[4 * i + 1]! - eye.y, balls[4 * i + 2]! - eye.z];
       const far = Math.sqrt(x * x + y * y + z * z);
-      let next = 0;
-      while (next < GONE && far > reach[next]! * share + (had > next ? -0.5 : 0.5) * SLACK) next += 1;
-      if (next === had) continue;
-      looks[i] = next;
-      news = true;
+      choose(looks, i, far, reach);
+      choose(shades, i, far / SHADOW_SHARE, reach);
     }
     if (news) this.version += 1;
   }
 
   /** The slot in which a copy is drawn, or -1. What is not in memory (yet) is drawn in the next lighter version, or else the next finer one. */
-  private slot(index: number, least: number): number {
+  private slot(index: number, least: number, shadow: boolean): number {
     const k = this.kindOf[index]!;
-    const look = Math.max(this.looks[index]!, least);
+    const look = Math.max((shadow ? this.shades : this.looks)[index]!, least);
     if (look === GONE) return -1;
     const base = 6 * k + this.mirrored[index]!;
     for (let n = look; n < 3; n += 1) if (this.shelfOf[base + 2 * n]! >= 0) return base + 2 * n;
@@ -503,7 +512,7 @@ export class Stock {
         if (this.looks[i] === HIDDEN) continue;
         const [x, y, z, r] = [balls[4 * i]!, balls[4 * i + 1]!, balls[4 * i + 2]!, balls[4 * i + 3]!];
         for (const { normal, constant } of planes) if (normal.x * x + normal.y * y + normal.z * z + constant < -r) continue copies;
-        const slot = this.slot(i, least);
+        const slot = this.slot(i, least, shadow);
         if (slot < 0 || (shadow && kinds[this.kindOf[i]!]!.flat)) continue;
         if (tally[slot]! === 0) found.push(slot);
         tally[slot]! += 1;

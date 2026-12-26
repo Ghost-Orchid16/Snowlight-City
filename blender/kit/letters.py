@@ -4,6 +4,7 @@ Letters stand on a sign board in facade-local space (x along the wall, z up, out
 Pixels are merged into rectangles, so a word stays cheap: about 50 triangles a letter.
 """
 
+from . import shapes
 from .shapes import box_between as cube
 
 # 5 columns x 7 rows, top row first; '#' = filled.
@@ -86,13 +87,18 @@ def text_pieces(text, x_centre, z_base, height, depth=0.04, y_face=0.0, back=Fal
     """Pieces for `text` centred on x_centre, letters `height` tall standing out `depth` from y_face.
     back: also draw their backs, for letters that stand free instead of on a board."""
     pixel = height / 7.0
-    x = x_centre - text_width(text, height) / 2.0
+    wide, y = text_width(text, height), y_face - depth
+    x = x_centre - wide / 2.0
+    if shapes.COARSE == 2 and height < 1.0:  # too small to read: a streak that is as light or dark as the word
+        low, high = z_base + 0.28 * height, z_base + 0.72 * height
+        return [shapes.quad((x, y, low), (x + wide, y, low), (x + wide, y, high), (x, y, high))]
     pieces = []
     for ch in text.upper():
         rows = GLYPHS.get(ch, GLYPHS[" "])
         for r0, r1, c0, c1 in _rectangles(rows):
             lo = (x + c0 * pixel, y_face - depth, z_base + (6 - r1) * pixel)
             hi = (x + (c1 + 1) * pixel, y_face, z_base + (7 - r0) * pixel)
-            pieces.append(cube(lo, hi, 0.0, () if back else ("+y",)))
+            sides = () if back else ("+y",)
+            pieces.append(cube(lo, hi, 0.0, sides if shapes.COARSE != 2 else sides + ("-x", "+x", "-z", "+z")))
         x += ADVANCE * pixel
     return pieces

@@ -28,7 +28,9 @@ BUILDING_FAMILIES = ("rowhouses", "houses", "shops", "civic", "towers", "apartme
 BUDGETS = {"rowhouses": 13000, "houses": 16000, "shops": 14000, "civic": 20000, "towers": 20000, "apartments": 26000,
            "street": 4000, "people": 4500, "trees": 21000, "trees_far": 1500, "water": 2000, "vehicles": 6000,
            "rowhouses_far": 3700, "houses_far": 6000, "shops_far": 4400, "civic_far": 5400, "towers_far": 6800, "apartments_far": 11000,
-           "street_far": 1900, "people_far": 1200, "vehicles_far": 1900}
+           "street_far": 1900, "people_far": 1200, "vehicles_far": 1900,
+           "rowhouses_least": 400, "houses_least": 320, "shops_least": 340, "civic_least": 1100, "towers_least": 1500, "apartments_least": 850,
+           "street_least": 130, "people_least": 60, "vehicles_least": 400, "trees_least": 280}
 DEEPEST = {"water": -1.65}  # the quay wall goes down into the river; nothing else reaches below -0.31
 
 

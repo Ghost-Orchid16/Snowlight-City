@@ -6,23 +6,29 @@
  *   small picture of veil.ts. A pixel on it follows its line of sight through the body, as far as the first
  *   solid thing, and adds up the light that it meets on the way. So no glow shines through a wall, and a
  *   post in front of it stays dark.
- * - All lamps are one draw call, and all windows another.
+ * - All lamps are one draw call, and all windows another. Only those in view are in it: the city is parted
+ *   into squares, and the lists are filled anew when others come into view.
  */
 import {
   BackSide,
   BoxGeometry,
   CustomBlending,
+  Frustum,
   IcosahedronGeometry,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   MathUtils,
+  Matrix4,
   Mesh,
   OneFactor,
   Scene,
   ShaderMaterial,
+  Sphere,
+  Vector3,
   ZeroFactor,
   type BufferGeometry,
   type IUniform,
+  type PerspectiveCamera,
 } from 'three';
 import { CITY_PARS, type Lamp } from './lamps';
 
@@ -31,6 +37,10 @@ const THICK = 0.0046;
 /** A shaft goes down by so much for every metre out, and gets so much wider on every side. */
 const FALL = 0.5;
 const SPREAD = 0.16;
+/** Metres: shafts are too small to be seen from further away than this. */
+const SHAFTS_END = 300;
+/** Metres: the side of a square whose lights are looked at as one. */
+const CELL = 40;
 
 /** The line of sight of a texel of the veil, in the city's space. */
 const SIGHT = /* glsl */ `
@@ -108,7 +118,8 @@ const SHAFT_VERTEX = /* glsl */ `
   vec3 n = vec3( beamWay.x, 0.0, beamWay.y ), u = vec3( n.z, 0.0, - n.x );
   float ahead = ( position.z + 0.5 ) * beamWay.w;
   vec2 rim = 2.0 * position.xy * ( vec2( beamAt.w, beamWay.z ) + ${SPREAD.toFixed(2)} * beamWay.w );
-  vec3 place = beamAt.xyz + u * rim.x + vec3( 0.0, rim.y - ${FALL.toFixed(2)} * ahead, 0.0 ) + n * ahead;`;
+  vec3 place = beamAt.xyz + u * rim.x + vec3( 0.0, rim.y - ${FALL.toFixed(2)} * ahead, 0.0 ) + n * ahead;
+  vLight *= 1.0 - smoothstep( ${(0.7 * SHAFTS_END).toFixed(1)}, ${SHAFTS_END.toFixed(1)}, distance( beamAt.xyz, cameraPosition ) );`;
 
 const SHAFT = (depth: string, night: string): string => /* glsl */ `
 precision highp float;
@@ -141,13 +152,62 @@ void main() {
   gl_FragColor = vec4( vLight * ( sum * part ), 0.0 );
 }`;
 
-function instances(body: BufferGeometry, count: number, parts: Readonly<Record<string, readonly number[]>>): InstancedBufferGeometry {
-  const geometry = new InstancedBufferGeometry();
-  geometry.setIndex(body.getIndex());
-  geometry.setAttribute('position', body.getAttribute('position'));
-  for (const [name, data] of Object.entries(parts)) geometry.setAttribute(name, new InstancedBufferAttribute(new Float32Array(data), 4));
-  geometry.instanceCount = count;
-  return geometry;
+const PARTS = ['beamAt', 'beamLight', 'beamWay'] as const;
+const seen = new Matrix4();
+const frustum = new Frustum();
+
+/** Many copies of a body, of which those in view are drawn. */
+class Bodies extends Mesh<InstancedBufferGeometry, ShaderMaterial> {
+  private readonly cells = new Map<string, { readonly ball: Sphere; readonly rows: number[]; on: boolean }>();
+
+  /** `rows`: three times four numbers for each copy, that go to its PARTS. */
+  constructor(body: BufferGeometry, material: ShaderMaterial, private readonly rows: readonly (readonly number[])[], private readonly end = Infinity) {
+    const geometry = new InstancedBufferGeometry();
+    geometry.setIndex(body.getIndex());
+    geometry.setAttribute('position', body.getAttribute('position'));
+    for (const name of PARTS) geometry.setAttribute(name, new InstancedBufferAttribute(new Float32Array(4 * rows.length), 4));
+    geometry.instanceCount = 0;
+    super(geometry, material);
+    this.name = material.name;
+    this.frustumCulled = false;
+    rows.forEach(([x, y, z], n) => {
+      const key = `${Math.floor(x! / CELL)},${Math.floor(z! / CELL)}`;
+      const cell = this.cells.get(key) ?? { ball: new Sphere(new Vector3(), -1), rows: [], on: false };
+      this.cells.set(key, cell);
+      cell.ball.expandByPoint(new Vector3(x, y, z));
+      cell.rows.push(n);
+    });
+    for (const { ball } of this.cells.values()) ball.radius += 6; // as far as a light shows
+  }
+
+  /** Choose what is in view of a camera, before drawing. */
+  look(eye: PerspectiveCamera): void {
+    frustum.setFromProjectionMatrix(seen.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse));
+    let news = false;
+    for (const cell of this.cells.values()) {
+      const on = frustum.intersectsSphere(cell.ball) && cell.ball.distanceToPoint(eye.position) < this.end;
+      news ||= on !== cell.on;
+      cell.on = on;
+    }
+    if (!news) return;
+    const parts = PARTS.map((name) => this.geometry.getAttribute(name) as InstancedBufferAttribute);
+    let at = 0;
+    for (const { on, rows } of this.cells.values()) {
+      if (!on) continue;
+      for (const n of rows) {
+        const row = this.rows[n]!;
+        for (let k = 0; k < 12; k += 1) parts[k >> 2]!.array[4 * at + (k & 3)] = row[k]!;
+        at += 1;
+      }
+    }
+    for (const part of parts) {
+      part.clearUpdateRanges();
+      part.addUpdateRange(0, 4 * at);
+      part.needsUpdate = true;
+    }
+    this.geometry.instanceCount = at;
+    this.visible = at > 0;
+  }
 }
 
 /** How far a window's shaft shows, in metres. */
@@ -156,14 +216,13 @@ const throwOf = ({ kind, colour, tall }: Lamp): number =>
 
 export class Beams {
   readonly scene = new Scene();
-  private readonly materials: ShaderMaterial[];
+  private readonly bodies: readonly Bodies[];
 
   /** `pars`: GLSL that reads the depth and the night (occlusion.ts, night.ts), and `uniforms` for it and for the veil. */
   constructor(lamps: readonly Lamp[], pars: { depth: string; night: string }, uniforms: Record<string, IUniform>) {
     const bells = lamps.filter(({ half }) => half === 0);
     const shafts = lamps.filter(({ half, tall }) => half > 0 && tall > 0);
-    const light = (some: readonly Lamp[], share: (lamp: Lamp) => number): number[] =>
-      some.flatMap((lamp) => lamp.own.toArray().map((c) => c * share(lamp)).concat(lamp.turn));
+    const light = ({ own, turn }: Lamp, share: number): number[] => [own.r * share, own.g * share, own.b * share, turn];
     const material = (name: string, vertex: string, fragmentShader: string): ShaderMaterial =>
       new ShaderMaterial({
         name,
@@ -181,38 +240,35 @@ export class Beams {
         blendSrcAlpha: ZeroFactor,
         blendDstAlpha: OneFactor,
       });
-    this.materials = [material('LampBells', BELL_VERTEX, BELL(pars.depth, pars.night)), material('WindowShafts', SHAFT_VERTEX, SHAFT(pars.depth, pars.night))];
-
     const ball = new IcosahedronGeometry(1.12, 1); // its faces, too, are outside the ball that the glow fills
-    const bell = instances(ball, bells.length, {
-      beamAt: bells.flatMap(({ at, reach }) => [at.x, at.y, at.z, MathUtils.clamp(0.55 * reach, 1.4, 5.4)]),
-      beamLight: light(bells, ({ kind }) => (kind === 'bulbs' ? 1.9 : 1)),
-      beamWay: bells.flatMap(({ kind, way, reach }) => (way.y < -0.5 ? [0, -1, 0, 1] : [0, -1, 0, kind === 'bulbs' ? 0 : MathUtils.clamp((reach - 4) / 5, 0.3, 0.92)])),
-    });
-    const shaft = instances(new BoxGeometry(1, 1, 1), shafts.length, {
-      beamAt: shafts.flatMap(({ at, half }) => [at.x, at.y, at.z, half]),
-      beamLight: light(shafts, () => 1.35),
-      beamWay: shafts.flatMap((lamp) => [lamp.way.x, lamp.way.z, lamp.tall, throwOf(lamp)]),
-    });
-    [bell, shaft].forEach((geometry, n) => {
-      if (!geometry.instanceCount) return;
-      const mesh = new Mesh(geometry, this.materials[n]);
-      mesh.name = this.materials[n]!.name;
-      mesh.frustumCulled = false;
-      this.scene.add(mesh);
-    });
+    this.bodies = [
+      new Bodies(ball, material('LampBells', BELL_VERTEX, BELL(pars.depth, pars.night)), bells.map((lamp) => {
+        const { at, kind, way, reach } = lamp;
+        const cone = way.y < -0.5 ? 1 : kind === 'bulbs' ? 0 : MathUtils.clamp((reach - 4) / 5, 0.3, 0.92);
+        return [at.x, at.y, at.z, MathUtils.clamp(0.55 * reach, 1.4, 5.4), ...light(lamp, kind === 'bulbs' ? 1.9 : 1), 0, -1, 0, cone];
+      })),
+      new Bodies(new BoxGeometry(1, 1, 1), material('WindowShafts', SHAFT_VERTEX, SHAFT(pars.depth, pars.night)), shafts.map((lamp) => {
+        const { at, half, way, tall } = lamp;
+        return [at.x, at.y, at.z, half, ...light(lamp, 1.35), way.x, way.z, tall, throwOf(lamp)];
+      }), SHAFTS_END),
+    ];
+    this.scene.add(...this.bodies);
+  }
+
+  /** Before drawing: choose the lights in view of a camera. */
+  look(eye: PerspectiveCamera): void {
+    for (const body of this.bodies) body.look(eye);
   }
 
   /** As in veil.ts: a texel for so many pixels each way, and looks along a line of sight. */
   setLevel(step: number, looks: number): void {
-    for (const material of this.materials) {
+    for (const { material } of this.bodies) {
       Object.assign(material.defines, { STEP: Math.max(1, step), LOOKS: looks });
       material.needsUpdate = true;
     }
   }
 
   dispose(): void {
-    this.scene.traverse((object) => (object as Mesh).geometry?.dispose());
-    for (const material of this.materials) material.dispose();
+    for (const { geometry, material } of this.bodies) for (const thing of [geometry, material]) thing.dispose();
   }
 }

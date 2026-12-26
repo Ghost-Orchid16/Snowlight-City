@@ -60,10 +60,23 @@ class Figure:
             self.b.add(piece)
 
     def build(self):
+        if shapes.COARSE == 2:
+            self.least()
+            return
         self.legs()
         self.body()
         self.head()
         self.arms()
+
+    def least(self):
+        """Seen from above a whole district: a coat, a head with a hat, arms and legs."""
+        self.add(shapes.lathe([(0.27, 0.48), (0.2, 1.3), (0.0, 1.45)], 5), self.c["coat"], 0)
+        self.add(shapes.lathe([(0.12, 1.42), (0.145, 1.66)], 4), self.c["skin"], 1)
+        self.add(shapes.lathe([(0.16, 1.66), (0.13, 1.8), (0.0, 1.88)], 4), self.c["hair"] if self.hat == "earmuffs" else self.c["hat"], 1)
+        for part_id, s in ((2, -1.0), (3, 1.0)):
+            self.add(shapes.tube([(s * 0.2, 0.0, 1.32), (s * 0.24, -0.06, 0.8)], 0.07, 3, (None, None)), self.c["coat"], part_id)
+        for part_id, s in ((4, -1.0), (5, 1.0)):
+            self.add(shapes.tube([(s * 0.09, 0.0, 0.9), (s * 0.09, -0.02, 0.0)], 0.09, 3, (None, None)), self.c["trousers"], part_id)
 
     def legs(self):
         for part_id, s in ((4, -1.0), (5, 1.0)):

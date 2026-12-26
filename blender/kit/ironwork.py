@@ -183,6 +183,8 @@ def streetlight_snowflake(spec, palette):
     k.put(shapes.tube([(0.0, 0.0, 2.55), (0.12, 0.0, 2.72), (0.32, 0.0, 2.88)], 0.014, segments=4), IRON)
     k.put(shapes.torus((x, 0.0, 2.88), 0.02, 0.006, segments=6, sides=3), IRON)
     _flake(k, (x, 0.0, z), size, spec.get("flake", "flake_star"), "bulb_ice")
+    if shapes.COARSE == 2:
+        return A.finish()
     reach = 58.0 / 128.0 * size
     for i in range(6):
         a = math.pi * i / 3.0
@@ -202,7 +204,7 @@ def snowflakes(A, L, h, sag=0.5):
     k.put(shapes.tube(wire, 0.01, segments=3, caps=(None, None)), IRON)
     for i in range(2 * n - 1):  # a bulb at every point of the wire and half way between
         x = -L / 2.0 + L * (i + 1) / (2.0 * n)
-        k.put(shapes.ellipsoid((x, 0.0, height(x) - 0.045), (0.024, 0.024, 0.038), 4, 3), "bulb_warm")
+        parts.bulb(k, x, 0.0, height(x) - 0.045, i, (0.024, 0.024, 0.038), "bulb_warm")
     count = int(L / 1.55)
     for i in range(count):
         x = L * ((i + 0.5) / count - 0.5) + 0.12 * (parts.rand(A.seed, i) - 0.5)

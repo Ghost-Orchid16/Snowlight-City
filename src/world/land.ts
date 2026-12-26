@@ -39,7 +39,7 @@ export const RIVER: River = {
   left: [[760, 330], [690, 262], [610, 208], [540, 180], [496, 168.6], [474, FAR_QUAY + 0.3], [466, FAR_QUAY], [380, FAR_QUAY], [280, FAR_QUAY], [180, FAR_QUAY], [80, FAR_QUAY], [-20, FAR_QUAY], [-120, FAR_QUAY], [-200, FAR_QUAY], [-238, FAR_QUAY], [-246, FAR_QUAY + 0.4], [-272, 166.5], [-306, 163], [-344, 165.5], [-384, 171], [-424, 176], [-462, 186], [-500, 204], [-546, 238], [-600, 292], [-660, 366]],
   right: [[800, 270], [720, 204], [636, 154], [560, 125], [504, 112.4], [476, QUAY + 0.3], [466, QUAY], [380, QUAY], [280, QUAY], [180, QUAY], [80, QUAY], [-20, QUAY], [-120, QUAY], [-220, QUAY], [-320, QUAY], [-420, QUAY], [-466, QUAY], [-478, QUAY + 0.4], [-512, 118], [-560, 140], [-620, 184], [-690, 256], [-760, 344]],
   speed: 0.55,
-  rocks: [[42, 127.5, 1.3], [-86, 147, 1], [-300, 128, 1.5], [-338, 150, 1.1], [232, 130.5, 0.9], [402, 143, 1.2]],
+  rocks: [[42, 136.9, 1.3], [-86, 149.6, 1], [-300, 122.9, 1.5], [-338, 150.3, 1.1], [232, 136, 0.9], [402, 122.2, 1.2]], // in line with the piers of the bridges: the floes drift past between them
 };
 /** All the water there is lies in here: x, z, width, depth. */
 export const WATER_FIELD: Vector4Tuple = [-640, -14, 1280, 324];
@@ -164,11 +164,23 @@ const REACH = [150, 330, Infinity] as const;
 /** All the ground that is not street, in pieces that are drawn as fine as they are near. */
 export function layCountry(land: Land, snow: Material): Stock {
   const kinds: Kind[] = [];
-  const height = (x: number, z: number): number => land.height(x, z);
   /** One piece, in steps of about `cell` metres where it is near, and of two and four times that further off. */
   const piece = (x0: number, x1: number, z0: number, z1: number, cell: number): void => {
+    // All three are made from the heights at the same places: to ask for one takes time.
+    const known = new Map<number, number>();
+    const height = (x: number, z: number): number => {
+      const key = 65536 * Math.round(64 * (x - x0) + 999) + Math.round(64 * (z - z0) + 999);
+      const had = known.get(key);
+      if (had !== undefined) return had;
+      const y = land.height(x, z);
+      known.set(key, y);
+      return y;
+    };
+    const steps = [x1 - x0, z1 - z0].map((long) => 4 * Math.max(1, Math.round(long / (4 * cell)))) as [number, number];
+    const [xs, zs] = [even(x0, x1 - x0, (x1 - x0) / steps[0]), even(z0, z1 - z0, (z1 - z0) / steps[1])];
     const looks = [1, 2, 4].map((times) => {
-      const geometry = layLand(even(x0, x1 - x0, times * cell), even(z0, z1 - z0, times * cell), 0.5 * cell, height, Math.min(1.5, 0.3 * times * cell));
+      const some = (all: readonly number[]): number[] => all.filter((_, n) => n % times === 0);
+      const geometry = layLand(some(xs), some(zs), [xs[1]! - xs[0]!, zs[1]! - zs[0]!], height, Math.min(1.5, 0.3 * times * cell));
       return geometry.getIndex()!.count ? new Mesh(geometry, snow) : null;
     });
     if (looks[0]) kinds.push({ looks, reach: REACH, flat: true });

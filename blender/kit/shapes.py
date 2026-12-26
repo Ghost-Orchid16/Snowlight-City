@@ -27,16 +27,19 @@ from .mesh import (
 )
 
 Z_UP = (0.0, 0.0, 1.0)
-COARSE = False  # whether shapes come out light, for seeing them from afar (coarse())
+COARSE = 0  # how light shapes come out, for seeing them from afar: 0 not at all, 1 light, 2 lightest (coarse())
 
 
 @contextmanager
-def coarse(smallest=(0.2, 0.03)):
-    """Everything built inside this block is for the far version of a model: no rounded edges, half the sides
-    on round things, larger cells in the snow, and nothing tiny (mesh.SMALLEST). The same code builds both
-    versions, so they always agree."""
+def coarse(smallest=(0.2, 0.03), level=1):
+    """Everything built inside this block is for a far version of a model. The same code builds all versions,
+    so they always agree.
+    level 1: no rounded edges, half the sides on round things, larger cells in the snow, and nothing tiny
+    (mesh.SMALLEST).
+    level 2, for whole districts seen at once: walls without holes, the glass lying flat on them, snow in single
+    sheets, and round things with as few sides as they can have."""
     global COARSE
-    before, COARSE = (COARSE, mesh.SMALLEST), True
+    before, COARSE = (COARSE, mesh.SMALLEST), level
     mesh.SMALLEST = smallest
     try:
         yield
@@ -48,11 +51,14 @@ def _slim(size, axis):
     """Whether a face of a box (the one across `axis`) is so narrow that nobody misses it from afar."""
     b, k = (size[i] for i in range(3) if i != axis)
     area, most = b * k, max(size[0] * size[1], size[1] * size[2], size[0] * size[2])
-    return min(b, k) < 0.045 and area < 0.5 * most or min(b, k) < 0.09 and area < 0.15 * most
+    slim = 0.045 if COARSE == 1 else 0.25
+    return min(b, k) < slim and area < 0.5 * most or min(b, k) < 2.0 * slim and area < 0.15 * most
 
 
 def fewer(count, least=5):
     """How many sides a round thing gets."""
+    if COARSE == 2:
+        return min(count, max(min(least, 4), int(round(0.3 * count))))
     return count if not COARSE or count <= least else max(least, int(round(0.5 * count)))
 
 
@@ -173,6 +179,8 @@ def wall(u0, u1, v0, v1, frame, holes=(), breaks_u=(), breaks_v=()):
     """
     origin, U, V = frame
     normal = v_norm(v_cross(U, V))
+    if COARSE == 2:
+        holes = breaks_u = breaks_v = ()
 
     def key(x):
         return round(float(x), 6)
@@ -218,6 +226,8 @@ def reveal(u0, u1, v0, v1, depth, frame, sides="lrtb"):
         return v_add(origin, v_add(v_scale(U, u), v_add(v_scale(V, v), v_scale(inward, d))))
 
     piece = Piece()
+    if COARSE == 2:  # there is no opening
+        return piece
     specs = {
         "l": ([(u0, v0), (u0, v1)], v_norm(U)),
         "r": ([(u1, v0), (u1, v1)], v_scale(v_norm(U), -1.0)),
@@ -576,6 +586,8 @@ def cone(base, radius, height, segments=8, cap="flat", smooth=True, phase=0.0):
 
 def tube(points, radius, segments=8, caps=("flat", "flat"), radii=None):
     """A round tube along a polyline (rails, scarf tails, limbs). radii: per point, optional."""
+    if COARSE == 2 and 2.0 * max(radii or [radius]) < mesh.SMALLEST[1]:  # thin, whichever way it runs
+        return Piece()
     segments = fewer(segments, 3)
     rings = []
     a = None
@@ -602,6 +614,8 @@ def tube(points, radius, segments=8, caps=("flat", "flat"), radii=None):
 
 def torus(center, major, minor, segments=16, sides=8, scale=(1.0, 1.0, 1.0), bump=None):
     """A ring in the XY plane (rotate the piece for other planes). bump(i, j) -> factor on minor."""
+    if COARSE == 2 and 2.0 * minor < mesh.SMALLEST[1]:
+        return Piece()
     segments, sides = fewer(segments, 6), fewer(sides, 3)
     rings = []
     for i in range(segments):
@@ -685,8 +699,10 @@ def snow_ridge(path, outs, back, front, thickness, droop=0.0, seed=1, noise=0.2,
         frames = _segment_frames(path, outs, ups)
     if step is None:  # finer on small ledges, coarser on long runs
         step = min(0.35, max(0.1, 2.2 * (back + front)))
-    if COARSE:
+    if COARSE == 1:
         step, sides = max(2.2, 5.0 * step), min(sides, 3)
+    elif COARSE == 2:  # one long wedge from corner to corner
+        step, sides = math.inf, 2
     # Sample positions along the path (with the segment index for the frame).
     samples = []
     total = 0.0
@@ -716,7 +732,7 @@ def snow_ridge(path, outs, back, front, thickness, droop=0.0, seed=1, noise=0.2,
             taper *= _smoothstep(-0.05 * taper_len, taper_len, s)
         if ends[1]:
             taper *= _smoothstep(-0.05 * taper_len, taper_len, total - s)
-        taper = 0.25 + 0.75 * taper
+        taper = 0.25 + 0.75 * taper if COARSE != 2 else 1.0
         local_t = thickness * (1.0 + noise * noise1(seed, s / 0.45)) * taper
         local_droop = droop * (0.75 + 0.5 * (0.5 + 0.5 * noise1(seed + 7, s / 0.6))) * taper
         width_scale = 0.75 + 0.25 * taper
@@ -766,6 +782,9 @@ def snow_field(x0, x1, y0, y1, z, thickness, cell=0.35, seed=3, noise=0.22, edge
     shape(x, y) -> factor shapes the blanket further (tyre ruts, shovelled paths). scale: size of the
     large drifts in metres. skip(x, y) -> True leaves out the cell centred there (under a building).
     """
+    if COARSE == 2:
+        high = z + 0.7 * thickness
+        return quad((x0, y0, high), (x1, y0, high), (x1, y1, high), (x0, y1, high))
     if COARSE:
         cell = 2.6 * cell
     edges = dict({"-x": "soft", "+x": "soft", "-y": "soft", "+y": "soft"}, **(edges or {}))
@@ -814,9 +833,14 @@ def snow_saddle(x0, x1, yc, z, length, pitch, thickness, cell=0.55, seed=3, nois
     runs along x at (yc, z); each slope is `length` long and falls at `pitch` degrees. The snow runs out
     to nothing at the eaves; at both ends of the ridge it lies `rim` deep against the bargeboards.
     crest: how far down each slope the rounding reaches."""
+    a = math.radians(pitch)
+    if COARSE == 2:
+        high, wide, low = z + 0.7 * thickness, length * math.cos(a), length * math.sin(a)
+        piece = quad((x0, yc - wide, high - low), (x1, yc - wide, high - low), (x1, yc, high), (x0, yc, high))
+        piece.extend(quad((x0, yc, high), (x1, yc, high), (x1, yc + wide, high - low), (x0, yc + wide, high - low)))
+        return piece
     if COARSE:
         cell = 2.6 * cell
-    a = math.radians(pitch)
     nx = max(2, int(math.ceil((x1 - x0) / cell)))
     rows = max(2, int(math.ceil((length - crest) / cell)))
     down = [length - (length - crest) * j / rows for j in range(rows + 1)] + [0.4 * crest]

@@ -51,8 +51,29 @@ def _power(value, power):
     return math.copysign(abs(value) ** (2.0 / power), value)
 
 
+def _plain(stations, slack=0.1):
+    """The sections of a hull that matter from far away: without the round lips at its ends, and only where its
+    lines bend by more than `slack` metres."""
+    s = stations[1:-1] if len(stations) > 4 else stations
+
+    def bends(a, b):
+        worst, at = slack, None
+        for i in range(a + 1, b):
+            t = (s[i][0] - s[a][0]) / (s[b][0] - s[a][0])
+            off = max(abs(s[i][c] - s[a][c] - (s[b][c] - s[a][c]) * t) for c in (1, 3))
+            if off > worst:
+                worst, at = off, i
+        return [] if at is None else bends(a, at) + [at] + bends(at, b)
+
+    return [s[i] for i in [0] + bends(0, len(s) - 1) + [len(s) - 1]]
+
+
 def hull(k, stations, swatch, power=3.6, segments=20):
     """A soft body along y. stations: (y, half width, foot, top) from the front to the back."""
+    if shapes.COARSE == 2:
+        rings = [[(0.96 * w, y, top), (-0.96 * w, y, top), (-0.96 * w, y, foot), (0.96 * w, y, foot)] for y, w, foot, top in _plain(stations)]
+        k.put(shapes.loft(rings, caps=("flat", "flat")), swatch)
+        return
     n = shapes.fewer(segments)
     rings = []
     for y, wide, foot, top in stations:
@@ -111,6 +132,9 @@ def drape(k, surface, x, y0, y1, deep, seed, corner=4.0, rim=0.12):
     """Snow that has settled on a rounded part of a car: it follows the metal, swells up from it and ends in
     a soft line. surface: its height at (x, y). x: half its width. rim: how far in it reaches its full depth."""
     around, middle, half = shapes.fewer(30, 10), 0.5 * (y0 + y1), 0.5 * (y1 - y0)
+    if shapes.COARSE == 2:
+        k.snow(shapes.quad(*((sx * 0.94 * x, middle + sy * 0.96 * half, surface(0.0, middle + sy * 0.96 * half) + deep) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)))))
+        return
     phase = 6.28 * parts.rand(seed, 0)
     rings = []
     inner = [1.0, 1.0 - 0.4 * rim / x, 1.0 - rim / x, 0.5 * (1.0 - rim / x) + 0.12] if not shapes.COARSE else [1.0, 1.0 - 0.7 * rim / x]
@@ -149,6 +173,10 @@ def _slab(x, y0, y1, r, z, steps=3):
 
 def cabin(k, levels, swatch):
     """The upper part of a car. levels: (z, half width, front y, rear y, corner radius) from the foot to the roof."""
+    if shapes.COARSE == 2:
+        rings = [[(x, y1, z), (-x, y1, z), (-x, y0, z), (x, y0, z)] for z, x, y0, y1, _ in (levels[0], levels[-2])]
+        k.put(shapes.loft(rings, caps=(None, "flat")), swatch)
+        return
     k.put(shapes.loft([_slab(x, y0, y1, r, z) for z, x, y0, y1, r in levels], caps=(None, "flat")), swatch)
 
 
@@ -175,6 +203,7 @@ def screen(k, surface, xs, y0, y1, out=0.02):
     """Glass that lies on a rounded slope, between the places `xs` across the car and from y0 up to y1. surface: the
     height of the body at (x, y)."""
     xs = xs if not shapes.COARSE else (xs[0], xs[-1])
+    out = out if shapes.COARSE != 2 else 0.14  # the body is a little fuller than it should be
     for a, b in zip(xs[:-1], xs[1:]):
         k.put(shapes.quad(*((x, y, surface(x, y) + out) for x, y in ((a, y0), (b, y0), (b, y1), (a, y1)))), GLASS)
 
@@ -198,6 +227,9 @@ def wheel(v, name, x, y, r, wide=0.22, hub=CHROME, white=True):
     """A wheel whose outer side is at x."""
     k = v.k
     with v.part(WHEELS[name], (x - math.copysign(0.5 * wide, x), y, r)), _outward(k, x, y, r):
+        if shapes.COARSE == 2:
+            k.put(shapes.lathe([(r, 0.0), (0.0, 0.01)], 4, phase=0.25 * math.pi), RUBBER)
+            return
         k.put(shapes.lathe([(0.66 * r, 0.0), (0.93 * r, 0.0), (r, -0.03), (r, -wide)], 20, caps=(None, None if shapes.COARSE else "flat")), RUBBER)
         if white:
             k.put(_band(0.7 * r, 0.84 * r, 0.004), "paint_white")
@@ -209,6 +241,8 @@ def wheel(v, name, x, y, r, wide=0.22, hub=CHROME, white=True):
 
 def arch(k, x, y, r, foot, swatch=RUBBER):
     """The dark opening over a wheel, on the side of the body at x."""
+    if shapes.COARSE == 2:
+        return
     a = math.asin(max(-1.0, min(1.0, (foot - r) / (1.2 * r))))
     outline = parts.arc(0.0, 0.0, 1.2 * r, a, math.pi - a, shapes.fewer(12))
     with k.b.at(m_translate((x, y, r)), m_rotate("z", math.copysign(90.0, x))):
@@ -219,6 +253,10 @@ def lamp(v, x, y, z, r, swatch, part_id, front=True, ring=True):
     """A round lamp on the front (or back) of a car."""
     k = v.k
     with k.b.at(m_translate((x, y, z)), m_rotate("x", 90.0 if front else -90.0)):
+        if shapes.COARSE == 2:
+            with v.part(part_id, (x, y, z)):
+                k.put(shapes.quad((-r, -r, 0.04), (r, -r, 0.04), (r, r, 0.04), (-r, r, 0.04)), swatch)
+            return
         if ring:
             k.put(shapes.lathe([(1.0 * r, -0.05), (1.22 * r, -0.02), (1.18 * r, 0.03), (0.95 * r, 0.03)], 14), CHROME)
         with v.part(part_id, (x, y, z)):
@@ -252,7 +290,8 @@ def _car(v, levels, glass):
         pane(k, levels[0], levels[1], "left", 1.0 - b, 1.0 - a, 0.14, 0.9)
     for s in (-1.0, 1.0):
         for y in (-1.42, 1.4):  # swelling wings over the wheels
-            k.put(shapes.ellipsoid((s * 0.84, y, 0.6), (0.15, 0.66, 0.36), 14, 7), v.paint)
+            if shapes.COARSE != 2:
+                k.put(shapes.ellipsoid((s * 0.84, y, 0.6), (0.15, 0.66, 0.36), 14, 7), v.paint)
             arch(k, s * 0.985, y, 0.35, 0.26)
         side = "left" if s > 0 else "right"
         wheel(v, "front_" + side, s * 1.0, -1.42, 0.35)
@@ -329,6 +368,10 @@ def sedan(spec, palette):
 def _tree_on_roof(v, z, y0, y1):
     """The Christmas tree on its way home, tied to the roof."""
     k = v.k
+    if shapes.COARSE == 2:
+        ends = [(r, 0.5 * (y0 + y1) + y) for r, y in ((0.34, -1.1), (0.4, -0.6), (0.06, 1.3))]
+        k.put(shapes.loft([[(r, y, z), (0.0, y, z + 1.1 * r), (-r, y, z)] for r, y in ends], closed=False), "fir_light")
+        return
     for y in (y0, y1):
         k.put(cube((-0.62, y - 0.02, z), (0.62, y + 0.02, z + 0.035), 0.0), CHROME)
     middle = 0.5 * (y0 + y1)
@@ -375,7 +418,8 @@ def pickup(spec, palette):
         k.put(cube((s * 0.76, 0.72, 0.56), (s * 0.84, 2.42, 1.02), 0.02), v.paint)
         k.put(cube((s * 0.73, 0.7, 1.0), (s * 0.87, 2.44, 1.05), 0.015), v.paint)
         for y in (-1.42, 1.5):
-            k.put(shapes.ellipsoid((s * 0.86, y, 0.6), (0.15, 0.6, 0.36), 14, 7), v.paint)
+            if shapes.COARSE != 2:
+                k.put(shapes.ellipsoid((s * 0.86, y, 0.6), (0.15, 0.6, 0.36), 14, 7), v.paint)
             arch(k, s * 1.005, y, 0.36, 0.26)
         side = "left" if s > 0 else "right"
         wheel(v, "front_" + side, s * 1.02, -1.42, 0.36, hub="trim_cream")
@@ -426,7 +470,8 @@ def van(spec, palette):
             k.put(shapes.quad(*(window if s > 0 else window[::-1])), GLASS)
         k.put(cube((s * 0.99, -0.52, 0.9), (s * 1.012, 2.3, 0.98), 0.0), trim)
         with _outward(k, x, 0.95, 1.46):  # a star in a ring, for no company in particular
-            k.put(shapes.lathe([(0.42, 0.0), (0.42, 0.01), (0.35, 0.01), (0.35, 0.0)], 24), trim)
+            if shapes.COARSE != 2:
+                k.put(shapes.lathe([(0.42, 0.0), (0.42, 0.01), (0.35, 0.01), (0.35, 0.0)], 24), trim)
             star = shapes.star_outline(6, 0.32, 0.12)
             k.put(shapes.prism(star, 0.012, ((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), centered=False, caps=(False, True)), trim)
         for y in (-1.55, 1.5):

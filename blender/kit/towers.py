@@ -48,6 +48,11 @@ def slots(B, block, side, z0, z1, bays, slot_w, storey, *, reveal, spandrel, mul
         for c in range(bays):
             xc = u0 + (u1 - u0) * (c + 0.5) / bays
             a, b = xc - slot_w / 2.0, xc + slot_w / 2.0
+            if shapes.COARSE == 2:
+                k.put(shapes.quad((a, -0.01, z0), (b, -0.01, z0), (b, -0.01, z1), (a, -0.01, z1)), spandrel)
+                for f in range(floors):
+                    k.glass(a, b, z0 + f * storey + 0.95, z0 + (f + 1) * storey, 0.0, B.window_seed())
+                continue
             k.put(shapes.reveal(a, b, z0, z1, recess, parts.WALL_FRAME, "lrtb"), reveal)
             for f in range(floors):
                 fz = z0 + f * storey
@@ -67,6 +72,12 @@ def curtain(B, block, side, z0, z1, storey, panel, *, spandrel="glass_spandrel",
     n = max(1, int(round((u1 - u0) / panel)))
     floors = int(round((z1 - z0) / storey))
     with B.facade(block, side):
+        if shapes.COARSE == 2:
+            k.put(shapes.quad((u0, 0.0, z0), (u1, 0.0, z0), (u1, 0.0, z1 + parapet), (u0, 0.0, z1 + parapet)), spandrel)
+            for f in range(floors):
+                for p in range(n):
+                    k.glass(u0 + (u1 - u0) * p / n, u0 + (u1 - u0) * (p + 1) / n, z0 + f * storey + band, z0 + (f + 1) * storey, 0.0, B.window_seed())
+            return
         for f in range(floors):
             fz = z0 + f * storey
             k.put(shapes.quad((u0, 0.0, fz), (u1, 0.0, fz), (u1, 0.0, fz + band), (u0, 0.0, fz + band)), spandrel)
@@ -364,8 +375,7 @@ def apartment(spec, palette, hotel=False):
         if hotel:
             bulbs = int(2 * cw / 0.3)
             for i in range(bulbs + 1):
-                bx = -cw + 2 * cw * i / bulbs
-                k.put(shapes.ellipsoid((bx, -reach - 0.04, cz + 0.03), (0.05, 0.05, 0.05), 4, 3), "bulb_warm")
+                parts.bulb(k, -cw + 2 * cw * i / bulbs, -reach - 0.04, cz + 0.03, i, (0.05, 0.05, 0.05), "bulb_warm")
         k.snow(shapes.snow_field(-cw + 0.03, cw - 0.03, -reach + 0.03, -0.03, cz + 0.45, 0.12, cell=0.35, seed=B.iseed + 3, edges={"+y": "wall"}))
         k.icicles(-cw + 0.15, cw - 0.15, -reach + 0.02, cz, 7, 0.26, B.iseed + 4)
     if spec.get("fire_escapes", 1):

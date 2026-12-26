@@ -38,7 +38,7 @@ interface Line {
 
 const STEP = 0.8; // metres between the points of a curve
 /** Metres: a large square has looked at the whole line, the small ones in it only at what the large one has found. */
-const SQUARES = [64, 4] as const;
+const SQUARES = [64, 8] as const;
 const ROW = 2;
 
 function line(points: Float32Array): Line {
@@ -281,16 +281,17 @@ export const even = (from: number, long: number, cell: number): number[] => {
 
 /**
  * Snowy ground, as a grid over some lines. `height` gives metres, or null where there is no ground. `e`: metres
- * to each side that tell how steep it is. `skirt`: so far it hangs down along its rim, and no gap shows beside
+ * to each side (along x and z) that tell how steep it is. `skirt`: so far it hangs down along its rim, and no gap shows beside
  * a piece with a coarser grid.
  */
-export function layLand(xs: readonly number[], zs: readonly number[], e: number, height: (x: number, z: number) => number | null, skirt = 0): BufferGeometry {
+export function layLand(xs: readonly number[], zs: readonly number[], e: readonly [number, number], height: (x: number, z: number) => number | null, skirt = 0): BufferGeometry {
   const nx = xs.length - 1;
   const nz = zs.length - 1;
   const positions: number[] = [];
   const normals: number[] = [];
   const known = new Uint8Array((nx + 1) * (nz + 1));
-  const slope = (a: number | null, b: number | null): number => (a === null || b === null ? 0 : (b - a) / (2 * e));
+  const [ex, ez] = e;
+  const slope = (a: number | null, b: number | null, far: number): number => (a === null || b === null ? 0 : (b - a) / (2 * far));
   for (let j = 0; j <= nz; j += 1) {
     for (let i = 0; i <= nx; i += 1) {
       const x = xs[i]!;
@@ -302,7 +303,7 @@ export function layLand(xs: readonly number[], zs: readonly number[], e: number,
         continue;
       }
       known[(nx + 1) * j + i] = 1;
-      const [a, b] = [-slope(height(x - e, z), height(x + e, z)), -slope(height(x, z - e), height(x, z + e))];
+      const [a, b] = [-slope(height(x - ex, z), height(x + ex, z), ex), -slope(height(x, z - ez), height(x, z + ez), ez)];
       const long = Math.sqrt(a * a + 1 + b * b);
       positions.push(x, y, z);
       normals.push(a / long, 1 / long, b / long);

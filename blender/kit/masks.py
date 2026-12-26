@@ -12,7 +12,8 @@ import json
 import math
 import os
 
-from .mesh import Piece, newell_normal, v_add, v_cross, v_norm, v_scale
+from . import shapes
+from .mesh import Piece, newell_normal, too_small, v_add, v_cross, v_norm, v_scale
 
 PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "masks.json")
 MATERIAL = "M_Cutout"
@@ -63,6 +64,8 @@ def card(k, rows, name, swatch, x0=0.0, x1=None, stops=None, bend=0.0):
             n = v_norm(newell_normal([piece.points[q] for q in face]))
             n = v_norm(v_add(n, (0.0, 0.0, math.copysign(bend, n[2]))))
             piece.add_face(face, [n] * 4)
+    if shapes.COARSE == 2 and too_small(piece.points):
+        return
     with k.b.using(swatch=swatch, slot=k.b.mesh.materials.index(MATERIAL)):
         k.b.add(piece, mask=uvs)
 
@@ -81,8 +84,9 @@ def folded(k, foot, heading, length, width, name, swatch, roll=0.0, fold=22.0, m
     tip = v_add(foot, v_scale(d, length))
     rows = []
     for middle in (foot, tip):
-        rows.append([v_add(middle, v_add(v_scale(side, -out), v_scale(face, lift))), middle,
-                     v_add(middle, v_add(v_scale(side, out), v_scale(face, lift)))])
+        row = [v_add(middle, v_add(v_scale(side, -out), v_scale(face, lift))), middle,
+               v_add(middle, v_add(v_scale(side, out), v_scale(face, lift)))]
+        rows.append(row if shapes.COARSE != 2 else row[::2])
     rows = [[(x, y, max(z, floor)) for x, y, z in row] for row in rows]
     across = SHEET["tiles"][name]["at"][2]
     card(k, rows, name, swatch, *((across, 0.0) if mirror else (0.0, across)), bend=bend)

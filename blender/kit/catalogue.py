@@ -79,22 +79,27 @@ ARCHETYPES = {
 }
 
 
-# Metres: what light versions leave out: pieces shorter than the first number, or thinner than the second.
-TINY = {None: (0.2, 0.03), "people_far": (0.12, 0.02), "vehicles_far": (0.14, 0.02)}
+# Metres: what light versions leave out, by level or for a family: pieces shorter than the first number, or
+# thinner than the second.
+TINY = {1: (0.2, 0.03), "people_far": (0.12, 0.02), "vehicles_far": (0.14, 0.02),
+        2: (1.0, 0.25), "people_least": (0.1, 0.02), "vehicles_least": (0.5, 0.15), "trees_least": (0.3, 0.1)}
 
 
 def load(path=CATALOGUE_PATH):
     """The catalogue, with the light versions of its assets, for seeing them from afar.
 
-    Every asset of the families listed under "light" gets one, <id>_far in <family>_far: the same code builds it,
-    with fewer and larger faces (shapes.coarse()). Trees have their own way to be light: an entry with "far_of"
-    takes everything from that entry, so the two always stay the same tree."""
+    Every asset of the families listed under "light" gets two, <id>_far in <family>_far and <id>_least in
+    <family>_least: the same code builds them, with fewer and larger faces (shapes.coarse()). Trees have their
+    own way to be light: an entry with "far_of" takes everything from that entry, so they always stay the same
+    tree."""
     with open(path, "r", encoding="utf-8") as handle:
         data = json.load(handle)
     by_id = {entry["id"]: entry for entry in data["assets"]}
     assets = [dict(by_id[entry["far_of"]], far=True, **entry) if "far_of" in entry else entry for entry in data["assets"]]
-    data["assets"] = assets + [dict(entry, id=entry["id"] + "_far", family=entry["family"] + "_far", light=True)
-                               for family in data["light"] for entry in assets if entry["family"] == family]
+    data["assets"] = (assets + [dict(entry, id=entry["id"] + "_far", family=family + "_far", light=1)
+                                for family in data["light"] for entry in assets if entry["family"] == family]
+                      + [dict(entry, id=entry.get("far_of", entry["id"]) + "_least", family=family + "_least", light=2)
+                         for family in data["light"] + ["trees"] for entry in assets if entry["family"] == (family if family != "trees" else "trees_far")])
     return data
 
 
@@ -111,7 +116,7 @@ def build_asset(entry, palette):
     """(mesh, markers) for one catalogue entry. Archetypes return a mesh, or (mesh, markers)."""
     maker = ARCHETYPES[entry["archetype"]]
     if entry.get("light"):
-        with shapes.coarse(TINY.get(entry["family"], TINY[None])):
+        with shapes.coarse(TINY.get(entry["family"], TINY[entry["light"]]), entry["light"]):
             result = maker(entry, palette)
         mesh = result[0] if isinstance(result, tuple) else result
         mesh.keep(lambda t: _seen_from_above(mesh, t))

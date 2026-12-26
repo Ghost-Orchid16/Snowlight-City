@@ -41,6 +41,11 @@ class Asset:
 
 # -- lamp posts ----------------------------------------------------------------------------------
 
+def _post(k, radius, height, swatch=IRON):
+    """All that one sees of a post from far away."""
+    k.put(shapes.lathe([(radius, 0.0), (radius, height)], 3), swatch, keep=True)
+
+
 def _post_base(k, swatch=IRON):
     base = [(0.21, 0.0), (0.21, 0.08), (0.17, 0.14), (0.15, 0.42), (0.12, 0.5), (0.1, 0.62), (0.085, 0.68), (0.06, 0.68)]
     k.put(shapes.lathe(base, 8, (0.0, 0.0, 0.0), phase=math.radians(22.5), caps=(None, None)), swatch)
@@ -50,6 +55,10 @@ def _post_base(k, swatch=IRON):
 def classic_lamp(A):
     """The tall post with a globe: the plain lamp that the dressed-up ones share."""
     k = A.k
+    if shapes.COARSE == 2:
+        _post(k, 0.08, 3.6)
+        k.put(shapes.lathe([(0.0, 0.0), (0.21, 0.3), (0.0, 0.63)], 4, (0.0, 0.0, 3.61)), "lamp_gold")
+        return
     _post_base(k)
     k.put(shapes.lathe([(0.075, 0.0), (0.06, 2.75)], 10, (0.0, 0.0, 0.68), caps=(None, None)), IRON)
     for z in (1.4, 2.9):
@@ -83,6 +92,12 @@ def streetlight_classic(spec, palette):
 def streetlight_twin(spec, palette):
     A = Asset(spec, palette)
     k = A.k
+    if shapes.COARSE == 2:
+        _post(k, 0.08, 4.0)
+        for x in (-0.9, 0.9):
+            k.put(cube((x - 0.13, -0.13, 3.25), (x + 0.13, 0.13, 3.62), 0.0, ("-z",)), "lamp_gold")
+        k.put(cube((-0.9, -0.03, 4.0), (0.9, 0.03, 4.12), 0.0, ("-x", "+x", "-z")), IRON, keep=True)
+        return A.finish()
     _post_base(k)
     k.put(shapes.lathe([(0.08, 0.0), (0.06, 3.3)], 10, (0.0, 0.0, 0.68), caps=(None, None)), IRON)
     k.put(shapes.ellipsoid((0.0, 0.0, 4.05), (0.07, 0.07, 0.09), 8, 5), IRON)
@@ -105,6 +120,11 @@ def streetlight_twin(spec, palette):
 def streetlight_cobra(spec, palette):
     A = Asset(spec, palette)
     k = A.k
+    if shapes.COARSE == 2:
+        _post(k, 0.09, 7.7, "steel")
+        k.put(shapes.quad((-0.05, -2.3, 7.8), (0.05, -2.3, 7.8), (0.05, 0.0, 7.7), (-0.05, 0.0, 7.7)), "steel", keep=True)
+        k.put(shapes.ellipsoid((0.0, -2.68, 7.66), (0.17, 0.34, 0.08), 4, 2), "lamp_gold")
+        return A.finish()
     k.put(cube((-0.2, -0.2, 0.0), (0.2, 0.2, 0.3), 0.02, ("-z",)), "concrete_light")
     k.put(shapes.lathe([(0.11, 0.0), (0.06, 7.6)], 10, (0.0, 0.0, 0.3), caps=(None, "flat")), "steel")
     arm = [(0.0, 0.0, 7.2), (0.0, -0.6, 7.55), (0.0, -1.6, 7.75), (0.0, -2.3, 7.75)]
@@ -120,7 +140,7 @@ def streetlight_cobra(spec, palette):
 
 def _kerb(k, x0, x1, y):
     """A granite kerb along x, 0.3 m wide, laid in long stones with tight joints."""
-    n = max(1, int(round((x1 - x0) / 1.3)))
+    n = max(1, int(round((x1 - x0) / 1.3))) if shapes.COARSE != 2 else 1
     for i in range(n):
         a, b = x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n
         k.put(cube((a, y - 0.15, ROAD - 0.02), (b, y + 0.15, 0.0), 0.02, ("-z",)), "granite_kerb")
@@ -158,10 +178,15 @@ def bank(k, x0, x1, y0, y1, height, section, seed, fade=(False, False), step=0.1
     has the same plain section, so modules of any seed join up, and the ends are closed, so any module
     can also be the last one. fade: which ends (x0, x1) run out to nothing instead.
     lay: where (x, y) lies if the bank follows a bend, and the way along it there."""
-    lay = lay or (lambda x, y: ((x, y), (1.0, 0.0)))
-    if shapes.COARSE:
-        step, rows = max(1.0, 5.0 * step), min(rows, 4)
     cols = max(3, int(round((x1 - x0) / step)))
+    if shapes.COARSE == 1:
+        step, rows = max(1.0, 5.0 * step), min(rows, 4)
+        cols = max(3, int(round((x1 - x0) / step)))
+    elif shapes.COARSE == 2:  # a wedge
+        if y1 - y0 < 0.5:
+            return
+        cols, rows = 4 if lay else 1, 2
+    lay = lay or (lambda x, y: ((x, y), (1.0, 0.0)))
     xs = [x0 + (x1 - x0) * i / cols for i in range(cols + 1)]
     ys = [y0 + (y1 - y0) * j / rows for j in range(rows + 1)]
     run = 0.5 * (x1 - x0) if all(fade) else 0.95 * (x1 - x0)
@@ -253,8 +278,8 @@ def pavement_straight(spec, palette):
     ya = y0 + 0.3
     k.put(cube((x0, ya, ROAD), (x1, y1, -0.02), 0.0, ("-z", "+z", "-y")), "concrete")
     k.snow(shapes.quad((x0, ya, -0.012), (x1, ya, -0.012), (x1, y1, -0.012), (x0, y1, -0.012)))
-    cols = max(1, int(round(L / (0.8 * FLAG))))
-    rows = max(1, int(round((D - 0.3) / FLAG)))
+    cols = max(1, int(round(L / (0.8 * FLAG)))) if shapes.COARSE != 2 else 1
+    rows = max(1, int(round((D - 0.3) / FLAG))) if shapes.COARSE != 2 else 1
     for i in range(cols):
         for j in range(rows):
             a, c = x0 + L * i / cols, ya + (D - 0.3) * j / rows
@@ -283,13 +308,17 @@ def pavement_corner(spec, palette):
     h = S / 2.0
     cx, cy = -h + R, -h + R
 
-    def bend(radius, steps=8):
+    def bend(radius, steps=8 if shapes.COARSE != 2 else 3):
         return [(cx + radius * math.cos(a), cy + radius * math.sin(a)) for a in [math.pi + (math.pi / 2) * i / steps for i in range(steps + 1)]]
 
     outline = [(h, h), (-h + 0.15, h)] + bend(R - 0.15) + [(h, -h + 0.15)]  # to the middle of the kerb, which hides its edge
     flat_up = lambda z: ((0.0, 0.0, z), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
     k.put(shapes.prism(outline, -ROAD - 0.02, flat_up(ROAD), centered=False, caps=(False, False)), "concrete")
     k.snow(shapes.prism(outline, 0.002, flat_up(-0.014), centered=False, caps=(False, True), skip_edges=range(len(outline))))
+    if shapes.COARSE == 2:
+        k.put(shapes.prism(outline, 0.004, flat_up(-0.004), centered=False, caps=(False, True), skip_edges=range(len(outline))), "concrete_light")
+        bank(k, -1.1, 1.1, 0.05, 1.16, 0.44, _mound, A.seed, fade=(True, True), lay=round_corner(cx, cy, R))
+        return A.finish()
     # Four flags; the one at the bend is rounded to follow the kerb.
     a0, m, b1 = -h + 0.3, -h + 0.3 + FLAG, h
     for (p, q), (r, s) in (((m, b1), (a0, m)), ((a0, m), (m, b1)), ((m, b1), (m, b1))):
@@ -401,6 +430,12 @@ def _signal_head(A, x, y, top, housing="taxi_yellow"):
     """Three lamps under each other, looking -y, with their hoods."""
     k = A.k
     k.put(cube((x - 0.19, y - 0.1, top - 1.16), (x + 0.19, y + 0.14, top), 0.03), housing)
+    if shapes.COARSE == 2:
+        for i, (part, swatch) in enumerate(((RED, "bulb_red"), (AMBER, "beacon_amber"), (GREEN, "bulb_green"))):
+            with A.b.using(_PART=(float(part), 0.0, 0.0, 0.0)):
+                z = top - 0.21 - 0.37 * i
+                k.put(shapes.quad((x - 0.12, y - 0.13, z - 0.12), (x + 0.12, y - 0.13, z - 0.12), (x + 0.12, y - 0.13, z + 0.12), (x - 0.12, y - 0.13, z + 0.12)), swatch)
+        return
     k.put(cube((x - 0.165, y - 0.112, top - 1.135), (x + 0.165, y - 0.1, top - 0.025), 0.0, ("+y",)), IRON)
     for i, (part, swatch) in enumerate(((RED, "bulb_red"), (AMBER, "beacon_amber"), (GREEN, "bulb_green"))):
         z = top - 0.21 - 0.37 * i
@@ -441,6 +476,12 @@ def traffic_light(spec, palette):
     k = A.k
     pole = spec.get("colour", "steel")
     reach = spec.get("reach", 5.6)
+    if shapes.COARSE == 2:
+        _post(k, 0.11, 6.3, pole)
+        k.put(cube((-reach, -0.06, 6.18), (0.0, 0.06, 6.3), 0.0, ("-x", "+x", "-z")), pole, keep=True)
+        for x, y, top in ((0.35 - reach, 0.0, 6.06), (-0.56 * reach, 0.0, 6.06), (0.0, -0.24, 3.75)):
+            _signal_head(A, x, y, top)
+        return A.finish()
     k.put(cube((-0.26, -0.26, 0.0), (0.26, 0.26, 0.14), 0.02, ("-z",)), "concrete_light")
     k.put(shapes.lathe([(0.2, 0.0), (0.2, 0.3), (0.15, 0.42), (0.13, 0.46)], 8, (0.0, 0.0, 0.14), phase=math.radians(22.5), caps=(None, None)), pole)
     k.put(shapes.lathe([(0.12, 0.0), (0.085, 5.95)], 10, (0.0, 0.0, 0.55), caps=(None, None)), pole)
@@ -559,6 +600,13 @@ def garland(A, L, h, sag=0.9):
     """An evergreen garland with bows and warm bulbs, from (-L/2, 0, h) to (L/2, 0, h)."""
     k, spec = A.k, A.spec
     n = int(round(L * 28 / 12.0))
+    if shapes.COARSE == 2:
+        line = [(x, 0.0, h - sag * (1.0 - (2.0 * x / L) ** 2)) for x in (L * (i / 6.0 - 0.5) for i in range(7))]
+        k.put(shapes.tube(line, 0.16, 3, (None, None)), "fir_green")
+        for i in range(1, n):
+            t = i / float(n)
+            parts.bulb(k, L * (t - 0.5), 0.0, h - 0.13 - sag * 4.0 * t * (1.0 - t), i, (0.035, 0.035, 0.05), spec.get("bulb", "bulb_warm"))
+        return
     pts = []
     for i in range(n + 1):
         t = i / float(n)

@@ -115,7 +115,7 @@ function groundInView(camera: PerspectiveCamera): [number, number, number, numbe
   const out: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
   for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
     const ray = new Vector3(x, y, 0.5).unproject(camera).sub(camera.position);
-    const far = ray.y < 0 ? Math.min(-camera.position.y / ray.y, 600 / ray.length()) : 600 / ray.length();
+    const far = ray.y < 0 ? Math.min(-camera.position.y / ray.y, camera.far / ray.length()) : camera.far / ray.length();
     const at = ray.multiplyScalar(far).add(camera.position);
     out[0] = Math.min(out[0], at.x);
     out[1] = Math.min(out[1], at.z);
@@ -163,7 +163,7 @@ async function boot(): Promise<void> {
   // --- Scene: a quiet snowy night ---------------------------------------------------------
   const scene = new Scene();
 
-  const camera = new PerspectiveCamera(view?.fov ?? CAMERA.fovDeg, 1, 0.5, 2000);
+  const camera = new PerspectiveCamera(view?.fov ?? CAMERA.fovDeg, 1, 0.5, 6000);
   const target = view ? new Vector3(...view.target) : new Vector3(0.8, 1.6, 0);
   placeCamera(
     camera,
@@ -366,6 +366,8 @@ async function boot(): Promise<void> {
   loop.onRender(({ dt, elapsed }) => {
     const time = moment ?? elapsed;
     const away = camera.position.distanceTo(view ? target : middle);
+    camera.near = 0.04 * away; // no nearer than the first flakes: snow a finger deep has to stay above its road, seen from a mile off
+    camera.updateProjectionMatrix();
     setCityTime(time);
     night?.update(away, time);
     for (const move of moves) move(time);

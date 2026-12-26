@@ -8,11 +8,11 @@ import { Euler, Matrix4, Quaternion, Vector3, type Group, type Object3D, type Ve
 import { WATER_LEVEL, type Shore } from './shore';
 import { stockOf, type Stock } from './stock';
 
-const STEP = 0.5; // seconds between the points of a lane
+const STEP = 1; // seconds between the points of a lane
 const MOST = 6000; // points: something that is on its way for longer is stuck
 
 interface Lane {
-  /** x and z, every half second. */
+  /** x and z, every second. */
   readonly points: Float32Array;
   readonly seconds: number;
 }

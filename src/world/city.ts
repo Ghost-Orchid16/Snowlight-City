@@ -58,11 +58,12 @@ export const FLOE_FIELD: Vector4Tuple = [-500, 104, 1000, 90];
 const again = (floes: LanePlan['floes'], times: number): LanePlan['floes'] => Array.from({ length: times }, () => floes).flat();
 /** The lanes that they drift down in, between the piers of the bridges (npm run check:water). */
 export const FLOE_LANES: readonly LanePlan[] = [
-  { from: [496, 116.5], room: 0.6, floes: again([[3, 7.2], [4, 3.9], [4, 10.4], [3, 5.2], [3, 13], [4, 2.8], [4, 5.6], [3, 14], [3, 4.8], [4, 11]], 12) },
-  { from: [496, 129.5], room: 1.1, floes: again([[1, 8.8], [2, 5.2], [1, 15], [3, 4.2], [2, 11], [0, 6.8], [4, 13], [2, 6], [1, 11], [3, 9]], 11) },
-  { from: [496, 137], room: 1.1, floes: again([[0, 11], [3, 5], [1, 17], [2, 6], [4, 14], [1, 7], [3, 12]], 14) },
-  { from: [496, 144.5], room: 1.1, floes: again([[0, 9.2], [3, 4.4], [1, 12], [2, 6], [4, 13], [0, 8.8], [1, 6.8], [4, 3.6], [2, 12]], 13) },
-  { from: [496, 158], room: 0.6, floes: again([[3, 8], [4, 4], [2, 12], [4, 9], [3, 6], [4, 13]], 19) },
+  { from: [496, 115.7], room: 0.6, floes: again([[3, 7.2], [4, 3.9], [4, 10.4], [3, 5.2], [3, 13], [4, 2.8], [4, 5.6], [3, 14], [3, 4.8], [4, 11]], 12) },
+  { from: [496, 127.4], room: 1.1, floes: again([[1, 8.8], [2, 5.2], [1, 15], [3, 4.2], [2, 11], [0, 6.8], [4, 13], [2, 6], [1, 11], [3, 9]], 10) },
+  { from: [496, 131.9], room: 1.1, floes: again([[0, 21], [3, 5], [1, 27], [2, 6], [4, 24], [1, 7], [3, 12]], 9) },
+  { from: [496, 141], room: 1.1, floes: again([[0, 9.2], [3, 4.4], [1, 12], [2, 6], [4, 13], [0, 8.8], [1, 6.8], [4, 3.6], [2, 12]], 11) },
+  { from: [496, 145.5], room: 1.1, floes: again([[1, 19], [4, 4], [2, 23], [0, 7], [3, 26], [1, 12], [4, 17]], 9) },
+  { from: [496, 157.1], room: 0.6, floes: again([[3, 8], [4, 4], [2, 12], [4, 9], [3, 6], [4, 13]], 19) },
 ];
 
 /** When the camera is higher than this (metres), nobody could tell what ice and wet road reflect. */
@@ -72,10 +73,10 @@ const MIRROR_TOP = 130;
 const REACH: readonly (readonly [RegExp, Kind['reach']])[] = [
   [/^trees\//, [60, 330, Infinity]],
   [/^people\//, [54, 190, 900]],
-  [/^vehicles\//, [92, 270, Infinity]],
-  [/^street\/(avenue|pavement|streetlight|traffic|arch|string|festoon)/, [104, 300, Infinity]],
+  [/^vehicles\//, [92, 250, Infinity]],
+  [/^street\/(avenue|pavement|streetlight|traffic|arch|string|festoon)/, [104, 260, Infinity]],
   [/^(street|water)\//, [104, 260, 560]],
-  [/./, [104, 360, Infinity]],
+  [/./, [104, 300, Infinity]],
 ];
 
 const UP = new Vector3(0, 1, 0);
@@ -146,7 +147,7 @@ export interface City {
 const FAMILIES = ['rowhouses', 'houses', 'shops', 'civic', 'towers', 'apartments', 'street', 'trees', 'vehicles', 'people'] as const;
 
 export async function makeCity(renderer: WebGLRenderer, assets: Assets, dress: (root: Object3D) => void, sources: Record<string, LoadedModel['source']>): Promise<City> {
-  const files = [...FAMILIES.flatMap((family) => [family, `${family}_far`]), 'water'];
+  const files = [...FAMILIES.flatMap((family) => [family, `${family}_far`, `${family}_least`]), 'water'];
   const loaded = await Promise.all(files.map((file) => assets.model(file)));
   const models = new Map<string, Object3D>();
   for (const { name, root, source } of loaded) {
@@ -201,7 +202,7 @@ export async function makeCity(renderer: WebGLRenderer, assets: Assets, dress: (
   root.name = 'City';
   const rest = new Group();
   const floes = new Floes(FLOES.map(([name]) => kind(`water/${name}`).looks[0]!), shore, FLOE_LANES, FLOE_FIELD);
-  rest.add(makeSmoke(placed), makeWater(renderer, shore, WATER_FIELD, 2), floes.group);
+  rest.add(makeSmoke(placed), makeWater(renderer, shore, WATER_FIELD, 1), floes.group);
   dress(rest);
   root.add(chunks.group, rest);
 

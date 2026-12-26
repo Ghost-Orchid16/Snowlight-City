@@ -173,7 +173,7 @@ function stamp(picture: GroundPicture, places: readonly Matrix4[]): InstancedMes
 /** Draw the map of the ground's shade for everything that stands on `rect` (x, z, width, depth). */
 export function layGroundShade(renderer: WebGLRenderer, placed: readonly Placed[], rect: readonly [number, number, number, number]): void {
   const [x, z, wide, deep] = rect;
-  const fine = Math.min(10, 2048 / Math.max(wide, deep)); // texels to a metre
+  const fine = Math.min(10, Math.min(4096, renderer.capabilities.maxTextureSize) / Math.max(wide, deep)); // texels to a metre
   const target = new WebGLRenderTarget(Math.ceil(wide * fine), Math.ceil(deep * fine), { format: RedFormat, type: UnsignedByteType, depthBuffer: false });
   target.texture.name = 'GroundShade';
   target.scissor.set(1, 1, target.width - 2, target.height - 2); // no shade on its rim: that is what all the land beyond it gets

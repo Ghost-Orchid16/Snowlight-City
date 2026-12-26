@@ -61,11 +61,16 @@ async function check({ FLOES, LANES, RIVER, POND, field, slowest }) {
 
   let least = Infinity;
   let when = '';
+  const order = [...floes.keys()];
+  const widest = Math.max(...wide);
   const longest = Math.max(...floes.map(({ lane }) => lane.seconds));
   for (let time = 0; time < 4 * longest; time += 0.5) {
     const spots = floes.map((floe) => floeSpot(floe, time));
-    for (let i = 1; i < spots.length; i += 1) {
-      for (let j = 0; j < i; j += 1) {
+    order.sort((a, b) => spots[a][0] - spots[b][0]); // down the river: only floes at about the same place can touch
+    for (let n = 1; n < order.length; n += 1) {
+      const i = order[n];
+      for (let m = n - 1; m >= 0 && spots[i][0] - spots[order[m]][0] < 2 * widest + least; m -= 1) {
+        const j = order[m];
         const gap = Math.hypot(spots[i][0] - spots[j][0], spots[i][1] - spots[j][1]) - wide[i] - wide[j];
         if (gap < least) { least = gap; when = `floes ${j} and ${i} after ${time} s`; }
       }
@@ -81,7 +86,7 @@ try {
   await check({ ...table, field: table.TABLE, slowest: 600 });
   const [city, land] = [await load('city'), await load('land')];
   console.log('the city');
-  await check({ ...land, FLOES: city.FLOES, LANES: city.FLOE_LANES, field: city.FLOE_FIELD, slowest: 1800 });
+  await check({ ...land, FLOES: city.FLOES, LANES: city.FLOE_LANES, field: city.FLOE_FIELD, slowest: 4500 });
 } finally {
   await vite.close();
 }

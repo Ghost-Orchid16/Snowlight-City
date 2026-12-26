@@ -216,55 +216,82 @@ function seen({ at, colour, reach, half, way }: Lamp, x: number, y: number, z: n
   return (colour.g * (1 - share) ** 2 * MathUtils.clamp(ahead, 0, 1)) / (far2 + 3);
 }
 
+/** How much a lamp matters in a cell, whose corner is at (x, z). */
+function weight(lamp: Lamp, x: number, z: number, high: boolean): number {
+  let light = 1e-6;
+  for (const y of high ? [3.4, 6, 9] : [0.2, 1.6]) {
+    for (let k = 0; k < 9; k += 1) light += seen(lamp, x + 0.5 * CELL * (k % 3), y, z + 0.5 * CELL * Math.floor(k / 3));
+  }
+  // Hardly anything but its own wall is beside a window high up, and that it does not light.
+  return high && lamp.half > 0 && lamp.kind !== 'sign' ? 0.15 * light : light;
+}
+
 /** Which lamps every cell knows, and where each of them fades because a cell beside this one has no room for it. */
 function drawChart(): void {
+  if (!looks) return;
   const [x0, z0, wide, deep] = uniforms.lampField.value.toArray();
   const most = 4 * looks;
-  // First the lists for the ground, then those for higher places. The number of a lamp, and how much it matters.
-  const cells: Map<number, number>[] = Array.from({ length: 2 * wide * deep }, () => new Map());
-  const cell = (i: number, j: number, high: number): Map<number, number> | undefined =>
-    i < 0 || j < 0 || i >= wide || j >= deep ? undefined : cells[(high * deep + j) * wide + i];
-  laid.forEach((lamp, n) => {
-    const { kind, at, reach, half, way } = lamp;
-    const span = reach + half;
-    for (let j = Math.floor((at.z - span - z0) / CELL); j <= Math.floor((at.z + span - z0) / CELL); j += 1) {
-      for (let i = Math.floor((at.x - span - x0) / CELL); i <= Math.floor((at.x + span - x0) / CELL); i += 1) {
-        const [x, z] = [x0 + i * CELL, z0 + j * CELL];
-        const off = Math.hypot(MathUtils.clamp(at.x, x, x + CELL) - at.x, MathUtils.clamp(at.z, z, z + CELL) - at.z) - half;
-        const corners = [0, CELL].flatMap((a) => [0, CELL].map((b) => (x + a - at.x) * way.x + (z + b - at.z) * way.z));
-        if (off >= reach || ((way.x || way.z) && way.y > -0.5 && Math.max(...corners) <= 0)) continue; // too far, or behind the window
-        for (const high of [0, 1]) {
-          if ((high ? HIGH - at.y : at.y - HIGH) >= reach) continue;
-          let light = 1e-6;
-          for (const y of high ? [3.4, 6, 9] : [0.2, 1.6]) {
-            for (let k = 0; k < 9; k += 1) light += seen(lamp, x + 0.5 * CELL * (k % 3), y, z + 0.5 * CELL * Math.floor(k / 3));
-          }
-          // Hardly anything but its own wall is beside a window high up, and that it does not light.
-          cell(i, j, high)?.set(n, high && half > 0 && kind !== 'sign' ? 0.15 * light : light);
+  const cells = 2 * wide * deep; // first the lists for the ground, then those for higher places
+  /** Go to every cell that a lamp reaches. */
+  const reached = (visit: (cell: number, n: number) => void): void =>
+    laid.forEach(({ at, reach, half, way }, n) => {
+      const span = reach + half;
+      const last = [Math.min(wide - 1, Math.floor((at.x + span - x0) / CELL)), Math.min(deep - 1, Math.floor((at.z + span - z0) / CELL))] as const;
+      for (let j = Math.max(0, Math.floor((at.z - span - z0) / CELL)); j <= last[1]; j += 1) {
+        for (let i = Math.max(0, Math.floor((at.x - span - x0) / CELL)); i <= last[0]; i += 1) {
+          const [x, z] = [x0 + i * CELL - at.x, z0 + j * CELL - at.z]; // the cell's corner, seen from the lamp
+          if (Math.hypot(Math.max(x, -x - CELL, 0), Math.max(z, -z - CELL, 0)) - half >= reach) continue;
+          const ahead = Math.max(x * way.x, (x + CELL) * way.x) + Math.max(z * way.z, (z + CELL) * way.z);
+          if ((way.x || way.z) && way.y > -0.5 && ahead <= 0) continue; // behind the window
+          if (at.y - HIGH < reach) visit(j * wide + i, n);
+          if (HIGH - at.y < reach) visit((deep + j) * wide + i, n);
         }
       }
-    }
-  });
-  // From here on: the lamp's place in the list, the strongest first.
-  for (const known of cells) [...known].sort((a, b) => b[1] - a[1]).forEach(([n], place) => known.set(n, place));
+    });
+  // The lamps of one cell after the other, the strongest first where a pixel may not look at them all.
+  const first = new Uint32Array(cells + 1);
+  reached((cell) => (first[cell + 1]! += 1));
+  for (let cell = 0; cell < cells; cell += 1) first[cell + 1]! += first[cell]!;
+  const known = new Uint32Array(first[cells]!);
+  const free = first.slice();
+  reached((cell, n) => (known[free[cell]!++] = n));
+  for (let cell = 0; cell < cells; cell += 1) {
+    const own = known.subarray(first[cell]!, first[cell + 1]!);
+    if (own.length <= 4) continue;
+    const row = Math.floor(cell / wide);
+    const [x, z] = [x0 + (cell % wide) * CELL, z0 + (row % deep) * CELL];
+    const sorted = Array.from(own, (n) => [n, weight(laid[n]!, x, z, row >= deep)] as const).sort((a, b) => b[1] - a[1]);
+    sorted.forEach(([n], place) => (own[place] = n));
+  }
 
-  const ids = new Uint32Array(cells.length * LAYERS * 4); // 0: none
-  for (const high of [0, 1]) {
-    for (let j = 0; j < deep; j += 1) {
-      for (let i = 0; i < wide; i += 1) {
-        cell(i, j, high)!.forEach((place, n) => {
-          if (place >= most) return;
-          // One bit for each corner of the cell: do all the cells around it look at this lamp (or are out of its reach)?
-          let around = 0;
-          for (let corner = 0; corner < 8; corner += 1) {
-            const [a, b] = [i - 1 + (corner & 1), j - 1 + ((corner >> 1) & 1)];
-            const layers = corner < 4 ? [high] : [0, 1]; // the last four are at the height where the other lists begin
-            const whole = layers.every((h) => [0, 1, 2, 3].every((k) => (cell(a + (k & 1), b + (k >> 1), h)?.get(n) ?? 0) < most));
-            if (whole) around |= 1 << corner;
-          }
-          ids[4 * LAYERS * ((high * deep + j) * wide + i) + place] = ((around << 24) | (n + 1)) >>> 0;
-        });
+  /** Does a cell know this lamp, but has no room for it? */
+  const leftOut = (cell: number, n: number): boolean => {
+    for (let k = first[cell]! + most; k < first[cell + 1]!; k += 1) if (known[k] === n) return true;
+    return false;
+  };
+  const ids = new Uint32Array(cells * LAYERS * 4); // 0: none
+  for (let cell = 0; cell < cells; cell += 1) {
+    const [i, row] = [cell % wide, Math.floor(cell / wide)];
+    const [high, j] = [Math.floor(row / deep), row % deep];
+    // The cells round about that have too many lamps, and at which corners of this one that shows.
+    const full: { cell: number; corners: number }[] = [];
+    for (let k = 0; k < 18; k += 1) {
+      const [a, b, h] = [(k % 3) - 1, (Math.floor(k / 3) % 3) - 1, Math.floor(k / 9)];
+      const other = (h * deep + j + b) * wide + i + a;
+      if (i + a < 0 || i + a >= wide || j + b < 0 || j + b >= deep || first[other + 1]! - first[other]! <= most) continue;
+      let corners = 0;
+      for (let corner = 0; corner < 4; corner += 1) {
+        const beside = (corner & 1 ? a >= 0 : a <= 0) && (corner & 2 ? b >= 0 : b <= 0);
+        if (beside) corners |= (h === high ? 0x11 : 0x10) << corner; // the last four bits are for the height where the other lists begin
       }
+      full.push({ cell: other, corners });
+    }
+    for (let place = 0; place < Math.min(most, first[cell + 1]! - first[cell]!); place += 1) {
+      const n = known[first[cell]! + place]!;
+      // One bit for each corner of the cell: do all the cells around it look at this lamp (or are out of its reach)?
+      let around = 0xff;
+      for (const { cell: other, corners } of full) if (around & corners && leftOut(other, n)) around &= ~corners;
+      ids[4 * LAYERS * cell + place] = ((around << 24) | (n + 1)) >>> 0;
     }
   }
   uniforms.lampChart.value.dispose();

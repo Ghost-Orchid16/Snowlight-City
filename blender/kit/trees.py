@@ -386,6 +386,8 @@ def _crotch_snow(k, skeleton, b, index, seed):
 
 def drift(k, radius, height, seed, far=False, segments=28):
     """A soft round drift at the foot of a tree, running out to nothing along a wavy edge."""
+    if shapes.COARSE == 2:
+        return
     segments = 12 if far else segments
     dice, rings = Dice(seed), []
     waves = [(n, size, dice(0.0, 2.0 * math.pi)) for n, size in ((2, 0.09), (3, 0.07), (5, 0.03))]
@@ -405,6 +407,8 @@ def drift(k, radius, height, seed, far=False, segments=28):
 
 def _guard(k, half=0.68, height=0.5, seed=1, far=False):
     """A low iron tree guard round a street tree's pit, with snow on its rails and in the pit."""
+    if shapes.COARSE == 2:
+        return
     iron = "iron_black"
     corners = [(-half, -half), (half, -half), (half, half), (-half, half)]
     if far:  # its dark outline round a flat bed of snow
@@ -456,13 +460,15 @@ def _wound_lights(k, skeleton, colours, scale, far=False):
         first = 0.1 if b.level == 0 else 0.04
         n = int(b.length * (0.98 - first) / ((0.12 if b.level == 0 else 0.16) * (3.0 if far else 1.0)))
         for j in range(n):
+            count += 1
+            if shapes.COARSE == 2 and count % 4:
+                continue
             t = first + (0.98 - first) * (j + 0.5) / n
             (p, r), d = b.at(t), b.heading(t)
             out = _turned(d, math.pi / 2.0, GOLDEN * (b.level + 1) + j * 2.15)
             flat = math.hypot(d[0], d[1])
             snow = 1.1 * SNOW_DEPTH[b.level] * scale * shapes._smoothstep(0.26, 0.7, flat) * max(0.0, out[2])
-            _bulb(k, v_add(p, v_scale(out, r + snow + 0.026)), colours[count % len(colours)], 2.2 if far else 1.4, far)
-            count += 1
+            _bulb(k, v_add(p, v_scale(out, r + snow + 0.026)), colours[(count - 1) % len(colours)], (2.2 if far else 1.4) * (2.0 if shapes.COARSE == 2 else 1.0), far)
 
 
 # -- broadleaf trees and shrubs ------------------------------------------------------------------
@@ -478,6 +484,12 @@ def _start(spec, palette):
 def _far_tree(k, spec, skeleton, scale, seed):
     """A broadleaf tree from afar: trunk and limbs, the snow on them, and one large spray per branch."""
     bark = spec.get("bark", "bark_brown")
+    if shapes.COARSE == 2:
+        for b in skeleton:
+            if b.level == 0:
+                k.put(shapes.tube([b.points[0], b.points[-1]], b.radii[0], 4, (None, None), [b.radii[0], b.radii[-1]]), bark)
+        _crowns(k, skeleton, 1, "crown", spec.get("twig", bark), seed)
+        return
     for b in skeleton:
         if b.level > 1:
             continue
@@ -541,7 +553,7 @@ def shrub(spec, palette):
     skeleton = grow("shrub", seed, scale)
     bark = spec.get("bark", "bark_brown")
     if far:
-        _crowns(k, skeleton, 1, "crown", bark, seed)
+        _crowns(k, skeleton, 1 if shapes.COARSE != 2 else 0, "crown", bark, seed)
     else:
         _taper(skeleton, scale)
         _bark(k, skeleton[1:], seed, bark, bark, 0.0, scale)
@@ -551,7 +563,7 @@ def shrub(spec, palette):
     forks = [b.points[-1] for b in skeleton if b.level == 1]
     middle = tuple(sum(p[i] for p in forks) / len(forks) for i in range(3))
     _cushion(k, (middle[0], middle[1], middle[2] - 0.02 * scale), (0.3 * scale, 0.28 * scale, 0.17 * scale), seed, 6 if far else 9)
-    for i, p in enumerate(forks[1::2]):
+    for i, p in enumerate(forks[1::2] if shapes.COARSE != 2 else ()):
         r = scale * dice(0.14, 0.2)
         _cushion(k, tuple(m + (q - m) * 0.8 for m, q in zip(middle, p)), (r, 0.95 * r, 0.55 * r), seed + i + 1, 5 if far else 9)
     drift(k, 0.62 * scale, 0.14, seed + 5, far)
@@ -693,6 +705,24 @@ def light_fir(k, height, levels, tiers, greens, seed):
     return ends
 
 
+def _least_fir(k, height, radius, skirt, green, seed):
+    """A conifer for seeing whole districts: three green cones with jagged hems, and on each one of snow that lets
+    the green tips stick out. Returns the tips."""
+    dice, tips = Dice(seed), []
+    for i, (low, high, reach) in enumerate(((0.0, 0.56, 1.0), (0.3, 0.8, 0.7), (0.58, 1.0, 0.42))):
+        foot, top = skirt + (height - skirt) * low, skirt + (height - skirt) * high
+        for swatch, share, lift in ((green, 1.0, 0.0), (None, 0.84, 0.05 * height)):
+            hem = []
+            for j in range(8):
+                a = math.pi * (j + 0.3 * i + (0.5 if swatch is None else 0.0)) / 4.0
+                r = share * reach * radius * (1.0 if j % 2 else 0.72) * dice(0.92, 1.08)
+                hem.append((r * math.cos(a), r * math.sin(a), foot + lift + (0.0 if j % 2 else 0.04 * height)))
+            cone = shapes.loft([hem, [(0.0, 0.0, top + 0.6 * lift)] * 8])
+            k.snow(cone) if swatch is None else k.put(cone, swatch)
+            tips += hem if swatch else []
+    return tips
+
+
 def fir(spec, palette):
     """A snowy conifer: tiers of sagging boughs, shorter towards the top. spec: height, radius, tiers,
     boughs (in the lowest tier), greens, lights (colours), star, far."""
@@ -713,6 +743,14 @@ def fir(spec, palette):
         x = i / (tiers - 0.3)
         levels.append((skirt + (0.93 * height - skirt) * (1.0 - (1.0 - x) ** 1.32), radius * (0.93 * (1.0 - x) ** 0.92 + 0.07)))
     levels.append((0.95 * height, 0.05 * radius))
+    if shapes.COARSE == 2:
+        for i, p in enumerate(_least_fir(k, height, radius, skirt, greens[0], seed)):
+            if spec.get("lights"):
+                _bulb(k, p, spec["lights"][i % len(spec["lights"])], 3.6, True)
+        if spec.get("star"):
+            _star(k, (0.0, 0.0, 1.012 * height), 0.13 * scale + 0.07, 0.04)
+        mesh.check()
+        return mesh
     if far:
         ends = light_fir(k, height, levels, max(6, int(round(0.7 * tiers))), greens, seed)
     for i, (z, length) in enumerate(levels[:-1]):

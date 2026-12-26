@@ -428,14 +428,17 @@ class Builder:
 
     # -- adding geometry ----------------------------------------------------------------------
 
-    def add(self, piece, local_uv=None, mask=None):
+    def add(self, piece, local_uv=None, mask=None, keep=False):
         """Add a piece. local_uv(point) -> (s, t) in [0, 1] spreads UVMap across the swatch texel.
-        mask: one (u, v) per point of the piece, for the UVMask layer of cut-out cards (kit/masks.py)."""
+        mask: one (u, v) per point of the piece, for the UVMask layer of cut-out cards (kit/masks.py).
+        keep: far models keep it, however thin it is."""
         if self.swatch is None:
             raise ValueError("paint() a swatch before adding geometry")
         mesh = self.mesh
+        if not piece.faces:
+            return len(mesh.positions)
         matrix = self._stack[-1]
-        if local_uv is None and mask is None and not self.palette.glows(self.swatch) and too_small([m_point(matrix, p) for p in piece.points]):
+        if not keep and local_uv is None and mask is None and not self.palette.glows(self.swatch) and too_small([m_point(matrix, p) for p in piece.points]):
             return len(mesh.positions)
         nm = m_normal_matrix(matrix)
         flip = m_det(matrix) < 0.0

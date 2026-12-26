@@ -230,6 +230,7 @@ export class Veil implements AirVeil {
     if (this.level > 0) this.moonbeams.render(renderer);
     drawFull(renderer, this.look, this.target);
     if (!this.beams) return;
+    this.beams.look(eye);
     const { autoClear } = renderer;
     renderer.autoClear = false;
     renderer.render(this.beams.scene, eye); // on top of the mist, in the same small picture

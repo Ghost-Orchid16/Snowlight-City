@@ -94,6 +94,8 @@ class Kit:
             polygons = [[middle, a, b] for a, b in zip(outline, outline[1:] + outline[:1])]
         else:
             polygons = [[(x0, z0), (x1, z0), (x1, z1), (x0, z1)]]
+        if shapes.COARSE == 2:  # flat on the wall, which has no holes
+            y = min(y, 0.0) - 0.02
         with self.b.using(swatch=self.pane, _WINDOW=(1.0, seed), uvs={"UVWindow": (1.0, seed)}):
             for polygon in polygons:
                 self.b.add(flat(polygon, y), local_uv=shapes.pane_uv(x0, x1, z0, z1))
@@ -133,6 +135,15 @@ def pilaster(k, x0, x1, z0, z1, proj, swatch, cap=True):
         k.put(cube((x0 - 0.03, -proj - 0.03, z1 - 0.12), (x1 + 0.03, 0.0, z1), 0.015, ("+y",)), swatch)
 
 
+def bulb(k, x, y, z, i, radii, colour):
+    """Number i in a row of small bulbs. In the lightest models one large bulb stands for four of them."""
+    if shapes.COARSE == 2:
+        if i % 4 == 1:
+            k.put(shapes.ellipsoid((x, y, z), tuple(2.0 * r for r in radii), 4, 2), colour)
+        return
+    k.put(shapes.ellipsoid((x, y, z), radii, 4, 3), colour)
+
+
 def _sprig(k, foot, heading, length, i, tone="fir_green"):
     """One cut-out sprig of needles that lies flat in the plane of `heading` and x."""
     masks.folded(k, foot, heading, length, 0.72 * length, "needles", tone, roll=0.35 * (rand(7, i) - 0.5), fold=16.0, mirror=i % 2 == 1, bend=0.8)
@@ -141,6 +152,8 @@ def _sprig(k, foot, heading, length, i, tone="fir_green"):
 def wreath(k, x, y, z, size=1.0):
     """An evergreen wreath with a red bow, berries and gold baubles, hung facing -y. Its needles are
     cut-out cards: two rounds of sprigs, one leaning outwards and one leaning in."""
+    if shapes.COARSE == 2:
+        return
     ring = 0.22 * size
     with k.b.at(m_translate((x, y, z)), m_rotate("x", 90.0)):  # here z comes out of the wall
         k.put(shapes.torus((0.0, 0.0, 0.0), ring, 0.05 * size, segments=12, sides=4, scale=(1.0, 1.0, 0.85)), "fir_core")
@@ -282,6 +295,8 @@ def glazed_grid(k, x0, x1, z0, z1, columns, rows, y, seed, frame, bar=0.07, deep
 
 def window_box(k, x0, x1, z_top, seed):
     """A painted planter under a sill with evergreen sprigs poking through the snow."""
+    if shapes.COARSE == 2:
+        return
     k.put(cube((x0, -0.3, z_top - 0.22), (x1, -0.12, z_top), 0.012, ("+y",)), "wood_brown")
     count = max(2, int((x1 - x0) / 0.2))
     for i in range(count):
@@ -345,6 +360,15 @@ def door(k, x0, x1, z0, z1, *, colour="door_red", wall="brick_red", recess=0.22,
          wreath_on=False, step=True, step_swatch="limestone", snow=True, lanterns=False):
     """A recessed entrance: reveals, a threshold, one or two panelled (or glazed) leaves, an optional
     transom light (seed), a surround (casing, pilasters, pediment or hood), a wreath and a step."""
+    if shapes.COARSE == 2:  # painted on the wall
+        k.put(flat([(x0, z0), (x1, z0), (x1, z1), (x0, z1)], -0.01), colour)
+        with k.panes("glass_plain"):
+            if transom is not None:
+                k.glass(x0, x1, z1 - transom_h, z1, 0.0, transom)
+            for n, seed in enumerate(seeds if glazed else ()):
+                a, wide = x0 + n * (x1 - x0) / leaves, (x1 - x0) / leaves
+                k.glass(a + 0.09, a + wide - 0.09, z0 + 0.95, z1 - 0.16 - (transom_h if transom is not None else 0.0), 0.0, seed)
+        return
     seed_i = int((transom or (seeds[0] if seeds else 0.37)) * 983)
     k.put(shapes.reveal(x0, x1, z0, z1, recess, WALL_FRAME, "lrt"), wall)
     k.put(cube((x0, 0.0, z0 - 0.02), (x1, recess, z0), 0.0, ("-x", "+x", "-y", "+y", "-z")), step_swatch)
@@ -424,6 +448,15 @@ def door(k, x0, x1, z0, z1, *, colour="door_red", wall="brick_red", recess=0.22,
 
 def awning(k, x0, x1, z_top, depth, drop, colours, stripe=0.32, valance=0.24, seed=1, snow=True):
     """A canvas awning sloping out from the wall: stripes, a scalloped valance, side cheeks and snow."""
+    if shapes.COARSE == 2:
+        low, foot = z_top - drop, z_top - drop - valance
+        k.put(flat([(x0, foot), (x1, foot), (x1, low), (x0, low)], -depth), colours[0])
+        for x, turn in ((x0, 1), (x1, -1)):
+            cheek = [(x, 0.0, z_top), (x, 0.0, low), (x, -depth, low)][::turn]
+            k.put(shapes.Piece(cheek, [[0, 1, 2]], [[(-float(turn), 0.0, 0.0)] * 3]), colours[0])
+        cloth = shapes.quad((x0, -depth, low + 0.05), (x1, -depth, low + 0.05), (x1, 0.0, z_top + 0.05), (x0, 0.0, z_top + 0.05))
+        k.snow(cloth) if snow else k.put(cloth, colours[0])
+        return
     slope = math.atan2(drop, depth)
     length = math.hypot(depth, drop)
     count = max(1, int(round((x1 - x0) / stripe)))
@@ -487,7 +520,7 @@ def storefront(k, x0, x1, z0, z1, seed, *, display, frame="paint_navy", wall="br
     transom lights, pilasters, a sign fascia above and an optional striped awning. display: the glass
     swatch of the display windows, which says what they show."""
     iseed = int(seed * 1000)
-    yb = set_back
+    yb = set_back if shapes.COARSE != 2 else 0.0
     k.put(shapes.reveal(x0, x1, z0, z1, yb, WALL_FRAME, "lrt"), frame)
     dx0 = x0 + (x1 - x0 - door_w) * door_at
     dx1 = dx0 + door_w
@@ -581,6 +614,11 @@ def bay_window(k, xc, front_w, depth, z0, z1, floors, seed, *, wall, trim="wood_
 def fire_escape(k, x0, x1, floors, seed, depth=0.95, swatch=IRON):
     """An iron fire escape: a balcony at each floor (z of the floor), railings, stairs between them
     and a counterweighted drop ladder under the lowest balcony."""
+    if shapes.COARSE == 2:  # the edges of the balconies, and the snow on them
+        for z in floors:
+            k.put(flat([(x0, z - 0.06), (x1, z - 0.06), (x1, z + 0.24), (x0, z + 0.24)], -depth), swatch)
+            k.snow(shapes.quad((x0, -depth, z + 0.04), (x1, -depth, z + 0.04), (x1, 0.0, z + 0.04), (x0, 0.0, z + 0.04)))
+        return
     rail_h = 0.95
     for i, z in enumerate(floors):
         k.put(cube((x0, -depth, z - 0.06), (x1, 0.0, z), 0.0, ("+y",)), swatch)
@@ -720,6 +758,9 @@ def picket_fence(k, points, height=0.9, swatch="paint_white", seed=1, snow=True,
             continue
         angle = math.degrees(math.atan2(by - ay, bx - ax))
         with k.b.at(m_translate((ax, ay, 0.0)), m_rotate("z", angle)):
+            if shapes.COARSE == 2:  # a board that covers as much as all the pickets do
+                k.put(cube((0.0, -0.01, 0.3 * height), (length, 0.01, 0.8 * height), 0.0, ("-x", "+x", "-z", "+z")), swatch)
+                continue
             k.put(cube((-0.05, -0.05, 0.0), (0.05, 0.05, height + 0.1), 0.01, ("-z",)), swatch)
             k.put(shapes.pyramid((0.0, 0.0, height + 0.1), 0.12, 0.07), swatch)
             for zr in (0.25, height - 0.15):
@@ -750,7 +791,6 @@ def string_lights(k, path, colours, sag=0.12, spacing=0.3, seed=1, wire=IRON):
             pts.append((p[0], p[1], p[2] - sag * 4.0 * t * (1.0 - t)))
         k.put(shapes.tube(pts, 0.008, segments=3, caps=(None, None)), wire)
         for p in pts[1:-1]:
-            colour = colours[(count + int(seed)) % len(colours)]
-            k.put(shapes.ellipsoid((p[0], p[1], p[2] - 0.035), (0.022, 0.022, 0.034), 4, 3), colour)
+            bulb(k, p[0], p[1], p[2] - 0.035, count, (0.022, 0.022, 0.034), colours[(count + int(seed)) % len(colours)])
             count += 1
     return count

@@ -52,6 +52,9 @@ def flat_roof(k, x0, x1, y0, y1, z_roof, z_parapet, *, wall, coping="limestone",
     if cell is None:  # finer on small roofs, coarser on big ones
         cell = max(0.35, min(0.8, math.sqrt((x1 - x0) * (y1 - y0)) / 22.0))
     t = thick
+    if shapes.COARSE == 2 and brimful:
+        k.snow(shapes.snow_field(x0, x1, y0, y1, z_parapet, snow_t))
+        return
     ix0, ix1 = (x0 + t if "l" in sides else x0), (x1 - t if "r" in sides else x1)
     iy0, iy1 = (y0 + t if "f" in sides else y0), (y1 - t if "b" in sides else y1)
     inner = {
@@ -63,6 +66,14 @@ def flat_roof(k, x0, x1, y0, y1, z_roof, z_parapet, *, wall, coping="limestone",
     for side in sides:
         origin, U, (u0, u1) = inner[side]
         k.put(shapes.wall(u0, u1, z_roof, z_parapet, (origin, U, (0.0, 0.0, 1.0))), wall)
+    if shapes.COARSE == 2:
+        k.snow(shapes.snow_field(ix0, ix1, iy0, iy1, z_roof, snow_t))
+        rims = {"f": (x0, x1, y0, iy0), "b": (x0, x1, iy1, y1), "l": (x0, ix0, iy0, iy1), "r": (ix1, x1, iy0, iy1)}
+        for side in sides:
+            a, b, c, e = rims[side]
+            rim = shapes.quad((a, c, z_parapet), (b, c, z_parapet), (b, e, z_parapet), (a, e, z_parapet))
+            k.snow(rim) if coping_snow else k.put(rim, coping)
+        return
     with k.b.using(swatch=coping):
         o = 0.05
         if "f" in coping_sides:
@@ -110,6 +121,9 @@ def gable_roof(k, x0, x1, y0, y1, z_eave, pitch, *, swatch="shingle_grey", wall=
     z_ridge = z_eave + half * tan
     tv = thick / math.cos(math.radians(pitch))
     xa, xb = x0 - gable_over, x1 + gable_over
+    if shapes.COARSE == 2:
+        return _light_gable(k, (x0, x1), (xa, xb), (yc - half - overhang, yc, yc + half + overhang), (z_eave, z_eave - overhang * tan, z_ridge), tv,
+                            swatch, wall, trim, snow, lights, gable_walls, (y0, y1), seed)
     frame = ((xa, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0))
     for s in (-1.0, 1.0):
         y_e = yc + s * (half + overhang)
@@ -154,6 +168,29 @@ def gable_roof(k, x0, x1, y0, y1, z_eave, pitch, *, swatch="shingle_grey", wall=
         y_e = yc - (half + overhang)
         z_e = z_eave - overhang * tan - 0.1
         parts.string_lights(k, [(xa + 0.1, y_e - 0.03, z_e), (xb - 0.1, y_e - 0.03, z_e)], lights, sag=0.12, spacing=0.3, seed=seed)
+    return z_ridge
+
+
+def _light_gable(k, walls_x, edge_x, ys, zs, thick, swatch, wall, trim, snow, lights, gable_walls, walls_y, seed):
+    """The lightest gable roof: two sheets (snow or shingles), the boards along their edges and the gable ends."""
+    (x0, x1), (xa, xb), (ya, yc, yb), (z_eave, z_low, z_ridge) = walls_x, edge_x, ys, zs
+    low, high = z_low + thick, z_ridge + thick
+    for a, b, y, z in ((xa, xb, ya, z_low), (xb, xa, yb, z_low)):
+        slope = shapes.quad((a, y, z + thick), (b, y, z + thick), (b, yc, high), (a, yc, high))
+        k.snow(slope) if snow else k.put(slope, swatch)
+        k.put(shapes.quad((a, y, z - 0.12), (b, y, z - 0.12), (b, y, low), (a, y, low)), trim)
+    for end, (x, edge) in enumerate(((x0, xa), (x1, xb))):
+        out = (-1.0 if end == 0 else 1.0, 0.0, 0.0)
+        if gable_walls[end]:
+            piece = shapes.Piece([(x, walls_y[0], z_eave), (x, walls_y[1], z_eave), (x, yc, z_ridge)])
+            shapes._emit(piece, [0, 1, 2], [out] * 3, out)
+            k.put(piece, wall)
+        for y in (ya, yb):
+            board = shapes.Piece([(edge, y, z_low - 0.06), (edge, yc, z_ridge - 0.06), (edge, yc, high + 0.05), (edge, y, low + 0.05)])
+            shapes._emit(board, [0, 1, 2, 3], [out] * 4, out)
+            k.put(board, trim)
+    if lights:
+        parts.string_lights(k, [(xa + 0.1, ya - 0.03, z_low - 0.1), (xb - 0.1, ya - 0.03, z_low - 0.1)], lights, sag=0.12, spacing=0.3, seed=seed)
     return z_ridge
 
 

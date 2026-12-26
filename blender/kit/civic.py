@@ -436,7 +436,7 @@ def cinema(spec, palette):
                 bulbs = int(2.0 * half / 0.32)
                 for i in range(bulbs + 1) if turn == 0.0 else range(1, bulbs):  # the corners belong to the front
                     for bz in (mz0 + 0.07, mz1 - 0.07):
-                        k.put(shapes.ellipsoid((-half + 2.0 * half * i / bulbs, -0.05, bz), (0.05, 0.05, 0.05), 4, 3), "bulb_warm")
+                        parts.bulb(k, -half + 2.0 * half * i / bulbs, -0.05, bz, i, (0.05, 0.05, 0.05), "bulb_warm")
         k.snow(shapes.snow_field(x0 + 0.63, x1 - 0.63, my + 0.03, -0.03, mz1, 0.12, cell=0.4, seed=B.iseed + 3, edges={"+y": "wall"}))
         k.icicles(x0 + 0.8, x1 - 0.8, my + 0.02, mz0, 10, 0.3, B.iseed + 4)
         # Vertical blade sign over the marquee.
