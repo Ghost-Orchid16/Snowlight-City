@@ -345,6 +345,30 @@ def carousel(spec, palette):
     return A.finish()
 
 
+def rink(spec, palette):
+    """A rink on a square: smooth ice between white boards, with a way in on both long sides."""
+    A = Asset(spec, palette)
+    k = A.k
+    w, d, r, steps = 0.5 * spec["w"], 0.5 * spec["d"], 3.4, 2 if shapes.COARSE else 5
+    corner = [math.radians(90.0 * i / steps) for i in range(steps + 1)]
+    outline = [(sx * (w - r + r * math.cos(a)), sy * (d - r + r * math.sin(a))) for sx, sy, turns in ((1, 1, corner), (-1, 1, corner[::-1]), (-1, -1, corner), (1, -1, corner[::-1])) for a in turns]
+    k.put(shapes.loft([[(x, y, 0.0) for x, y in outline], [(x, y, 0.06) for x, y in outline]], caps=(None, "flat"), smooth=False), "ice_pale", keep=True)
+    gate = 1.3
+    for (ax, ay), (bx, by) in zip(outline, outline[1:] + outline[:1]):
+        boards = [((ax, ay), (bx, by))]
+        if ay == by:  # a long side
+            s = 1.0 if bx > ax else -1.0
+            boards = [((ax, ay), (-s * gate, ay)), ((s * gate, ay), (bx, by))]
+        for (px, py), (qx, qy) in boards:
+            long = math.hypot(qx - px, qy - py)
+            with k.b.at(m_translate((px, py, 0.0)), m_rotate("z", math.degrees(math.atan2(qy - py, qx - px)))):
+                k.put(cube((0.0, -0.06, 0.0), (long, 0.06, 1.02), 0.0), "paint_white")
+                k.put(cube((-0.02, -0.075, 0.06), (long + 0.02, 0.075, 0.22), 0.0), "paint_tomato", keep=False)
+                k.put(cube((-0.03, -0.09, 1.0), (long + 0.03, 0.09, 1.08), 0.0), "paint_navy", keep=True)
+                k.snow(cube((0.0, -0.08, 1.07), (long, 0.08, 1.13), 0.02))
+    return A.finish()
+
+
 # -- gardens ---------------------------------------------------------------------------------------
 
 def hoop(spec, palette):

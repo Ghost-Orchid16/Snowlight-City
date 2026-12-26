@@ -43,6 +43,7 @@ ARCHETYPES = {
     "fountain_frozen": grounds.fountain_frozen,
     "street_clock": grounds.street_clock,
     "carousel": grounds.carousel,
+    "rink": grounds.rink,
     "hoop": grounds.hoop,
     "shed": grounds.shed,
     "fence_board": grounds.fence_board,

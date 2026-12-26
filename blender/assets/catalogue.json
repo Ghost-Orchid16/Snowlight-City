@@ -2936,6 +2936,14 @@
       "seed": 0.856
     },
     {
+      "id": "rink",
+      "family": "park",
+      "archetype": "rink",
+      "seed": 0.891,
+      "w": 26.0,
+      "d": 13.0
+    },
+    {
       "id": "hoop",
       "family": "yard",
       "archetype": "hoop",
