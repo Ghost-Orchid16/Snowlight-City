@@ -92,7 +92,8 @@ def curtain(B, block, side, z0, z1, storey, panel, *, spandrel="glass_spandrel",
         for p in range(n + 1):
             x = u0 + (u1 - u0) * p / n
             k.put(cube((x - 0.05, -0.1, z0), (x + 0.05, 0.0, z1), 0.0, ("+y", "-z")), mullion)
-        k.put(shapes.quad((u0, 0.0, z1), (u1, 0.0, z1), (u1, 0.0, z1 + parapet), (u0, 0.0, z1 + parapet)), spandrel)
+        if parapet:
+            k.put(shapes.quad((u0, 0.0, z1), (u1, 0.0, z1), (u1, 0.0, z1 + parapet), (u0, 0.0, z1 + parapet)), spandrel)
         k.put(cube((u0 - 0.02, -0.12, z1 - 0.3), (u1 + 0.02, 0.0, z1), 0.0, ("+y",)), mullion)
 
 

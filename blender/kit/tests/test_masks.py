@@ -10,7 +10,6 @@ import unittest
 from kit import masks
 from kit.masks import SHEET
 from kit.palette import Palette
-from kit.tests.test_catalogue import BUILT
 
 
 class TestSheet(unittest.TestCase):
@@ -37,30 +36,6 @@ class TestSheet(unittest.TestCase):
         self.assertRaises(ValueError, masks.rect, "candle")
         u0, v0, u1, v1 = masks.rect("twig_crooked")
         self.assertEqual((u0, v0, u1, v1), (0.0, 0.75, 0.25, 1.0), "Blender's v runs up from the sheet's foot")
-
-
-class TestCards(unittest.TestCase):
-    def test_every_card_lies_on_one_shape(self):
-        tiles = {name: masks.rect(name) for name, tile in SHEET["tiles"].items() if tile["kind"] == "cutout"}
-        used = set()
-        for entry, mesh, _ in BUILT.values():
-            if masks.MATERIAL not in mesh.materials:
-                self.assertNotIn(masks.LAYER, mesh.uvs, entry["id"])
-                continue
-            self.assertEqual(mesh.uv_order[-1], masks.LAYER, "%s: the browser looks for the sheet on the last UV set" % entry["id"])
-            slot, uvs = mesh.materials.index(masks.MATERIAL), mesh.uvs[masks.LAYER]
-            for t in range(mesh.triangle_count()):
-                corners = uvs[3 * t:3 * t + 3]
-                if mesh.tri_material[t] != slot:
-                    self.assertEqual(corners, [(0.0, 0.0)] * 3, entry["id"])
-                    continue
-                home = [name for name, (u0, v0, u1, v1) in tiles.items()
-                        if all(u0 - 1e-9 <= u <= u1 + 1e-9 and v0 - 1e-9 <= v <= v1 + 1e-9 for u, v in corners)]
-                self.assertEqual(len(home), 1, "%s: a card lies on exactly one shape" % entry["id"])
-                (ax, ay), (bx, by), (cx, cy) = corners
-                self.assertGreater(abs((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)), 1e-7, "%s: a card shows its shape" % entry["id"])
-                used.add(home[0])
-        self.assertEqual(used, set(tiles), "every cut-out shape on the sheet is used by some model")
 
 
 if __name__ == "__main__":

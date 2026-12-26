@@ -9,7 +9,7 @@ import unittest
 
 from kit import masks, trees
 from kit.mesh import v_dot, v_len, v_scale, v_sub
-from kit.tests.test_catalogue import BUILT
+from kit.tests.test_catalogue import BUILT, by_family
 
 SEEDS = (3, 1417, 2025)
 
@@ -79,8 +79,8 @@ class TestSkeleton(unittest.TestCase):
 class TestTreeModels(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.built = [b for b in BUILT.values() if b[0]["family"] == "trees"]
-        cls.far = [b for b in BUILT.values() if b[0]["family"] == "trees_far"]
+        cls.built = by_family("trees")
+        cls.far = by_family("trees_far")
 
     def test_variety(self):
         self.assertGreaterEqual(len(self.built), 10)

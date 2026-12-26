@@ -15,7 +15,7 @@ import { makeBanks } from './banks';
 import { blockSpots, standingPeople } from './blocks';
 import { Chunks } from './chunks';
 import { Floes, type LanePlan } from './floes';
-import { FAR_QUAY_WEST, Land, layCountry, QUAYS, RIM, TOWN, WATER_FIELD, woods } from './land';
+import { FAR_QUAY_WEST, Land, layCountry, QUAYS, RIM, RIVER, TOWN, WATER_FIELD, woods } from './land';
 import { chance, EDGE, PARKED_SPOTS, ROAD_LEVEL, START, STREETS_X, streetSpots, type Spot } from './layout';
 import { PARKED } from './paints';
 import { WATER_LEVEL, type Shore } from './shore';
@@ -101,9 +101,9 @@ function riverside(shore: Shore): Spot[] {
   }
   for (let n = 0, x = 480; x < 640; n += 1, x += 7 + 9 * chance(n, 2)) for (const way of [-1, 1]) ashore(x, 140 + 0.52 * (x - 480), 0, way, n);
   for (let n = 0, turn = 0; turn < 360; n += 1, turn += 5 + 8 * chance(n, 3)) ashore(-345, 243, Math.sin((turn * Math.PI) / 180), Math.cos((turn * Math.PI) / 180), n);
-  for (const [model, x, z, turn, down] of [['rock_group', 42, 127.5, 30, 0.1], ['rock_pair', -86, 147, 130, 0.08], ['rock_group', -300, 128, 210, 0.05], ['rock_pair', -338, 150, 20, 0.08], ['rock_pair', 232, 130.5, 60, 0.08], ['rock_group', 402, 143, 100, 0.1]] as const) {
-    out.push({ model: `water/${model}`, x, z, turn, y: WATER_LEVEL - down, size: model === 'rock_group' ? 1.25 : 1 });
-  }
+  RIVER.rocks?.forEach(([x, z, radius], n) => {
+    out.push({ model: `water/${radius > 1.15 ? 'rock_group' : 'rock_pair'}`, x, z, turn: 360 * chance(n, 4), y: WATER_LEVEL - 0.08, size: radius > 1.15 ? 1.25 : 1 });
+  });
   return out;
 }
 

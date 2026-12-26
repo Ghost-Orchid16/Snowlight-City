@@ -23,7 +23,7 @@ from kit.palette import Palette  # noqa: E402
 from kit.scene import MATERIALS, build_pipeline_test  # noqa: E402
 
 
-SLOWEST_FIRST = ("apartments", "shops", "trees", "rowhouses", "houses", "towers", "civic", "people", "vehicles", "apartments_far", "shops_far", "rowhouses_far", "houses_far")
+SLOWEST_FIRST = ("skyline", "shops", "flats", "stores", "apartments", "trees", "landmarks", "rowhouses", "lofts", "houses", "towers", "civic", "people", "vehicles", "bridges", "skyline_far", "flats_far", "shops_far", "apartments_far", "stores_far")
 
 
 def build(name, out):

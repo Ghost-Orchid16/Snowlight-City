@@ -11,8 +11,9 @@ import os
 import struct
 import tempfile
 import unittest
+from concurrent.futures import ProcessPoolExecutor
 
-from kit import catalogue, parts, people
+from kit import catalogue, masks, parts, people
 from kit.glb import to_gltf, write_glb
 from kit.mesh import Builder, v_cross, v_dot, v_len, v_norm, v_sub
 from kit.palette import Palette
@@ -21,17 +22,29 @@ from kit.tests.checks import lies_upside_down, snow_pieces
 
 PALETTE = Palette()
 CATALOGUE = catalogue.load()
-BUILT = {}
-for _entry in CATALOGUE["assets"]:
-    BUILT[_entry["id"]] = (_entry,) + catalogue.build_asset(_entry, PALETTE)
-BUILDING_FAMILIES = ("rowhouses", "houses", "shops", "civic", "towers", "apartments")
+ENTRIES = {e["id"]: e for e in CATALOGUE["assets"]}
+
+
+class Built(dict):
+    """The models by their names, each built when a test first asks for it: (entry, mesh, markers)."""
+
+    def __missing__(self, name):
+        self[name] = (ENTRIES[name],) + catalogue.build_asset(ENTRIES[name], PALETTE)
+        return self[name]
+
+
+BUILT = Built()
+BUILDING_FAMILIES = ("rowhouses", "houses", "shops", "stores", "civic", "landmarks", "towers", "skyline", "apartments", "flats", "lofts")
 BUDGETS = {"rowhouses": 13000, "houses": 16000, "shops": 14000, "civic": 20000, "towers": 20000, "apartments": 26000,
            "street": 4000, "people": 4500, "trees": 21000, "trees_far": 1500, "water": 2000, "vehicles": 6000,
            "rowhouses_far": 3700, "houses_far": 6000, "shops_far": 4400, "civic_far": 5400, "towers_far": 6800, "apartments_far": 11000,
            "street_far": 1900, "people_far": 1200, "vehicles_far": 1900,
            "rowhouses_least": 400, "houses_least": 320, "shops_least": 340, "civic_least": 1100, "towers_least": 1500, "apartments_least": 850,
-           "street_least": 130, "people_least": 60, "vehicles_least": 400, "trees_least": 280}
-DEEPEST = {"water": -1.65}  # the quay wall goes down into the river; nothing else reaches below -0.31
+           "street_least": 130, "people_least": 60, "vehicles_least": 400, "trees_least": 280,
+           "stores": 17500, "landmarks": 30000, "skyline": 32000, "flats": 30000, "lofts": 25000, "bridges": 20000, "park": 6000, "yard": 2000, "lake": 6500,
+           "stores_far": 6300, "landmarks_far": 13000, "skyline_far": 17000, "flats_far": 11500, "lofts_far": 11500, "bridges_far": 11000, "park_far": 3700, "yard_far": 700, "lake_far": 2800,
+           "stores_least": 420, "landmarks_least": 2900, "skyline_least": 3100, "flats_least": 1150, "lofts_least": 1750, "bridges_least": 2000, "park_least": 760, "yard_least": 110, "lake_least": 850}
+DEEPEST = {family + look: -1.65 for family in ("water", "bridges", "lake") for look in ("", "_far", "_least")}  # what goes down into the water; nothing else reaches below -0.31
 
 
 def by_family(*families):
@@ -67,6 +80,174 @@ def pane_size(mesh, t):
     return v_len(right), v_len(up)
 
 
+# -- what every model has to get right --------------------------------------------------------------
+
+CHECK = unittest.TestCase()
+GLASS = {name: PALETTE.texel_rect(name, 0.0) for name, surface in PALETTE.surfaces["swatches"].items() if surface["pattern"] == "glass"}
+TILES = {name: masks.rect(name) for name, tile in masks.SHEET["tiles"].items() if tile["kind"] == "cutout"}
+
+
+def budget_and_origin(entry, mesh, openings):
+    CHECK.assertLessEqual(mesh.triangle_count(), BUDGETS[entry["family"]], entry["id"])
+    (x0, y0, z0), (x1, y1, z1) = mesh.bounds()
+    loose = 0.1 if entry.get("light") else 0.0  # light versions leave thin plates out
+    CHECK.assertTrue(x0 <= loose and x1 >= -loose and y0 <= loose and y1 >= -loose, "origin inside the footprint")
+    if entry["family"] in BUILDING_FAMILIES or entry["family"] == "people":
+        CHECK.assertAlmostEqual(z0, 0.0, delta=0.05, msg="stands on z = 0")
+    else:
+        CHECK.assertGreaterEqual(z0, DEEPEST.get(entry["family"], -0.31))
+
+
+def faces_agree_with_normals(entry, mesh, openings):
+    least = -0.05 if entry.get("light") else 0.0  # their round shapes have few corners, up to a right angle apart
+    for t, tri in enumerate(mesh.triangles):
+        a, b, c = (mesh.positions[i] for i in tri)
+        n = v_cross(v_sub(b, a), v_sub(c, a))
+        CHECK.assertGreater(v_len(n), 1e-10, "degenerate triangle")
+        n = v_norm(n)
+        for k in range(3):
+            CHECK.assertGreaterEqual(v_dot(n, mesh.normals[3 * t + k]), least, "flipped corner (%s)" % mesh.tri_swatch[t])
+
+
+def snow_is_the_right_way_up(entry, mesh, openings):
+    for piece in snow_pieces(mesh):
+        CHECK.assertFalse(lies_upside_down(mesh, piece), "snow upside down near %s" % (tuple(round(v, 2) for v in mesh.positions[mesh.triangles[piece[0]][0]]),))
+
+
+def window_glass(entry, mesh, openings):
+    """Gives back the kinds of glass that the building shows."""
+    if entry["family"] not in BUILDING_FAMILIES:
+        return set()
+    values, shown, seeds, glass_vertices = mesh.attributes["_WINDOW"][1], set(), set(), set()
+    for t, tri in enumerate(mesh.triangles):
+        if mesh.tri_swatch[t] not in GLASS:
+            continue
+        glass_rect = GLASS[mesh.tri_swatch[t]]
+        shown.add(mesh.tri_swatch[t])
+        glass_vertices.update(tri)
+        seed = values[tri[0]][1]
+        for i in tri:
+            CHECK.assertEqual(values[i], (1.0, seed))
+        CHECK.assertTrue(0.0 < seed < 1.0)
+        seeds.add(seed)
+        for k in range(3):
+            u, v = mesh.uvs["UVMap"][3 * t + k]
+            CHECK.assertTrue(glass_rect[0] <= u <= glass_rect[1] and glass_rect[2] <= v <= glass_rect[3], "glass lies on its own colour")
+        for size in pane_size(mesh, t):
+            CHECK.assertAlmostEqual(size * 10.0, round(size * 10.0), places=4, msg="panes are whole decimetres")
+    CHECK.assertGreaterEqual(len(seeds), 4, "at least four lit windows")
+    for i, value in enumerate(values):
+        if i not in glass_vertices:
+            CHECK.assertEqual(value, (0.0, 0.0))
+    for t, tri in enumerate(mesh.triangles):
+        for k in range(3):
+            CHECK.assertEqual(mesh.uvs["UVWindow"][3 * t + k], values[tri[k]])
+    return shown
+
+
+def windows_and_doors_keep_clear(entry, mesh, openings):
+    if entry["family"] in BUILDING_FAMILIES:
+        for i, (wall, kind, a0, a1, c0, c1) in enumerate(openings):
+            for other, kind2, b0, b1, d0, d1 in openings[i + 1:]:
+                if wall == other and min(c1, d1) - max(c0, d0) > 0.05:
+                    CHECK.assertLess(min(a1, b1) - max(a0, b0), 0.001, "a %s runs into a %s" % (kind, kind2))
+
+
+def cards_lie_on_one_shape(entry, mesh, openings):
+    """Gives back the shapes of the cut-out sheet that the model uses."""
+    used = set()
+    if masks.MATERIAL not in mesh.materials:
+        CHECK.assertNotIn(masks.LAYER, mesh.uvs)
+        return used
+    CHECK.assertEqual(mesh.uv_order[-1], masks.LAYER, "the browser looks for the sheet on the last UV set")
+    slot, uvs = mesh.materials.index(masks.MATERIAL), mesh.uvs[masks.LAYER]
+    for t in range(mesh.triangle_count()):
+        corners = uvs[3 * t:3 * t + 3]
+        if mesh.tri_material[t] != slot:
+            CHECK.assertEqual(corners, [(0.0, 0.0)] * 3)
+            continue
+        home = [name for name, (u0, v0, u1, v1) in TILES.items() if all(u0 - 1e-9 <= u <= u1 + 1e-9 and v0 - 1e-9 <= v <= v1 + 1e-9 for u, v in corners)]
+        CHECK.assertEqual(len(home), 1, "a card lies on exactly one shape")
+        (ax, ay), (bx, by), (cx, cy) = corners
+        CHECK.assertGreater(abs((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)), 1e-7, "a card shows its shape")
+        used.add(home[0])
+    return used
+
+
+CHECKS = (budget_and_origin, faces_agree_with_normals, snow_is_the_right_way_up, window_glass, windows_and_doors_keep_clear, cards_lie_on_one_shape)
+
+
+def look_over(name):
+    """Builds one model and puts it through every check. Returns what is wrong with it, and what the checks found in it."""
+    openings = []
+    real = parts.window, parts.door
+
+    def window(k, x0, x1, z0, z1, seed, **options):
+        side = 0.09 if options.get("lintel", "flat") == "cap" else 0.0
+        if options.get("shutters"):
+            wide = options.get("shutter_w")
+            side = 0.1 + (0.5 * (x1 - x0) if wide is None else wide)
+        openings.append((repr(k.b._stack), "window", x0 - side, x1 + side, z0, z1))  # with its casing and shutters
+        return real[0](k, x0, x1, z0, z1, seed, **options)
+
+    def door(k, x0, x1, z0, z1, *args, **options):
+        side = 0.32 if options.get("surround") in ("pediment", "pilasters", "hood") else 0.0
+        openings.append((repr(k.b._stack), "door", x0 - side, x1 + side, z0, z1))
+        return real[1](k, x0, x1, z0, z1, *args, **options)
+
+    parts.window, parts.door = window, door
+    try:
+        mesh, _ = catalogue.build_asset(ENTRIES[name], PALETTE)
+    finally:
+        parts.window, parts.door = real
+    wrong, found = {}, {}
+    for check in CHECKS:
+        try:
+            found[check.__name__] = check(ENTRIES[name], mesh, openings)
+        except AssertionError as error:
+            wrong[check.__name__] = "%s: %s" % (name, error)
+    return wrong, found
+
+
+class TestEveryModel(unittest.TestCase):
+    """Each model is built once, by as many processes as there are processors."""
+
+    @classmethod
+    def setUpClass(cls):
+        with ProcessPoolExecutor() as pool:
+            cls.results = list(pool.map(look_over, ENTRIES, chunksize=4))
+
+    def assertAllPass(self, check):
+        self.assertEqual([wrong[check.__name__] for wrong, _ in self.results if check.__name__ in wrong], [])
+        return set().union(*(found[check.__name__] or () for _, found in self.results))
+
+    def test_budgets_and_origins(self):
+        self.assertAllPass(budget_and_origin)
+
+    def test_faces_agree_with_normals(self):
+        self.assertAllPass(faces_agree_with_normals)
+
+    def test_snow_is_the_right_way_up(self):
+        self.assertAllPass(snow_is_the_right_way_up)
+
+    def test_window_glass(self):
+        self.assertIn("window_glass", GLASS)
+        self.assertEqual(self.assertAllPass(window_glass), set(GLASS), "every kind of room and shop display is somewhere in the city")
+        for name in GLASS:
+            surface = PALETTE.surfaces["swatches"][name]
+            self.assertEqual(PALETTE.srgb8(name), PALETTE.srgb8("window_glass"), "%s: glass is one colour, what lies behind it differs" % name)
+            self.assertIn(surface["behind"], ("home", "plain", "office", "cafe", "hall", "stained", "shop"), name)
+            self.assertEqual("goods" in surface, surface["behind"] == "shop", name)
+            self.assertEqual("cloth" in surface, surface["behind"] == "cafe", name)
+
+    def test_windows_and_doors_keep_clear(self):
+        """Casings and shutters never run into a neighbour or into a door and its surround."""
+        self.assertAllPass(windows_and_doors_keep_clear)
+
+    def test_every_card_lies_on_one_shape(self):
+        self.assertEqual(self.assertAllPass(cards_lie_on_one_shape), set(TILES), "every cut-out shape on the sheet is used by some model")
+
+
 class TestCatalogue(unittest.TestCase):
     def test_entries(self):
         ids = [e["id"] for e in CATALOGUE["assets"]]
@@ -75,37 +256,10 @@ class TestCatalogue(unittest.TestCase):
             self.assertIn(e["archetype"], catalogue.ARCHETYPES, e["id"])
             self.assertIn(e["family"], BUDGETS, e["id"])
             self.assertTrue(0.0 < float(e["seed"]) < 1.0, e["id"])
-        self.assertEqual(len(by_family(*BUILDING_FAMILIES)), 50, "fifty buildings")
-        self.assertGreaterEqual(len(by_family("street")), 15)
-        self.assertGreaterEqual(len(by_family("people")), 8)
-
-    def test_budgets_and_origins(self):
-        for entry, mesh, markers in BUILT.values():
-            self.assertLessEqual(mesh.triangle_count(), BUDGETS[entry["family"]], entry["id"])
-            (x0, y0, z0), (x1, y1, z1) = mesh.bounds()
-            loose = 0.1 if entry.get("light") else 0.0  # light versions leave thin plates out
-            self.assertTrue(x0 <= loose and x1 >= -loose and y0 <= loose and y1 >= -loose, "%s: origin inside the footprint" % entry["id"])
-            if entry["family"] in BUILDING_FAMILIES or entry["family"] == "people":
-                self.assertAlmostEqual(z0, 0.0, delta=0.05, msg="%s stands on z = 0" % entry["id"])
-            else:
-                self.assertGreaterEqual(z0, DEEPEST.get(entry["family"], -0.31), entry["id"])
-
-    def test_faces_agree_with_normals(self):
-        for entry, mesh, markers in BUILT.values():
-            for t, tri in enumerate(mesh.triangles):
-                a, b, c = (mesh.positions[i] for i in tri)
-                n = v_cross(v_sub(b, a), v_sub(c, a))
-                self.assertGreater(v_len(n), 1e-10, "%s: degenerate triangle" % entry["id"])
-                n = v_norm(n)
-                least = -0.05 if entry.get("light") else 0.0  # their round shapes have few corners, up to a right angle apart
-                for k in range(3):
-                    self.assertGreaterEqual(v_dot(n, mesh.normals[3 * t + k]), least, "%s: flipped corner (%s)" % (entry["id"], mesh.tri_swatch[t]))
-
-    def test_snow_is_the_right_way_up(self):
-        for entry, mesh, markers in BUILT.values():
-            for piece in snow_pieces(mesh):
-                self.assertFalse(lies_upside_down(mesh, piece), "%s: snow upside down near %s" % (
-                    entry["id"], tuple(round(v, 2) for v in mesh.positions[mesh.triangles[piece[0]][0]])))
+        families = [e["family"] for e in CATALOGUE["assets"]]
+        self.assertEqual(sum(families.count(f) for f in BUILDING_FAMILIES), 84, "eighty-four buildings")
+        self.assertGreaterEqual(families.count("street"), 15)
+        self.assertGreaterEqual(families.count("people"), 8)
 
     def test_paving_shows_and_joins_up(self):
         for name in ("pavement_straight", "pavement_corner"):
@@ -126,46 +280,6 @@ class TestCatalogue(unittest.TestCase):
         self.assertGreater(len(ends[0]), 8)
         for other in ends[1:]:
             self.assertEqual(other, ends[0])
-
-    def test_window_glass(self):
-        surfaces = PALETTE.surfaces["swatches"]
-        glass = {name: PALETTE.texel_rect(name, 0.0) for name, surface in surfaces.items() if surface["pattern"] == "glass"}
-        self.assertIn("window_glass", glass)
-        shown = set()
-        for entry, mesh, markers in by_family(*BUILDING_FAMILIES):
-            values = mesh.attributes["_WINDOW"][1]
-            seeds = set()
-            glass_vertices = set()
-            for t, tri in enumerate(mesh.triangles):
-                if mesh.tri_swatch[t] not in glass:
-                    continue
-                glass_rect = glass[mesh.tri_swatch[t]]
-                shown.add(mesh.tri_swatch[t])
-                glass_vertices.update(tri)
-                seed = values[tri[0]][1]
-                for i in tri:
-                    self.assertEqual(values[i][0], 1.0, entry["id"])
-                    self.assertEqual(values[i][1], seed, entry["id"])
-                self.assertTrue(0.0 < seed < 1.0, entry["id"])
-                seeds.add(seed)
-                for k in range(3):
-                    u, v = mesh.uvs["UVMap"][3 * t + k]
-                    self.assertTrue(glass_rect[0] <= u <= glass_rect[1] and glass_rect[2] <= v <= glass_rect[3], entry["id"])
-                for size in pane_size(mesh, t):
-                    self.assertAlmostEqual(size * 10.0, round(size * 10.0), places=4, msg="%s: panes are whole decimetres" % entry["id"])
-            self.assertGreaterEqual(len(seeds), 4, "%s: at least four lit windows" % entry["id"])
-            for i, value in enumerate(values):
-                if i not in glass_vertices:
-                    self.assertEqual(value, (0.0, 0.0), entry["id"])
-            for t, tri in enumerate(mesh.triangles):
-                for k in range(3):
-                    self.assertEqual(mesh.uvs["UVWindow"][3 * t + k], values[tri[k]], entry["id"])
-        self.assertEqual(shown, set(glass), "every kind of room and shop display is somewhere in the city")
-        for name in glass:
-            self.assertEqual(PALETTE.srgb8(name), PALETTE.srgb8("window_glass"), "%s: glass is one colour, what lies behind it differs" % name)
-            self.assertIn(surfaces[name]["behind"], ("home", "plain", "office", "cafe", "hall", "stained", "shop"), name)
-            self.assertEqual("goods" in surfaces[name], surfaces[name]["behind"] == "shop", name)
-            self.assertEqual("cloth" in surfaces[name], surfaces[name]["behind"] == "cafe", name)
 
     def test_people_parts(self):
         for entry, mesh, markers in by_family("people"):
@@ -258,36 +372,6 @@ class TestCatalogue(unittest.TestCase):
                     lo = min(p[axis] for p in near) - 0.05
                     hi = max(p[axis] for p in near) + 0.05
                     self.assertTrue(lo <= marker["location"][axis] <= hi, "%s: bulb marker inside its lamp" % entry["id"])
-
-    def test_windows_and_doors_keep_clear(self):
-        """Casings and shutters never run into a neighbour or into a door and its surround."""
-        openings = []
-        real = parts.window, parts.door
-
-        def window(k, x0, x1, z0, z1, seed, **options):
-            side = 0.09 if options.get("lintel", "flat") == "cap" else 0.0
-            if options.get("shutters"):
-                wide = options.get("shutter_w")
-                side = 0.1 + (0.5 * (x1 - x0) if wide is None else wide)
-            openings.append((repr(k.b._stack), "window", x0 - side, x1 + side, z0, z1))
-            return real[0](k, x0, x1, z0, z1, seed, **options)
-
-        def door(k, x0, x1, z0, z1, *args, **options):
-            side = 0.32 if options.get("surround") in ("pediment", "pilasters", "hood") else 0.0
-            openings.append((repr(k.b._stack), "door", x0 - side, x1 + side, z0, z1))
-            return real[1](k, x0, x1, z0, z1, *args, **options)
-
-        parts.window, parts.door = window, door
-        try:
-            for entry, _, _ in by_family(*BUILDING_FAMILIES):
-                openings.clear()
-                catalogue.build_asset(entry, PALETTE)
-                for i, (wall, kind, a0, a1, c0, c1) in enumerate(openings):
-                    for other, kind2, b0, b1, d0, d1 in openings[i + 1:]:
-                        if wall == other and min(c1, d1) - max(c0, d0) > 0.05:
-                            self.assertLess(min(a1, b1) - max(a0, b0), 0.001, "%s: a %s runs into a %s" % (entry["id"], kind, kind2))
-        finally:
-            parts.window, parts.door = real
 
     def test_family_glb_parents_markers(self):
         meshes, markers = catalogue.build_family(CATALOGUE, "street", PALETTE)

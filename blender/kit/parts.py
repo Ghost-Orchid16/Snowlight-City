@@ -496,16 +496,16 @@ def sign_board(k, x0, x1, z0, z1, text, board="paint_navy", letters_swatch="gold
         k.snow(shapes.snow_sill(x0 - 0.04, x1 + 0.04, 0.0, -depth - 0.085, z1 + 0.07, 0.06, droop=0.03, seed=seed, **LEDGE))
 
 
-def blade_sign(k, x, z0, text, board="awning_red", letters_swatch="bulb_warm", width=0.55, out=0.9, seed=1):
+def blade_sign(k, x, z0, text, board="awning_red", letters_swatch="bulb_warm", width=0.55, out=0.9, seed=1, size=1.0):
     """A vertical sign projecting from the wall on a bracket, letters stacked on both faces."""
-    height = 0.42 * len(text) + 0.3
+    height = (0.42 * len(text) + 0.3) * size
     z1 = z0 + height
     k.put(cube((x - 0.06, -out - 0.12, z0), (x + 0.06, -0.12, z1), 0.012), board)
     k.put(cube((x - 0.025, -0.14, z1 - 0.12), (x + 0.025, 0.0, z1 - 0.06), 0.0, ("+y",)), IRON)
     k.put(cube((x - 0.025, -0.14, z0 + 0.06), (x + 0.025, 0.0, z0 + 0.12), 0.0, ("+y",)), IRON)
-    lh = 0.3
+    lh = 0.3 * size
     for i, ch in enumerate(text):
-        zc = z1 - 0.2 - (i + 0.5) * 0.42 - lh / 2.0
+        zc = z1 - 0.2 * size - (i + 0.5) * 0.42 * size - lh / 2.0
         yc = -0.12 - out / 2.0
         for side in (-1.0, 1.0):
             with k.b.at(m_translate((x + side * 0.06, yc, 0.0)), m_rotate("z", 90.0 * side)):
