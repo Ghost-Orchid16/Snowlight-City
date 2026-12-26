@@ -7,14 +7,14 @@
  * corner they choose where to go next, sooner to where there is something to see. They ask the traffic
  * (traffic.ts) before they step on to the road, and cars wait for whoever is on it.
  */
-import { PATHS, plaza } from './blocks';
+import { PATHS, plaza, toStreet } from './blocks';
 import type { Way4 } from './lanes';
-import { chance, CROSSINGS, EDGE, PAVED, ROAD, ROAD_LEVEL, STREETS_X, STREETS_Z, STRIPS, styleOf, type Crossing } from './layout';
+import { chance, CROSSINGS, PAVED, ROAD, ROAD_LEVEL, STREETS_X, STREETS_Z, STRIPS, type Crossing, type Style } from './layout';
 import { signalAt, type Traffic } from './traffic';
 
 /** The middle of the part of a pavement that is free to walk on: metres from the middle of the street. */
 const LINE = ROAD + 2.05;
-/** In the bends at the corners of the town, the pavement runs round a point this far from the crossing, */
+/** Where the road bends, the pavement runs round a point this far from the crossing, */
 const TURN = ROAD + 1.6;
 
 type Point = readonly [x: number, z: number];
@@ -65,7 +65,7 @@ function unlink(edge: Edge): void {
 }
 
 /** What there is to see along a pavement. */
-const DRAW = { shops: 5, square: 4, park: 2.4, homes: 1.2, rows: 2, downtown: 2.4, river: 1.6, country: 0.2 } as const;
+const DRAW: Record<Style, number> = { shops: 5, square: 4, park: 2.4, homes: 1.2, rows: 2, downtown: 2.4, river: 1.6, bridge: 1.2, country: 0.2 };
 
 for (const at of CROSSINGS) {
   const { x, z, i, j, arms, kind } = at;
@@ -74,20 +74,20 @@ for (const at of CROSSINGS) {
     // The pavements to the next crossings east and south.
     if (has(1, 0)) {
       const strip = STRIPS.find((one) => Math.abs(one.z - z - s * (ROAD + 0.5 * PAVED)) < 0.1 && one.x > x && one.x < STREETS_X[i + 1]!)!;
-      link([[x + LINE, z + s * LINE], [STREETS_X[i + 1]! - LINE, z + s * LINE]], 'pave', DRAW[styleOf(strip)]);
+      link([[x + LINE, z + s * LINE], [STREETS_X[i + 1]! - LINE, z + s * LINE]], 'pave', DRAW[strip.style]);
     }
     if (has(0, 1)) {
       const strip = STRIPS.find((one) => Math.abs(one.x - x - s * (ROAD + 0.5 * PAVED)) < 0.1 && one.z > z && one.z < STREETS_Z[j + 1]!)!;
-      link([[x + s * LINE, z + LINE], [x + s * LINE, STREETS_Z[j + 1]! - LINE]], 'pave', DRAW[styleOf(strip)]);
+      link([[x + s * LINE, z + LINE], [x + s * LINE, STREETS_Z[j + 1]! - LINE]], 'pave', DRAW[strip.style]);
     }
     if (kind === 'bend') continue;
-    // Over each arm, or along the side where there is none.
+    // Over each arm, or along the side where there is none. Where the street just runs on, there are no crosswalks.
     const ew: Point[] = [[x + s * LINE, z - LINE], [x + s * LINE, z + LINE]];
-    if (has(s, 0)) link(ew, 'cross', 1.6, { at, arm: s > 0 ? 0 : 2 });
-    else link(ew, 'pave', 1);
+    if (!has(s, 0)) link(ew, 'pave', 1);
+    else if (kind !== 'on') link(ew, 'cross', 1.6, { at, arm: s > 0 ? 0 : 2 });
     const ns: Point[] = [[x - LINE, z + s * LINE], [x + LINE, z + s * LINE]];
-    if (has(0, s)) link(ns, 'cross', 1.6, { at, arm: s > 0 ? 3 : 1 });
-    else link(ns, 'pave', 1);
+    if (!has(0, s)) link(ns, 'pave', 1);
+    else if (kind !== 'on') link(ns, 'cross', 1.6, { at, arm: s > 0 ? 3 : 1 });
   }
   if (kind === 'bend') {
     // Round the outside of the bend.
@@ -121,7 +121,6 @@ function join([x, z]: Point): Point {
 }
 
 {
-  const inTown = ([x, z]: Point): boolean => STREETS_X.some((s) => Math.abs(Math.abs(x - s) - EDGE) < 1.2) || STREETS_Z.some((s) => Math.abs(Math.abs(z - s) - EDGE) < 1.2);
   const ends = PATHS.flatMap(({ along }) => [along[0]!, along[along.length - 1]!]);
   const RING = 9.1;
   const ring: number[] = []; // where paths come to the paving round the tree
@@ -130,7 +129,7 @@ function join([x, z]: Point): Point {
     along.forEach((point, n) => {
       const outer = n === 0 || n === along.length - 1;
       let at: Point = point;
-      if (outer && inTown(point)) at = join(point);
+      if (outer && toStreet(...point) < 1.2) at = join(point);
       else if (outer && Math.hypot(point[0] - plaza.x, point[1] - plaza.z) < 12) {
         const a = Math.atan2(point[0] - plaza.x, point[1] - plaza.z);
         ring.push(a);
@@ -184,7 +183,12 @@ export interface Walker {
   speed: number;
   /** How far it has gone: the legs swing with it. */
   gone: number;
+  /** Everybody who is in the same square of the ground. */
+  around: Set<Walker> | null;
 }
+
+/** Metres: nobody has to look out for others who are further away than half of this. */
+const SQUARE = 4;
 
 const ADULTS = ['person_red_coat', 'person_blue_cocoa', 'person_mustard', 'person_green_earmuffs', 'person_camel_bag', 'person_grey', 'person_burgundy_cocoa'] as const;
 const KIDS = ['kid_yellow', 'kid_teal', 'kid_coral'] as const;
@@ -196,6 +200,7 @@ const path = (walker: Pick<Walker, 'edge' | 'onward'>, step: number): Point => {
 
 export class Walkers {
   readonly people: Walker[] = [];
+  private readonly squares = new Map<number, Set<Walker>>();
   private dice = 1;
 
   constructor(
@@ -210,6 +215,7 @@ export class Walkers {
   setCount(count: number): void {
     while (this.people.length > count) {
       const gone = this.people.pop()!;
+      gone.around?.delete(gone);
       this.release(gone);
     }
     const sum = edges.reduce((all, edge) => all + edge.draw * lengthOf(edge), 0);
@@ -217,14 +223,14 @@ export class Walkers {
       const n = this.people.length;
       const before = this.people[n - 1];
       if (before && before.beside === null && chance(n, 41) < 0.34) { // two of them together
-        this.people.push({ ...before, aim: { ...before.aim }, model: `people/${(chance(n, 42) < 0.6 ? KIDS : ADULTS)[n % 3]!}`, beside: before });
+        this.people.push({ ...before, aim: { ...before.aim }, model: `people/${(chance(n, 42) < 0.6 ? KIDS : ADULTS)[n % 3]!}`, beside: before, around: null });
         continue;
       }
       let left = chance(n, 43) * sum;
       const edge = edges.find((one) => (left -= one.draw * lengthOf(one)) <= 0 && one.kind !== 'cross') ?? edges[0]!;
       const walker: Walker = {
         model: `people/${ADULTS[n % ADULTS.length]!}`, pace: 1.15 + 0.4 * chance(n, 44), side: 0.24 + 0.5 * chance(n, 45), beside: null,
-        edge, onward: chance(n, 46) < 0.5, next: edge, step: 1, aim: { x: 0, z: 0 }, half: -1, waited: 0, x: 0, y: 0, z: 0, turn: 0, speed: 1.2, gone: 9 * chance(n, 47),
+        edge, onward: chance(n, 46) < 0.5, next: edge, step: 1, aim: { x: 0, z: 0 }, half: -1, waited: 0, x: 0, y: 0, z: 0, turn: 0, speed: 1.2, gone: 9 * chance(n, 47), around: null,
       };
       walker.next = this.choose(walker);
       // Somewhere along it.
@@ -316,6 +322,32 @@ export class Walkers {
     for (const walker of this.people) {
       if (walker.beside) this.keepUp(walker, walker.beside, dt);
       else this.walk(walker, dt);
+      this.sort(walker);
+    }
+  }
+
+  private square(i: number, j: number): Set<Walker> {
+    const key = 4096 * (i + 2048) + j + 2048;
+    const known = this.squares.get(key);
+    if (known) return known;
+    const made = new Set<Walker>();
+    this.squares.set(key, made);
+    return made;
+  }
+
+  private sort(walker: Walker): void {
+    const here = this.square(Math.floor(walker.x / SQUARE), Math.floor(walker.z / SQUARE));
+    if (here === walker.around) return;
+    walker.around?.delete(walker);
+    here.add(walker);
+    walker.around = here;
+  }
+
+  /** Everybody who is not further away than half a square, and some others. */
+  private *near({ x, z }: Walker): Generator<Walker> {
+    const half = 0.5 * SQUARE;
+    for (let i = Math.floor((x - half) / SQUARE); i <= Math.floor((x + half) / SQUARE); i += 1) {
+      for (let j = Math.floor((z - half) / SQUARE); j <= Math.floor((z + half) / SQUARE); j += 1) yield* this.square(i, j);
     }
   }
 
@@ -396,10 +428,9 @@ export class Walkers {
   private room(walker: Walker): number {
     let most = Infinity;
     const [s, c] = [Math.sin(walker.turn), Math.cos(walker.turn)];
-    for (const other of this.people) {
+    for (const other of this.near(walker)) {
       if (other === walker || other.beside === walker) continue;
       const [dx, dz] = [other.x - walker.x, other.z - walker.z];
-      if (Math.abs(dx) > 2 || Math.abs(dz) > 2) continue;
       const along = dx * s + dz * c;
       if (along <= 0 || along > 1.5 || Math.abs(dz * s - dx * c) > 0.42) continue;
       if (Math.cos(other.turn - walker.turn) < 0.3) continue; // coming towards it: they pass each other
@@ -410,7 +441,10 @@ export class Walkers {
 
   /** Does somebody wait at the kerb right in front of it? */
   private ahead(walker: Walker): boolean {
-    return this.people.some((other) => other !== walker && other.beside !== walker && other.edge === walker.edge && other.onward === walker.onward && other.half === -1 && other.speed < 0.2 && Math.abs(other.side - walker.side) < 0.4 && other.waited > walker.waited);
+    for (const other of this.near(walker)) {
+      if (other !== walker && other.beside !== walker && other.edge === walker.edge && other.onward === walker.onward && other.half === -1 && other.speed < 0.2 && Math.abs(other.side - walker.side) < 0.4 && other.waited > walker.waited) return true;
+    }
+    return false;
   }
 
   /** Beside somebody, hand in hand as it were. */

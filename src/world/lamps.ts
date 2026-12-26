@@ -28,7 +28,7 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import paletteJson from '../../blender/palette.json';
-import type { Placed } from './batch';
+import type { Placed } from './stock';
 import { ROAD_LIGHT_PARS, ROAD_LIGHT_UNIFORMS, roadLit } from './roadLight';
 import { setSwitches } from './switches';
 

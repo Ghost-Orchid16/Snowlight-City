@@ -1,6 +1,6 @@
 /**
  * Models that move, and whose parts move (docs/SPEC.md 6): people, vehicles and traffic lights. They are
- * drawn as one batch, like everything else, and the vertex shader turns the parts: every corner of these
+ * drawn like everything else (stock.ts), and the vertex shader turns the parts: every corner of these
  * models knows which part it belongs to and where that turns (`_PART`, blender/README.md), and a small table
  * has eight numbers for each copy.
  *
@@ -12,7 +12,7 @@
  *   40-46      traffic lights    lamps, on or off                     a.x: one bit for each
  */
 import { DataTexture, FloatType, Matrix4, MeshDepthMaterial, RGBAFormat, type Group, type IUniform, type Material, type Mesh, type Vector3, type WebGLProgramParametersWithUniforms } from 'three';
-import { batch, Look, moveCopy, showCopy, type Standing } from './batch';
+import { Stock, type Copy } from './stock';
 
 /** Copies to a row of the table, two texels each. */
 const ROW = 64;
@@ -72,7 +72,7 @@ export const MOVE_NORMAL = /* glsl */ `
 #if MOVING > 0
   mat3 moveTurn;
   vec3 moveSize, moveShift;
-  moveParts( int( getIndirectIndex( gl_DrawID ) ), moveTurn, moveSize, moveShift );
+  moveParts( int( batchingCopy() ), moveTurn, moveSize, moveShift );
   objectNormal = moveTurn * objectNormal;
 #endif
 `;
@@ -89,7 +89,7 @@ export const movesOf = (material: Material): IUniform<DataTexture> | undefined =
 function depthMaterial(moves: IUniform<DataTexture>): MeshDepthMaterial {
   const material = new MeshDepthMaterial();
   material.defines = { MOVING: 1 };
-  material.customProgramCacheKey = () => 'snowlight-moving-depth-1';
+  material.customProgramCacheKey = () => 'snowlight-moving-depth-2';
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
     shader.uniforms.moveSheet = moves;
     shader.vertexShader = shader.vertexShader
@@ -99,36 +99,35 @@ function depthMaterial(moves: IUniform<DataTexture>): MeshDepthMaterial {
   return material;
 }
 
-/** Metres: beyond this a light version does. */
-const NEAR = { people: 54, other: 92 };
-const SLACK = 3;
-
 export class Movers {
-  readonly group: Group;
+  private readonly stock: Stock;
   private readonly data: Float32Array;
   private readonly moves: IUniform<DataTexture>;
-  private readonly looks: Uint8Array;
-  private readonly small: readonly boolean[];
   private reach = 1;
 
   /** The copies, in the order of their numbers. All of them are hidden at first. */
-  constructor(copies: readonly Standing[]) {
+  constructor(copies: readonly Copy[]) {
     const rows = Math.ceil(copies.length / ROW);
     this.data = new Float32Array(8 * ROW * rows);
     const texture = new DataTexture(this.data, 2 * ROW, rows, RGBAFormat, FloatType);
     texture.name = 'Moves';
     this.moves = { value: texture };
-    this.group = batch(copies, 'Moving', (material) => {
-      if (material.name === 'M_Cutout') return material; // cards never sit on a part that moves
-      const own = material.clone();
-      own.userData = { ...material.userData, moves: this.moves };
-      return own;
-    });
+    this.stock = new Stock('Moving', copies, true);
     const depth = depthMaterial(this.moves);
-    for (const mesh of this.group.children as Mesh[]) if ((mesh.material as Material).name !== 'M_Cutout') mesh.customDepthMaterial = depth;
-    this.looks = new Uint8Array(copies.length).fill(Look.near);
-    this.small = copies.map(({ model }) => /^(person|kid)_/.test(model.name));
+    for (const afar of [true, false]) {
+      const layers = this.stock.shelve(afar ? [1, 2] : [0], (material) => {
+        if (material.name === 'M_Cutout') return material; // cards never sit on a part that moves
+        const own = material.clone();
+        own.userData = { ...material.userData, moves: this.moves, afar };
+        return own;
+      });
+      for (const mesh of layers.children as Mesh[]) if ((mesh.material as Material).name !== 'M_Cutout') mesh.customDepthMaterial = depth;
+    }
     copies.forEach((_, n) => this.hide(n));
+  }
+
+  get group(): Group {
+    return this.stock.group;
   }
 
   /** From the quality preset: 1 as usual, less to go over to light versions sooner. */
@@ -137,32 +136,19 @@ export class Movers {
   }
 
   hide(index: number): void {
-    this.look(index, Look.hidden);
+    this.stock.show(index, false);
   }
 
   /** Put copy number `index` somewhere, with its eight numbers. */
-  put(index: number, matrix: Matrix4, eye: Vector3, ...numbers: readonly number[]): void {
-    moveCopy(this.group, index, matrix);
-    const e = matrix.elements;
-    const far = Math.hypot(e[12]! - eye.x, e[13]! + 1 - eye.y, e[14]! - eye.z);
-    const most = (this.small[index] ? NEAR.people : NEAR.other) * this.reach + (this.looks[index] === Look.far ? -SLACK : SLACK);
-    this.look(index, far > most ? Look.far : Look.near);
-    this.set(index, ...numbers);
-  }
-
-  /** Only its numbers. */
-  set(index: number, ...numbers: readonly number[]): void {
+  put(index: number, matrix: Matrix4, ...numbers: readonly number[]): void {
+    this.stock.put(index, matrix);
+    this.stock.show(index, true);
     this.data.set(numbers, 8 * index);
   }
 
   /** When all of them have been put. */
-  send(): void {
+  send(eye: Vector3): void {
     this.moves.value.needsUpdate = true;
-  }
-
-  private look(index: number, look: Look): void {
-    if (this.looks[index] === look) return;
-    this.looks[index] = look;
-    showCopy(this.group, index, look);
+    this.stock.look(eye, this.reach);
   }
 }

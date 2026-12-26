@@ -7,20 +7,20 @@
  *   ?view=city-whole       the whole town
  *   ?view=city-<place>     closer looks: square, park, shops, rows, homes, downtown, church, river, street, roofs
  */
-import { Box3, BufferAttribute, Group, Matrix4, Mesh, Quaternion, Vector3, type Material, type Object3D, type PerspectiveCamera, type Vector4Tuple, type WebGLRenderer } from 'three';
+import { Box3, Group, Matrix4, Quaternion, Vector3, type Material, type Mesh, type Object3D, type PerspectiveCamera, type Vector4Tuple, type WebGLRenderer } from 'three';
 import { CAMERA } from '../config/game';
 import type { Assets, LoadedModel } from '../core/assets';
 import { waterInView } from '../core/mirror';
 import { makeBanks } from './banks';
-import { merge, type Placed, type Standing } from './batch';
 import { blockSpots, standingPeople } from './blocks';
-import { Chunks, QUARTERS, quarterAt } from './chunks';
+import { Chunks } from './chunks';
 import { Floes, type LanePlan } from './floes';
-import { Land, layCountry, QUAY, RIM, TOWN, WATER_FIELD, woods } from './land';
-import { PARKED_SPOTS, ROAD_LEVEL, START, STREETS_X, streetSpots, type Spot } from './layout';
-import { swatchPlace } from './palette';
+import { FAR_QUAY_WEST, Land, layCountry, QUAYS, RIM, TOWN, WATER_FIELD, woods } from './land';
+import { chance, EDGE, PARKED_SPOTS, ROAD_LEVEL, START, STREETS_X, streetSpots, type Spot } from './layout';
+import { PARKED } from './paints';
 import { WATER_LEVEL, type Shore } from './shore';
 import { makeSmoke } from './smoke';
+import { Stock, type Copy, type Kind, type Placed } from './stock';
 import { fromAfar } from './surfaces';
 import type { TableView } from './table';
 import { makeWater } from './water';
@@ -48,87 +48,87 @@ export const CITY_VIEWS: Record<string, TableView> = {
 /** Floes from the largest to the smallest, with half their width in metres. */
 export const FLOES = [['ice_floe_a', 1.1], ['ice_floe_b', 0.8], ['ice_floe_c', 0.57], ['ice_floe_d', 0.41], ['ice_floe_e', 0.22]] as const;
 /** Where they drift: x, z, width, depth. They come up before the town, and sink behind it. */
-export const FLOE_FIELD: Vector4Tuple = [-238, 96, 476, 84];
+export const FLOE_FIELD: Vector4Tuple = [-500, 104, 1000, 90];
 const again = (floes: LanePlan['floes'], times: number): LanePlan['floes'] => Array.from({ length: times }, () => floes).flat();
-/** The lanes that they drift down in, from the quay to the far bank (npm run check:water). */
+/** The lanes that they drift down in, between the piers of the bridges (npm run check:water). */
 export const FLOE_LANES: readonly LanePlan[] = [
-  { from: [236, 130.4], room: 0.6, floes: again([[3, 7.2], [4, 3.9], [4, 10.4], [3, 5.2], [3, 13], [4, 2.8], [4, 5.6], [3, 14], [3, 4.8], [4, 11]], 6) },
-  { from: [236, 134.5], room: 1.1, floes: again([[1, 8.8], [2, 5.2], [1, 15], [3, 4.2], [2, 11], [0, 6.8], [4, 13], [2, 6], [1, 11], [3, 9]], 5) },
-  { from: [236, 140.5], room: 1.1, floes: again([[0, 11], [3, 5], [1, 17], [2, 6], [4, 14], [1, 7], [3, 12]], 6) },
-  { from: [236, 148], room: 1.1, floes: again([[0, 9.2], [3, 4.4], [1, 12], [2, 6], [4, 13], [0, 8.8], [1, 6.8], [4, 3.6], [2, 12]], 5) },
-  { from: [236, 155.5], room: 0.6, floes: again([[3, 8], [4, 4], [2, 12], [4, 9], [3, 6], [4, 13]], 8) },
+  { from: [496, 116.5], room: 0.6, floes: again([[3, 7.2], [4, 3.9], [4, 10.4], [3, 5.2], [3, 13], [4, 2.8], [4, 5.6], [3, 14], [3, 4.8], [4, 11]], 12) },
+  { from: [496, 129.5], room: 1.1, floes: again([[1, 8.8], [2, 5.2], [1, 15], [3, 4.2], [2, 11], [0, 6.8], [4, 13], [2, 6], [1, 11], [3, 9]], 11) },
+  { from: [496, 137], room: 1.1, floes: again([[0, 11], [3, 5], [1, 17], [2, 6], [4, 14], [1, 7], [3, 12]], 14) },
+  { from: [496, 144.5], room: 1.1, floes: again([[0, 9.2], [3, 4.4], [1, 12], [2, 6], [4, 13], [0, 8.8], [1, 6.8], [4, 3.6], [2, 12]], 13) },
+  { from: [496, 158], room: 0.6, floes: again([[3, 8], [4, 4], [2, 12], [4, 9], [3, 6], [4, 13]], 19) },
 ];
 
 /** When the camera is higher than this (metres), nobody could tell what ice and wet road reflect. */
 const MIRROR_TOP = 130;
 
-/** What a parked car's lamps look like when they are off. */
-const DARK: Record<number, string> = { 20: 'chrome', 21: 'fire_red', 22: 'awning_yellow' };
-
-/** The same model with its lamps off. */
-function parked(model: Object3D): Object3D {
-  const out = model.clone(true);
-  out.traverse((object) => {
-    const mesh = object as Mesh;
-    const part = mesh.geometry?.getAttribute('_part');
-    if (!mesh.isMesh || !part || (mesh.material as Material).name !== 'M_Palette') return;
-    const uv = mesh.geometry.getAttribute('uv');
-    const next = new Float32Array(2 * uv.count);
-    for (let i = 0; i < uv.count; i += 1) {
-      const off = DARK[Math.round(part.getX(i))];
-      next.set(off ? swatchPlace(off) : [uv.getX(i), uv.getY(i)], 2 * i);
-    }
-    mesh.geometry = mesh.geometry.clone().setAttribute('uv', new BufferAttribute(next, 2));
-  });
-  return out;
-}
+/** Metres from the camera: from here on the light version of a model does, then the lightest, and in the end nothing. */
+const REACH: readonly (readonly [RegExp, Kind['reach']])[] = [
+  [/^trees\//, [60, 330, Infinity]],
+  [/^people\//, [54, 190, 900]],
+  [/^vehicles\//, [92, 270, Infinity]],
+  [/^street\/(avenue|pavement|streetlight|traffic|arch|string|festoon)/, [104, 300, Infinity]],
+  [/^(street|water)\//, [104, 260, 560]],
+  [/./, [104, 360, Infinity]],
+];
 
 const UP = new Vector3(0, 1, 0);
 
 /** Where a thing stands, with the height of the ground under it if the plan does not say. */
-export function stand({ x, z, turn, y, size = 1, stretch = 1 }: Spot, land: Land): Matrix4 {
+export function stand({ x, z, turn, y, size = 1, stretch = 1, flip = false }: Spot, land: Land): Matrix4 {
   const spin = new Quaternion().setFromAxisAngle(UP, (turn * Math.PI) / 180);
-  return new Matrix4().compose(new Vector3(x, y ?? land.height(x, z) - 0.03, z), spin, new Vector3(size * stretch, size, size));
+  return new Matrix4().compose(new Vector3(x, y ?? land.height(x, z) - 0.03, z), spin, new Vector3(size * stretch * (flip ? -1 : 1), size, size));
 }
 
-/** Reeds and rocks along the far bank of the river, and a few in it. */
+/** Reeds and rocks where the banks are open: along the river in the west, and round the lake. */
 function riverside(shore: Shore): Spot[] {
   const out: Spot[] = [];
-  const lot = (n: number): number => {
-    const v = Math.sin(n * 91.7 + 3.1) * 43758.5453;
-    return v - Math.floor(v);
+  /** From a place in the water towards the land, as far as its edge. */
+  const ashore = (x: number, z: number, dx: number, dz: number, n: number): void => {
+    for (let k = 0; k < 160 && shore.at(x, z).out > 0.1; k += 1) [x, z] = [x + 0.4 * dx, z + 0.4 * dz];
+    out.push({ model: `water/${['reeds_wide', 'reeds_tuft', 'rock_single', 'reeds_wide', 'rock_pair'][n % 5]!}`, x: x - 0.4 * dx, z: z - 0.4 * dz, turn: 360 * chance(n, 1), y: WATER_LEVEL });
   };
-  for (let n = 0, x = -226; x < 226; n += 1, x += 7 + 9 * lot(n)) {
-    let z = 175;
-    while (z > 120 && shore.at(x, z).out < 0.1) z -= 0.4;
-    out.push({ model: `water/${['reeds_wide', 'reeds_tuft', 'rock_single', 'reeds_wide', 'rock_pair'][n % 5]!}`, x, z: z + 0.3, turn: 360 * lot(n + 0.5), y: WATER_LEVEL });
+  for (let n = 0, x = -540; x < STREETS_X[3]! - EDGE - 6; n += 1, x += 7 + 9 * chance(n)) {
+    ashore(x, 140 + (x < TOWN[0] ? 0.8 * (TOWN[0] - x) : 0), 0, 1, n);
+    if (x < TOWN[0] - 8) ashore(x, 140 + 0.8 * (TOWN[0] - x), 0, -1, n + 1);
   }
-  for (const [model, x, z, turn, down] of [['rock_group', 66, 127, 30, 0.1], ['rock_pair', -22.5, 118.6, 130, 0.08], ['rock_group', -104, 131.5, 210, 0.05], ['rock_pair', 131, 121.5, 60, 0.08]] as const) {
+  for (let n = 0, x = 480; x < 640; n += 1, x += 7 + 9 * chance(n, 2)) for (const way of [-1, 1]) ashore(x, 140 + 0.52 * (x - 480), 0, way, n);
+  for (let n = 0, turn = 0; turn < 360; n += 1, turn += 5 + 8 * chance(n, 3)) ashore(-345, 243, Math.sin((turn * Math.PI) / 180), Math.cos((turn * Math.PI) / 180), n);
+  for (const [model, x, z, turn, down] of [['rock_group', 42, 127.5, 30, 0.1], ['rock_pair', -86, 147, 130, 0.08], ['rock_group', -300, 128, 210, 0.05], ['rock_pair', -338, 150, 20, 0.08], ['rock_pair', 232, 130.5, 60, 0.08], ['rock_group', 402, 143, 100, 0.1]] as const) {
     out.push({ model: `water/${model}`, x, z, turn, y: WATER_LEVEL - down, size: model === 'rock_group' ? 1.25 : 1 });
   }
   return out;
 }
 
-/** The quay wall along the promenade, with its railings. */
-function quay(): Spot[] {
+/** The quay walls along the promenades, with their railings; none where a bridge begins. */
+function quays(): Spot[] {
   const out: Spot[] = [];
-  for (let x = TOWN[0] + 2; x < TOWN[2]; x += 4) {
-    out.push({ model: 'water/quay_straight', x, z: QUAY, turn: 0, y: 0 }, { model: 'street/fence_iron', x, z: QUAY - 0.22, turn: 0, y: 0 });
+  const isBridge = (x: number): boolean => [3, 6, 8, 10].some((i) => Math.abs(x - STREETS_X[i]!) < EDGE);
+  for (const [z, from, turn, inn] of [[QUAYS[0], TOWN[0], 0, -0.22], [QUAYS[1], FAR_QUAY_WEST, 180, 0.22]] as const) {
+    const count = Math.round((TOWN[2] - from) / 4);
+    for (let i = 0; i < count; i += 1) {
+      const x = from + 4 * i + 2;
+      out.push({ model: 'water/quay_straight', x, z, turn, y: 0 });
+      if (!isBridge(x)) out.push({ model: 'street/fence_iron', x, z: z + inn, turn, y: 0 });
+    }
   }
   return out;
 }
+
+/** One thing that has a place of its own. */
+export interface Standing extends Copy, Placed {}
 
 export interface City {
   readonly root: Group;
   readonly land: Land;
   readonly chunks: Chunks;
   /** All that has a place of its own, for its lamps and the shade on the ground. */
-  readonly placed: readonly Standing[];
+  readonly placed: readonly Placed[];
   /** The traffic lights and the people who stand about: their parts move, so life.ts draws them. */
   readonly signals: readonly Standing[];
   readonly standing: readonly Standing[];
-  /** A model by its name (family/model), with its light version. */
-  model(id: string): Omit<Standing, 'matrix'>;
+  /** A model by its name (family/model), in all its versions. */
+  kind(id: string): Kind;
   /** All there is of the world: what shadows fall on. */
   readonly bounds: Box3;
   /** Moves what drifts on the river. `time`: seconds. */
@@ -147,80 +147,73 @@ export async function makeCity(renderer: WebGLRenderer, assets: Assets, dress: (
     sources[name] = source;
     for (const model of root.children) models.set(`${name}/${model.name}`, model);
   }
-  const near = (id: string): Object3D => {
-    const model = models.get(id);
-    if (!model) throw new Error(`The city has no model ${id}.`);
-    return model;
+  const kinds = new Map<string, Kind>();
+  const kind = (id: string): Kind => {
+    const known = kinds.get(id);
+    if (known) return known;
+    const near = models.get(id);
+    if (!near) throw new Error(`The city has no model ${id}.`);
+    const [family, name] = id.split('/');
+    const made: Kind = {
+      looks: [near, models.get(`${family}_far/${name}_far`) ?? null, models.get(`${family}_least/${name}_least`) ?? null],
+      reach: REACH.find(([test]) => test.test(id))![1],
+      flat: /^street\/(avenue|pavement)/.test(id),
+    };
+    kinds.set(id, made);
+    return made;
   };
-  const afar = (id: string): Object3D | undefined => models.get(id.replace('/', '_far/') + '_far');
 
   const land = new Land();
   const { shore } = land;
-  const model = (id: string): Omit<Standing, 'matrix'> => ({ model: near(id), far: afar(id) });
-  const put = (spot: Spot): Standing => ({ ...model(spot.model), matrix: stand(spot, land) });
+  const put = (spot: Spot): Standing => {
+    const own = kind(spot.model);
+    const parked = spot.model.startsWith('vehicles/');
+    return { kind: own, model: own.looks[0]!, matrix: stand(spot, land), paint: (spot.paint ?? 0) + (parked ? PARKED : 0), panes: Math.floor(10 * chance(spot.x, spot.z, 31)) };
+  };
   const streets = streetSpots();
-  const isRoad = ({ model: id }: Spot): boolean => id.startsWith('street/avenue_');
-  const isSignal = ({ model: id }: Spot): boolean => id === 'street/traffic_light';
+  const isSignal = ({ model }: Spot): boolean => model === 'street/traffic_light';
   const signals = streets.filter(isSignal).map(put);
   const standing = standingPeople().map(put);
+  const placed = [...streets.filter((spot) => !isSignal(spot)), ...PARKED_SPOTS, ...blockSpots(), ...quays(), ...riverside(shore), ...woods()].map(put);
 
-  const off = new Map<Object3D, Object3D>();
-  const dark = (car: Object3D | undefined): Object3D | undefined => {
-    if (!car) return undefined;
-    const known = off.get(car) ?? parked(car);
-    off.set(car, known);
-    return known;
-  };
-  const isCar = ({ model: id }: Spot): boolean => id.startsWith('vehicles/');
-  const cars = [...PARKED_SPOTS, ...blockSpots().filter(isCar)];
-  const placed: Standing[] = [
-    ...[...streets.filter((spot) => !isRoad(spot) && !isSignal(spot)), ...blockSpots().filter((spot) => !isCar(spot)), ...quay(), ...riverside(shore), ...woods(land)].map(put),
-    ...cars.map(put).map((car) => ({ model: dark(car.model)!, far: dark(car.far), matrix: car.matrix })),
-  ];
+  const things = new Stock('Things', placed);
+  dress(things.shelve([1, 2], fromAfar));
+  dress(things.shelve([0]));
+  // The land wears the snow of the models.
+  let snow: Material | null = null;
+  things.group.traverse((object) => {
+    if (object.name === 'Things:M_Snow') snow = (object as Mesh).material as Material;
+  });
+  if (!snow) throw new Error('No model of the city has any snow on it.');
+  const [country, banks] = [layCountry(land, snow), makeBanks()];
+  dress(country.group);
+  dress(banks.group);
+  for (const low of [country, banks]) low.group.traverse((object) => (object.castShadow = false));
+  const chunks = new Chunks(things, [country, banks], placed);
 
   const root = new Group();
   root.name = 'City';
-  const chunks = new Chunks(placed, fromAfar);
-  root.add(chunks.group);
+  const rest = new Group();
+  const floes = new Floes(FLOES.map(([name]) => kind(`water/${name}`).looks[0]!), shore, FLOE_LANES, FLOE_FIELD);
+  rest.add(makeSmoke(placed), makeWater(renderer, shore, WATER_FIELD, 2), floes.group);
+  dress(rest);
+  root.add(chunks.group, rest);
 
-  // The roads are a few flat pieces: they are always there, each quarter as one.
-  const roads: Placed[][] = Array.from({ length: QUARTERS }, () => []);
-  for (const spot of streets.filter(isRoad)) roads[quarterAt(spot.x, spot.z)]!.push(put(spot));
-  root.add(merge(roads, 'Roads').group);
-
-  // The land wears the snow of the models.
-  let snow: Material | null = null;
-  chunks.group.traverse((object) => {
-    if ((object as Mesh).isMesh && object.name === 'Near:M_Snow') snow = (object as Mesh).material as Material;
-  });
-  if (!snow) throw new Error('No model of the city has any snow on it.');
-  const ground = layCountry(land).map((geometry) => [{ model: new Mesh(geometry, snow!), matrix: new Matrix4() }]);
-  const country = merge(ground, 'Land').group;
-  const banks = makeBanks();
-  root.add(country, banks, makeSmoke(placed));
-
-  root.add(makeWater(renderer, shore, WATER_FIELD, 2));
-  const floes = new Floes(FLOES.map(([name]) => near(`water/${name}`)), shore, FLOE_LANES, FLOE_FIELD);
-  root.add(floes.group);
-  dress(root);
-  for (const low of [country, banks]) low.traverse((object) => (object.castShadow = false));
-
-  const bounds = new Box3(new Vector3(RIM[0], -1, RIM[1]), new Vector3(RIM[2], Math.max(...chunks.quarters.map(({ box }) => (box.isEmpty() ? 0 : box.max.y))), RIM[3]));
   return {
     root,
     land,
     chunks,
-    placed: [...placed, ...signals, ...standing, ...roads.flat()],
+    placed: [...placed, ...signals, ...standing],
     signals,
     standing,
-    model,
-    bounds,
+    kind,
+    bounds: new Box3(new Vector3(RIM[0], -1, RIM[1]), new Vector3(RIM[2], chunks.top(-Infinity, -Infinity, Infinity, Infinity), RIM[3])),
     update: (time) => floes.update(time),
     mirrorLevel: (camera) => (camera.position.y > MIRROR_TOP ? null : waterInView(camera, WATER_LEVEL, (x, z) => shore.at(x, z).out > 0.3) > 0.12 ? WATER_LEVEL : ROAD_LEVEL),
   };
 }
 
 /** The part of the ground that gets a map of its shade: the town with a rim of the country round it. */
-export const SHADE_FIELD: Vector4Tuple = [TOWN[0] - 32, TOWN[1] - 32, TOWN[2] - TOWN[0] + 64, QUAY - TOWN[1] + 34];
+export const SHADE_FIELD: Vector4Tuple = [TOWN[0] - 24, TOWN[1] - 24, TOWN[2] - TOWN[0] + 48, TOWN[3] - TOWN[1] + 48];
 /** Where low mist lies: over the town and the river. */
-export const MIST_FIELD: Vector4Tuple = [STREETS_X[0] - 60, TOWN[1] - 40, STREETS_X[4] - STREETS_X[0] + 120, QUAY - TOWN[1] + 84];
+export const MIST_FIELD: Vector4Tuple = [TOWN[0] - 60, TOWN[1] - 40, TOWN[2] - TOWN[0] + 120, TOWN[3] - TOWN[1] + 80];

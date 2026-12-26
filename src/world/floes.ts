@@ -5,8 +5,8 @@
  * `npm run check:water` makes sure that no floe ever touches another, a rock or a bank.
  */
 import { Euler, Matrix4, Quaternion, Vector3, type Group, type Object3D, type Vector4Tuple } from 'three';
-import { batch, moveCopy } from './batch';
 import { WATER_LEVEL, type Shore } from './shore';
+import { stockOf, type Stock } from './stock';
 
 const STEP = 0.5; // seconds between the points of a lane
 const MOST = 6000; // points: something that is on its way for longer is stuck
@@ -93,14 +93,17 @@ export function floeSpot({ lane, ahead }: Floe, time: number): [x: number, z: nu
 }
 
 export class Floes {
-  readonly group: Group;
+  private readonly stock: Stock;
   private readonly floes: readonly Floe[];
 
   constructor(models: readonly Object3D[], shore: Shore, lanes: readonly LanePlan[], rect: Vector4Tuple) {
     this.floes = layFloes(shore, lanes, rect);
-    this.group = batch(this.floes.map(({ model }) => ({ model: models[model]!, matrix: new Matrix4() })), 'Floes');
-    for (const mesh of this.group.children) mesh.frustumCulled = false; // they do not stay where they were
+    this.stock = stockOf(this.floes.map(({ model }) => ({ model: models[model]!, matrix: new Matrix4() })), 'Floes', true);
     this.update(0);
+  }
+
+  get group(): Group {
+    return this.stock.group;
   }
 
   update(time: number): void {
@@ -113,7 +116,7 @@ export class Floes {
       tilt.set(lean * Math.sin(0.8 * time + wobble), turn + spin * seconds, lean * Math.cos(0.63 * time + 2 * wobble));
       place.set(x, WATER_LEVEL + 0.01 * Math.sin(0.9 * time + 3 * wobble) - 0.3 * (1 - up), z);
       size.setScalar(0.4 + 0.6 * up);
-      moveCopy(this.group, i, matrix.compose(place, way.setFromEuler(tilt), size));
+      this.stock.put(i, matrix.compose(place, way.setFromEuler(tilt), size));
     });
   }
 }

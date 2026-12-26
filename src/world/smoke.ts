@@ -4,7 +4,7 @@
  */
 import { BufferAttribute, BufferGeometry, Matrix4, Vector3, type Points } from 'three';
 import { DEPTH_PARS } from '../core/occlusion';
-import type { Placed } from './batch';
+import type { Placed } from './stock';
 import { eachLamp, LAMP_PARS } from './lamps';
 import { chance } from './layout';
 import { SHEET_PARS } from './noiseSheet';

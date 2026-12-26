@@ -6,7 +6,7 @@
  *   nearer and the slower that one is). At a crossing it waits at the line until it is let in.
  * - A crossing lets a car in when its light is green, when nobody is in there whom it would touch, when there
  *   is room for it behind the crossing, and when nobody walks on a crosswalk in its way. Who turns left waits
- *   for those who come towards them. Without lights, the street that ends there waits for the other one.
+ *   for those who come towards them. Without lights, who comes from the lesser street waits for the other one.
  * - The lights follow from the time alone.
  */
 import { chance, CROSSINGS, START, STREETS_X, STREETS_Z, type Crossing } from './layout';
@@ -34,7 +34,7 @@ export interface Signal {
 
 /** What drivers see who go east or west (`across` false), or north or south (true). */
 export function signalAt({ i, j }: Crossing, across: boolean, time: number): Signal {
-  // Along Maple Street and Park Street the lights turn green one after the other.
+  // Along a street the lights turn green one after the other.
   const t = (((time + 9.5 * i + 19 * j + (across ? PHASE : 0)) % (2 * PHASE)) + 2 * PHASE) % (2 * PHASE);
   return { since: t, light: t < GREEN ? 'green' : t < GREEN + AMBER ? 'amber' : 'red', walk: t < WALK, flash: t >= WALK && t < GREEN };
 }
@@ -91,6 +91,8 @@ const MODELS = ['car_taxi', 'car_sedan_blue', 'car_wagon_red', 'car_taxi', 'car_
 /** Which halves of which crosswalks are taken: by cars that are about to drive over them, and by people on them. */
 export interface Junction {
   readonly at: Crossing;
+  /** The lanes that lead there. */
+  readonly into: readonly Way[];
   readonly inside: Set<Car>;
   /** [arm][0: the half where cars drive in, 1: where they drive out] */
   readonly cars: number[][];
@@ -106,11 +108,13 @@ export class Traffic {
   time = 0;
   private readonly ploughs: number;
   private readonly on = new Map<Way, Car[]>();
+  private readonly by: ReadonlyMap<Crossing, Junction>;
   private dice = 1;
 
   /** So many snowploughs, evenly spread over their round, and so many cars. */
   constructor(ploughs: number, cars: number) {
-    this.junctions = CROSSINGS.map((at) => ({ at, inside: new Set<Car>(), cars: [0, 1, 2, 3].map(() => [0, 0]), people: [0, 1, 2, 3].map(() => [0, 0]), waiting: [0, 0, 0, 0] }));
+    this.junctions = CROSSINGS.map((at) => ({ at, into: LANES.filter(({ crossing }) => crossing === at), inside: new Set<Car>(), cars: [0, 1, 2, 3].map(() => [0, 0]), people: [0, 1, 2, 3].map(() => [0, 0]), waiting: [0, 0, 0, 0] }));
+    this.by = new Map(this.junctions.map((junction) => [junction.at, junction]));
     this.lights = this.junctions.filter(({ at }) => at.kind === 'lights');
     const tour = round();
     const whole = tour.reduce((sum, { long }) => sum + long, 0);
@@ -135,14 +139,16 @@ export class Traffic {
   /** So many cars besides the ploughs: some drive off, or others come. */
   setCount(count: number): void {
     while (this.cars.length > this.ploughs + count) this.leave(this.cars.pop()!);
+    const all = LANES.reduce((sum, { busy, long }) => sum + busy * long, 0);
     for (let tries = 0; this.cars.length < this.ploughs + count && tries < 60 * count; tries += 1) {
-      const way = LANES[Math.floor(chance(tries, 31) * LANES.length)]!;
+      let left = chance(tries, 31) * all;
+      const way = LANES.find(({ busy, long }) => (left -= busy * long) <= 0) ?? LANES[0]!;
       const along = 5 + (way.long - 16) * chance(tries, 32);
       if ((this.on.get(way) ?? []).some((other) => Math.abs(other.along - along) < 8 + other.front + other.back)) continue;
       const n = this.cars.length - this.ploughs;
       const model = MODELS[n % MODELS.length]!;
       const half = model.includes('van') ? 2.7 : 2.55;
-      this.enter({ model: `vehicles/${model}`, front: half, back: half, axles: 2.85, pace: 7.2 + 1.8 * chance(n, 33), round: null, leg: 0, way, next: this.choose(way), before: this.behind(way), along, speed: 6 });
+      this.enter({ model: `vehicles/${model}`, front: half, back: half, axles: 2.85, pace: 7.2 + 1.8 * chance(n, 33), round: null, leg: 0, way, next: this.choose(way), before: way.from!, along, speed: 6 });
     }
   }
 
@@ -177,23 +183,15 @@ export class Traffic {
     return chance(this.dice, 77);
   }
 
-  /** Any way on from a lane: straight ahead twice as often as a turn. */
-  private choose(lane: Way): Way {
-    const { next } = lane;
-    let left = this.roll() * next.reduce((sum, { kind }) => sum + (kind === 'ahead' ? 2 : 1), 0);
-    for (const way of next) {
-      left -= way.kind === 'ahead' ? 2 : 1;
-      if (left <= 0) return way;
-    }
-    return next[0]!;
+  /** Any way on from a lane: sooner straight ahead than round a corner, and sooner to where much drives. */
+  private choose({ next }: Way): Way {
+    const weight = (way: Way): number => (way.kind === 'ahead' ? 2 : 1) * way.next[0]!.busy;
+    let left = this.roll() * next.reduce((sum, way) => sum + weight(way), 0);
+    return next.find((way) => (left -= weight(way)) <= 0) ?? next[0]!;
   }
 
-  private behind(lane: Way): Way {
-    return LANES.flatMap(({ next }) => next).find(({ next }) => next[0] === lane)!;
-  }
-
-  junction({ i, j }: Crossing): Junction {
-    return this.junctions[5 * j + i]!;
+  junction(at: Crossing): Junction {
+    return this.by.get(at)!;
   }
 
   /** The next car ahead on the way that a car will take, and metres from bumper to bumper. */
@@ -247,11 +245,11 @@ export class Traffic {
     const arm = opposite(way.heading);
     if (junction.people[arm]![0]! > 0 || junction.people[way.leaves]![1]! > 0) return false;
     // Who has to give way to whom?
-    const minor = at.kind === 'stop' && !at.arms.includes((90 * opposite(arm)) as 0); // this street ends here
+    const minor = at.minor.includes((90 * arm) as 0);
     if (minor && car.stood < 1.1) return false;
     if (way.kind === 'left' || minor) {
-      for (const lane of LANES) {
-        if (lane.crossing !== at || lane === car.way) continue;
+      for (const lane of junction.into) {
+        if (lane === car.way) continue;
         if (!minor && lane.heading !== opposite(car.way.heading)) continue;
         for (const other of this.queue(lane)) {
           if (!(car.round || other.round ? way.tight : way.conflicts).has(other.next)) continue;

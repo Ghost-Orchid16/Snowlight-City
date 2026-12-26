@@ -5,18 +5,19 @@
  */
 import { Group, MathUtils, Matrix4, type Vector3, type WebGLRenderer } from 'three';
 import { QUALITY_PRESETS, type QualityPreset } from '../config/quality';
-import type { Standing } from './batch';
 import type { City } from './city';
 import { Clearing } from './clearing';
-import { CROSSINGS, ROAD_LEVEL, type Crossing } from './layout';
+import { chance, CROSSINGS, ROAD_LEVEL, type Crossing } from './layout';
 import { Movers } from './movers';
+import { PAINTS } from './paints';
 import { PloughSpray } from './ploughSpray';
 import { RoadLight, Spot } from './roadLight';
 import { SnowMap } from './snowMap';
+import type { Copy } from './stock';
 import { signalAt, Traffic, type Car } from './traffic';
 import { Walkers } from './walkers';
 
-export const PLOUGHS = 3;
+export const PLOUGHS = 25;
 /** The longest step that the city takes at once, in seconds. */
 const LONGEST = 0.1;
 const MOST_CARS = Math.max(...Object.values(QUALITY_PRESETS).map(({ maxCars }) => maxCars));
@@ -55,8 +56,8 @@ export class Life {
     this.walkers = new Walkers(this.traffic, MOST_PEOPLE - city.standing.length, (x, z) => city.land.height(x, z));
     const [cars, people] = [this.traffic.cars.length, this.walkers.people.length];
     this.first = { people: cars, standing: cars + people, signals: cars + people + city.standing.length };
-    const copies: Standing[] = [
-      ...[...this.traffic.cars, ...this.walkers.people].map(({ model }) => ({ ...city.model(model), matrix: new Matrix4() })),
+    const copies: Copy[] = [
+      ...[...this.traffic.cars, ...this.walkers.people].map(({ model }, n) => ({ kind: city.kind(model), matrix: new Matrix4(), paint: Math.floor(PAINTS * chance(n, 47)) })),
       ...city.standing,
       ...city.signals,
     ];
@@ -95,9 +96,11 @@ export class Life {
       for (const car of this.traffic.cars) this.ease(car, dt);
     }
     this.time = time;
-    this.show(time, eye);
+    this.show(time);
+    this.movers.send(eye);
+    this.glow.look(focus.x, focus.z, MathUtils.clamp(2.3 * eye.distanceTo(focus), 110, 1100));
     this.shine(time);
-    this.glow.draw(focus.x, focus.z, MathUtils.clamp(2.3 * eye.distanceTo(focus), 110, 460));
+    this.glow.draw();
   }
 
   /** Brake lights and the snow before a blade do not jump. */
@@ -140,12 +143,12 @@ export class Life {
     });
   }
 
-  private show(time: number, eye: Vector3): void {
+  private show(time: number): void {
     const { movers, first } = this;
     this.traffic.cars.forEach((car, n) => {
       const { brakes, wave } = this.smooth.get(car) ?? { brakes: 0, wave: 0.8 };
       place(car.x, ROAD_LEVEL, car.z, car.turn);
-      movers.put(n, spot, eye, car.rolled, car.steer, brakes, wave, car.round ? beacon(time, n) : 0, car.round ? beacon(time, n + 0.5) : 0, 0, 0);
+      movers.put(n, spot, car.rolled, car.steer, brakes, wave, car.round ? beacon(time, n) : 0, car.round ? beacon(time, n + 0.5) : 0, 0, 0);
       if (car.round) this.thrown.set(n, car.x, car.z, car.turn, car.speed, wave);
     });
     this.walkers.people.forEach((walker, n) => {
@@ -154,15 +157,14 @@ export class Life {
       place(walker.x, walker.y, walker.z, walker.turn);
       const stride = STRIDE * MathUtils.clamp(walker.speed / 1.1, 0, 1.15);
       const phase = (2 * Math.PI * walker.gone) / (PACES * small) + 2.4 * n;
-      movers.put(first.people + n, spot, eye, phase, stride, walker.model.includes('cocoa') ? 0.35 : 0.95, 0, look(time, n), 0, 0, 0.86 * small);
+      movers.put(first.people + n, spot, phase, stride, walker.model.includes('cocoa') ? 0.35 : 0.95, 0, look(time, n), 0, 0, 0.86 * small);
     });
     this.city.standing.forEach(({ matrix, model }, n) => {
-      movers.put(first.standing + n, matrix, eye, 0, 0, 0, 0, look(time, n + 0.37), /cocoa/.test(model.name) ? sip(time + 7.3 * n) : 0, 0, 0.86);
+      movers.put(first.standing + n, matrix, 0, 0, 0, 0, look(time, n + 0.37), /cocoa/.test(model.name) ? sip(time + 7.3 * n) : 0, 0, 0.86);
     });
     this.signals.forEach(({ at, across }, n) => {
-      movers.put(first.signals + n, this.city.signals[n]!.matrix, eye, lamps(at, across, this.traffic.time), 0, 0, 0, 0, 0, 0, 0);
+      movers.put(first.signals + n, this.city.signals[n]!.matrix, lamps(at, across, this.traffic.time), 0, 0, 0, 0, 0, 0, 0);
     });
-    movers.send();
   }
 }
 

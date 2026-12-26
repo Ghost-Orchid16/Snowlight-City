@@ -8,8 +8,8 @@
  */
 import { SNOW } from '../config/game';
 import { plaza, PATHS } from './blocks';
-import { THROUGH, WAYS, type Place, type Way } from './lanes';
-import { chance, onStrip, STRIPS, styleOf } from './layout';
+import { WAYS, type Place, type Way } from './lanes';
+import { chance, onStrip, STRIPS } from './layout';
 import type { SnowMap } from './snowMap';
 import type { Car, Traffic } from './traffic';
 
@@ -86,30 +86,14 @@ export class Clearing {
     map.stroke(cx, cz, dx, dz, 0.24, 0.3, [0, 0, 0, 0], [1, 0, 0.92 - 0.3 * ago, 0]);
   }
 
-  /** Cars have driven everywhere all evening. */
+  /** Cars have driven everywhere all evening, and round the corners too. */
   private oldTracks(): void {
-    const { map } = this;
-    THROUGH.forEach(([x0, z0, x1, z1], n) => {
-      const parts = 9;
-      for (let i = 0; i < parts; i += 1) {
-        const at = (k: number): Place => ({ x: x0 + ((x1 - x0) * k) / parts, z: z0 + ((z1 - z0) * k) / parts, turn: Math.atan2(x1 - x0, z1 - z0) });
-        const [from, to] = [at(i), at(i + 1)];
-        const deep = 0.55 + 0.4 * chance(n, i, 5);
-        for (const s of [-WHEEL, WHEEL]) {
-          const [ax, az, bx, bz] = beside(from, to, s);
-          map.stroke(ax, az, bx, bz, TYRE, 0.13, [0.25, 0, 0, 0], [0, deep, 0, 0]);
-        }
-      }
-    });
-    // And round the corners.
     for (const way of WAYS) {
-      if (way.kind === 'lane' || way.kind === 'ahead') continue;
-      const deep = way.kind === 'bend' ? 0.8 : 0.36 + 0.3 * chance(way.id, 6);
-      follow(way, 0, way.long, 0.9, (from, to) => {
-        for (const s of [-WHEEL, WHEEL]) {
-          const [ax, az, bx, bz] = beside(from, to, s);
-          map.stroke(ax, az, bx, bz, TYRE, 0.13, [0, 0, 0, 0], [0, deep, 0, 0]);
-        }
+      const straight = way.kind === 'lane' || way.kind === 'ahead';
+      const corner = way.kind === 'bend' ? 0.8 : 0.36 + 0.3 * chance(way.id, 6);
+      follow(way, 0, way.long, straight ? 24 : 0.9, (from, to, at) => {
+        const deep = straight ? 0.55 + 0.4 * chance(way.id, at, 5) : corner;
+        for (const s of [-WHEEL, WHEEL]) this.map.stroke(...beside(from, to, s), TYRE, 0.13, [straight ? 0.25 : 0, 0, 0, 0], [0, deep, 0, 0]);
       });
     }
   }
@@ -144,7 +128,7 @@ export class Clearing {
     map.stroke(plaza.x, plaza.z, plaza.x, plaza.z, plaza.ring - 0.6, 0.8, [0, 0, 0, 0], [0, 0.95, 0, 0]);
     // In town, people wear down the snow that is left between the pavement and the walls.
     for (const strip of STRIPS) {
-      if (!['shops', 'downtown'].includes(styleOf(strip))) continue;
+      if (!['shops', 'downtown'].includes(strip.style)) continue;
       const [a, b] = [onStrip(strip, '', 0.5, 4), onStrip(strip, '', strip.long - 0.5, 4)];
       map.stroke(a.x, a.z, b.x, b.z, 0.7, 0.6, [0, 0, 0, 0], [0, 0.75, 0, 0]);
     }

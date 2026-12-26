@@ -3,12 +3,18 @@
  * that rises as high as the map of the snow (snowMap.ts) says. Where it says nothing, the strip lies hidden
  * just under the road. surfaces.ts puts BANK_NORMAL and BANK_POINT into its vertex shader.
  */
-import { BufferAttribute, BufferGeometry, InstancedMesh, MathUtils, Matrix4, MeshStandardMaterial, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, MathUtils, Matrix4, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { PAVED, ROAD, ROAD_LEVEL, STRIPS } from './layout';
+import { Stock, type Kind } from './stock';
 
-/** Metres from the middle of the road, closest together where the bank rises from it. */
-const ACROSS = [3, 3.25, 3.5, 3.7, 3.9, 4.1, 4.4, 4.9, 5.9] as const;
-const ALONG = 140;
+/** Metres from the middle of the road, closest together where the bank rises from it, and steps along it: near by, and from further off. */
+const SHAPES = [
+  { across: [3, 3.25, 3.5, 3.7, 3.9, 4.1, 4.4, 4.9, 5.9], along: 140 },
+  { across: [3, 3.5, 4, 4.6, 5.9], along: 56 },
+  { across: [3, 4, 5.9], along: 14 },
+] as const;
+/** Metres from the camera where the next of them begins. */
+const REACH = [130, 280, Infinity] as const;
 const HIDDEN = 0.03;
 
 export const BANK_PARS = /* glsl */ `
@@ -25,13 +31,13 @@ float bankHeight( vec2 at ) {
 /** The strips are turned and stretched, but the bank is a shape in the world. */
 export const BANK_NORMAL = /* glsl */ `
 #if BANK > 0
-  vec2 bankAt = ( modelMatrix * instanceMatrix * vec4( position, 1.0 ) ).xz;
+  vec2 bankAt = ( modelMatrix * batchingMatrix * vec4( position, 1.0 ) ).xz;
   const vec2 bankStep = vec2( 0.16, 0.0 );
   vec3 bankFaces = normalize( vec3(
     bankHeight( bankAt - bankStep.xy ) - bankHeight( bankAt + bankStep.xy ),
     2.0 * bankStep.x,
     bankHeight( bankAt - bankStep.yx ) - bankHeight( bankAt + bankStep.yx ) ) );
-  objectNormal = bankFaces * mat3( instanceMatrix );
+  objectNormal = bankFaces * mat3( batchingMatrix );
 #endif
 `;
 export const BANK_POINT = /* glsl */ `
@@ -40,30 +46,28 @@ export const BANK_POINT = /* glsl */ `
 #endif
 `;
 
-export function makeBanks(): InstancedMesh {
+/** One strip, a metre long: it is stretched to the length of its street. */
+function shape({ across, along }: (typeof SHAPES)[number]): BufferGeometry {
   const points: number[] = [];
   const index: number[] = [];
-  for (let i = 0; i <= ALONG; i += 1) {
-    for (const across of ACROSS) points.push(i / ALONG - 0.5, 0, ROAD + 0.5 * PAVED - across);
+  const row = across.length;
+  for (let i = 0; i <= along; i += 1) {
+    for (const far of across) points.push(i / along - 0.5, 0, ROAD + 0.5 * PAVED - far);
+    if (i === along) continue;
+    for (let a = i * row; a < (i + 1) * row - 1; a += 1) index.push(a, a + row, a + 1, a + 1, a + row, a + row + 1);
   }
-  const row = ACROSS.length;
-  for (let i = 0; i < ALONG; i += 1) {
-    for (let k = 0; k < row - 1; k += 1) {
-      const a = i * row + k;
-      index.push(a, a + row, a + 1, a + 1, a + row, a + row + 1);
-    }
-  }
-  const shape = new BufferGeometry();
-  shape.setAttribute('position', new BufferAttribute(new Float32Array(points), 3));
-  shape.setAttribute('normal', new BufferAttribute(new Float32Array(points.map((_, i) => (i % 3 === 1 ? 1 : 0))), 3));
-  shape.setIndex(index);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(points), 3));
+  geometry.setAttribute('normal', new BufferAttribute(new Float32Array(points.map((_, i) => (i % 3 === 1 ? 1 : 0))), 3));
+  geometry.setIndex(index);
+  return geometry;
+}
+
+export function makeBanks(): Stock {
   const material = new MeshStandardMaterial({ name: 'M_Snow', roughness: 0.95, metalness: 0 });
   material.userData.bank = true;
-  const mesh = new InstancedMesh(shape, material, STRIPS.length);
-  mesh.name = 'Banks';
-  mesh.frustumCulled = false; // they are all over the town
-  STRIPS.forEach(({ x, z, turn, long }, i) => {
-    mesh.setMatrixAt(i, new Matrix4().makeRotationY(MathUtils.degToRad(turn)).scale(new Vector3(long, 1, 1)).setPosition(x, ROAD_LEVEL - HIDDEN, z));
-  });
-  return mesh;
+  const kind: Kind = { looks: SHAPES.map((one) => new Mesh(shape(one), material)), reach: REACH, flat: true };
+  const stock = new Stock('Banks', STRIPS.map(({ x, z, turn, long }) => ({ kind, matrix: new Matrix4().makeRotationY(MathUtils.degToRad(turn)).scale(new Vector3(long, 1, 1)).setPosition(x, ROAD_LEVEL - HIDDEN, z) })));
+  stock.shelve([0, 1, 2]);
+  return stock;
 }

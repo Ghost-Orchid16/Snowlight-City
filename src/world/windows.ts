@@ -109,7 +109,12 @@ export const WINDOW_VERTEX = /* glsl */ `
 vWindow = vec4( 0.0 ); // meshes without _window read (0, 0)
 if ( _window.x > 0.5 ) {
   vec2 texel = fract( uv * 16.0 ); // the glass spans 0.84 of its texel (Builder.TEXEL_INSET), upside down in glTF
-  vWindow = vec4( 1.0, floor( _window.y * 1024.0 ) + 0.5, ( texel.x - 0.08 ) / 0.84, ( 0.92 - texel.y ) / 0.84 );
+  float seed = floor( _window.y * 1024.0 );
+  #ifdef USE_BATCHING
+    // Other curtains for another copy. What is lit stays lit, as the kit has stored its light (shade.py): that goes by the rest after 101.
+    if ( seed < 1010.0 ) seed = mod( seed, 101.0 ) + 101.0 * mod( floor( seed / 101.0 ) + batchingOwn.y, 10.0 );
+  #endif
+  vWindow = vec4( 1.0, seed + 0.5, ( texel.x - 0.08 ) / 0.84, ( 0.92 - texel.y ) / 0.84 );
 }
 `;
 

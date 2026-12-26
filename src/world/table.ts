@@ -13,8 +13,8 @@ import { BufferAttribute, BufferGeometry, Color, ExtrudeGeometry, Group, Matrix4
 import { CAMERA } from '../config/game';
 import type { Assets } from '../core/assets';
 import { waterInView } from '../core/mirror';
-import { batch, type Placed } from './batch';
-import { bankHeight, lump, makeLand, Shore, WATER_LEVEL, type Pond, type River } from './shore';
+import { bankHeight, even, layLand, lump, Shore, WATER_LEVEL, type Pond, type River } from './shore';
+import { stockOf, type Placed } from './stock';
 import { Floes, type LanePlan } from './floes';
 import { swatchPlace } from './palette';
 import { makeWater, setFlow } from './water';
@@ -112,6 +112,8 @@ const LAYOUT: readonly Spot[] = [
   ['street/hydrant', 11.6, 3.05],
   ['street/mailbox', -5.2, 3],
   ['street/street_sign', -15, 3.1],
+  ['street/blade_maple', -15, 3.1],
+  ['street/blade_pine', -15, 3.1, 90],
   // The quay with its railings.
   ...row('water/quay_straight', QUAY, PARK_END + 2, 4, 11),
   ...row('street/fence_iron', QUAY - 0.22, PARK_END + 2, 4, 11),
@@ -214,11 +216,11 @@ export async function makeTable(renderer: WebGLRenderer, assets: Assets, dress: 
   });
   const root = new Group();
   root.name = 'NightTable';
-  const street = batch(placed, 'Street');
+  const street = stockOf(placed, 'Street').group;
   root.add(street);
-  const palette = street.children.find((mesh) => mesh.name.endsWith('M_Palette')) as Mesh;
-  const snow = street.children.find((mesh) => mesh.name.endsWith('M_Snow')) as Mesh;
-  root.add(Object.assign(new Mesh(makeLand(TABLE, 0.4, height), snow.material), { name: 'Land' }));
+  const [palette, snow] = ['M_Palette', 'M_Snow'].map((name) => street.getObjectByName(`Street:${name}`) as Mesh) as [Mesh, Mesh];
+  // Its triangles are 0.4 m wide, and its slopes are taken from as far to each side.
+  root.add(Object.assign(new Mesh(layLand(even(LEFT, TABLE[2], 0.4), even(BACK, TABLE[3], 0.4), 0.4, height), snow.material), { name: 'Land' }));
 
   // The base: painted boards that follow the ground along the edges, as on a museum model.
   const edge = (x: number, z: number): number => {

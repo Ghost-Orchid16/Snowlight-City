@@ -1,0 +1,576 @@
+/**
+ * Draws a whole city of separate models in a handful of draw calls (docs/SPEC.md 12). Its size costs next to
+ * nothing: a thousand houses of fifty models are fifty shapes in memory, and only what is in view is drawn.
+ *
+ * - All the shapes of one material lie in one mesh (three to a shelf: palette, snow and cards). Every copy has a
+ *   row in a table: where it stands, and its colours and curtains (paints.ts). A picture is made with one
+ *   "multi-draw" for each mesh, that says: this shape so many times, for the copies in this list.
+ * - Every camera has lists of its own: the player's, the moon's (for the shadows) and the mirror's. They are
+ *   made anew when it has moved, from the nearest part of the city to the furthest, so that little is painted over.
+ * - A model comes in up to three versions, one for each look: as it is, light, and lightest. look() chooses by the
+ *   distance. What has not been loaded yet is drawn in the next one that is there (city.ts).
+ *
+ * three.js has no such call, so the meshes pretend to be a BatchedMesh with nothing to draw, which gives them
+ * the right shaders, textures and state, and then draw by themselves. three is pinned to one version.
+ */
+import {
+  BufferAttribute,
+  BufferGeometry,
+  DataTexture,
+  FloatType,
+  Frustum,
+  Group,
+  Matrix4,
+  Mesh,
+  RedIntegerFormat,
+  RGBAFormat,
+  ShaderChunk,
+  Sphere,
+  UnsignedIntType,
+  Vector3,
+  type Camera,
+  type InterleavedBufferAttribute,
+  type Material,
+  type Object3D,
+  type WebGLRenderer,
+} from 'three';
+
+/** One model, standing somewhere. */
+export interface Placed {
+  readonly model: Object3D;
+  readonly matrix: Matrix4;
+}
+
+/** As it is, light, and lightest. */
+export type Look = 0 | 1 | 2;
+/** Too far away to be seen at all, and not there at all. */
+const GONE = 3;
+const HIDDEN = -1;
+
+/** A model with all its versions. */
+export interface Kind {
+  /** null: there is none, or it has not been loaded yet. */
+  readonly looks: (Object3D | null)[];
+  /** Metres from the camera: beyond the first number the light version does, beyond the second the lightest, and beyond the third nothing. */
+  readonly reach: readonly [light: number, lightest: number, gone: number];
+  /** It lies flat on the ground: it throws no shadow, and is drawn after what stands on it. */
+  readonly flat?: boolean;
+}
+
+/** One copy of it. */
+export interface Copy {
+  readonly kind: Kind;
+  readonly matrix: Matrix4;
+  /** The row of its colours, and how far its curtains are moved on (paints.ts). */
+  readonly paint?: number;
+  readonly panes?: number;
+}
+
+// -- shaders ------------------------------------------------------------------------------------
+
+{
+  const chunks: Record<string, string> = ShaderChunk;
+  const swap = (name: string, from: string, to: string): void => {
+    if (!chunks[name]?.includes(from)) throw new Error('three.js changed its batching: see src/world/stock.ts');
+    chunks[name] = chunks[name].replace(from, to);
+  };
+  // The bottom row of a copy's matrix is always the same, so its own numbers are kept there.
+  swap('batching_pars_vertex', 'return mat4( v1, v2, v3, v4 );', 'batchingOwn = vec4( v1.w, v2.w, v3.w, v4.w );\n\t\treturn mat4( vec4( v1.xyz, 0.0 ), vec4( v2.xyz, 0.0 ), vec4( v3.xyz, 0.0 ), vec4( v4.xyz, 1.0 ) );');
+  swap('batching_pars_vertex', 'mat4 getBatchingMatrix', 'vec4 batchingOwn;\n\tmat4 getBatchingMatrix');
+  // Which copy this is. The list begins with a number for each draw: where its copies stand in the list.
+  const copy = 'float batchingCopy() { return getIndirectIndex( int( getIndirectIndex( gl_DrawID ) ) + gl_InstanceID ); }';
+  swap('batching_pars_vertex', '#endif\n#ifdef USE_BATCHING_COLOR', `${copy}\n#endif\n#ifdef USE_BATCHING_COLOR`);
+  swap('batching_vertex', 'getIndirectIndex( gl_DrawID )', 'batchingCopy()');
+}
+
+// -- shapes -------------------------------------------------------------------------------------
+
+type Attribute = BufferAttribute | InterleavedBufferAttribute;
+/** float: as it is. dir: a direction, in bytes. share: 0 to 1, in 16 bits. rough: 0 to 1, in 8 bits. */
+type Store = 'float' | 'dir' | 'share' | 'rough';
+
+/** What each material's shader reads: name, numbers per corner and how they are stored. What a model lacks is 0. */
+const LAYOUTS: Record<string, Record<string, readonly [size: number, store: Store]>> = {
+  M_Palette: { position: [3, 'float'], normal: [3, 'dir'], uv: [2, 'share'], _window: [2, 'float'], _shade: [2, 'rough'] },
+  M_Snow: { position: [3, 'float'], normal: [3, 'dir'], _shade: [2, 'rough'] },
+  M_Cutout: { position: [3, 'float'], normal: [3, 'dir'], uv: [2, 'share'], uv1: [2, 'share'], _shade: [2, 'rough'] },
+};
+/** Models whose parts move (movers.ts) bring this too. */
+const PART: Record<string, readonly [size: number, store: Store]> = { _part: [4, 'float'] };
+
+const STORES: Record<Store, (values: Float32Array, size: number) => BufferAttribute> = {
+  float: (values, size) => new BufferAttribute(values, size),
+  dir: (values, size) => packed(values, size, new Int8Array((4 * values.length) / size), 127),
+  share: (values, size) => packed(values, size, new Uint16Array(values.length), 65535),
+  rough: (values, size) => packed(values, size, new Uint8Array((4 * values.length) / size), 255),
+};
+
+/** Small whole numbers, in steps of four bytes to a corner. */
+function packed(values: Float32Array, size: number, into: Int8Array | Uint8Array | Uint16Array, whole: number): BufferAttribute {
+  const step = (into.length * size) / values.length;
+  const low = into instanceof Int8Array ? -1 : 0;
+  for (let i = 0, k = 0; k < values.length; i += step, k += size) {
+    for (let n = 0; n < size; n += 1) into[i + n] = Math.round(whole * Math.min(1, Math.max(low, values[k + n]!)));
+  }
+  return new BufferAttribute(into, step, true);
+}
+
+/** The numbers of an attribute, one corner after the other, `size` for each. */
+function numbers(attribute: Attribute | undefined, size: number, count: number): Float32Array {
+  const out = new Float32Array(size * count);
+  if (!attribute) return out;
+  const loose = 'data' in attribute;
+  const array = (loose ? attribute.data.array : attribute.array) as Float32Array;
+  const step = loose ? attribute.data.stride : attribute.itemSize;
+  const start = loose ? attribute.offset : 0;
+  const most = attribute.normalized ? 2 ** (8 * array.BYTES_PER_ELEMENT - (/^Int/.test(array.constructor.name) ? 1 : 0)) - 1 : 1;
+  const has = Math.min(size, attribute.itemSize);
+  for (let i = 0; i < count; i += 1) for (let k = 0; k < has; k += 1) out[size * i + k] = array[step * i + start + k]! / most;
+  return out;
+}
+
+const tidied = [new WeakMap<BufferGeometry, BufferGeometry>(), new WeakMap<BufferGeometry, BufferGeometry>()] as const;
+
+/** A geometry with exactly the attributes that its material reads. */
+function tidy(geometry: BufferGeometry, name: string, moving: boolean): BufferGeometry {
+  const known = tidied[moving ? 1 : 0].get(geometry);
+  if (known) return known;
+  const out = new BufferGeometry();
+  const count = geometry.getAttribute('position').count;
+  const last = geometry.hasAttribute('uv2') ? 'uv2' : 'uv1'; // a cut-out's place on the mask sheet
+  for (const [part, [size, store]] of Object.entries({ ...LAYOUTS[name]!, ...(moving ? PART : {}) })) {
+    out.setAttribute(part, STORES[store](numbers(geometry.getAttribute(part === 'uv1' ? last : part) as Attribute | undefined, size, count), size));
+  }
+  const index = geometry.getIndex();
+  out.setIndex(index ? new BufferAttribute(new Uint32Array(index.array), 1) : [...Array(count).keys()]);
+  tidied[moving ? 1 : 0].set(geometry, out);
+  return out;
+}
+
+/** The meshes of a model, and the names of their materials. They have no place of their own in it (blender/README.md). */
+function parts(model: Object3D): { mesh: Mesh; key: string }[] {
+  const out: { mesh: Mesh; key: string }[] = [];
+  model.traverse((object) => {
+    const mesh = object as Mesh;
+    if (!mesh.isMesh) return;
+    const { name: key } = mesh.material as Material;
+    if (!(key in LAYOUTS)) throw new Error(`${model.name}: ${mesh.name} has an unknown material, ${key}.`);
+    out.push({ mesh, key });
+  });
+  return out;
+}
+
+/** Bring a model into the form that it is drawn from. Done beforehand, it does not hold up a frame. */
+export const prepare = (model: Object3D, moving = false): void => parts(model).forEach(({ mesh, key }) => tidy(mesh.geometry, key, moving));
+
+const corners = (shape: BufferGeometry): number => shape.getAttribute('position').count;
+const indices = (shape: BufferGeometry): number => shape.getIndex()!.count;
+
+/** Many shapes, one after the other, in a single one. `twice`: with a second set of triangles that run the other way round, for mirrored copies. */
+function pack(shapes: readonly { readonly shape: BufferGeometry; readonly twice: boolean }[]): BufferGeometry {
+  const out = new BufferGeometry();
+  const count = shapes.reduce((sum, { shape }) => sum + corners(shape), 0);
+  for (const [name, attribute] of Object.entries(shapes[0]!.shape.attributes)) {
+    const { array, itemSize, normalized } = attribute as BufferAttribute;
+    const all = new (array.constructor as new (length: number) => typeof array)(itemSize * count);
+    let at = 0;
+    for (const { shape } of shapes) {
+      const { array: own } = shape.getAttribute(name) as BufferAttribute;
+      all.set(own, at);
+      at += own.length;
+    }
+    out.setAttribute(name, new BufferAttribute(all, itemSize, normalized));
+  }
+  const index = new Uint32Array(shapes.reduce((sum, { shape, twice }) => sum + indices(shape) * (twice ? 2 : 1), 0));
+  let [at, corner] = [0, 0];
+  for (const { shape, twice } of shapes) {
+    const { array } = shape.getIndex()!;
+    for (let i = 0; i < array.length; i += 1) index[at + i] = array[i]! + corner;
+    at += array.length;
+    if (twice) {
+      for (let i = 0; i < array.length; i += 1) index[at + i] = array[array.length - 1 - i]! + corner;
+      at += array.length;
+    }
+    corner += corners(shape);
+  }
+  out.setIndex(new BufferAttribute(index, 1));
+  out.boundingSphere = new Sphere(); // nobody asks for it, but three would work it out
+  return out;
+}
+
+// -- drawing ------------------------------------------------------------------------------------
+
+interface MultiDraw {
+  multiDrawElementsInstancedWEBGL(mode: number, counts: Int32Array, c: number, type: number, offsets: Int32Array, o: number, copies: Int32Array, n: number, draws: number): void;
+}
+
+const NONE = new Int32Array(0);
+
+/** What one camera sees of a shelf: which shapes, and for each of them which copies. */
+interface List {
+  readonly texture: DataTexture;
+  draws: number;
+  /** For each mesh of the shelf: where the shapes begin (in bytes), and how many corners they have. */
+  readonly offsets: Int32Array[];
+  readonly counts: Int32Array[];
+  readonly copies: Int32Array;
+}
+
+interface View {
+  version: number;
+  least: number;
+  readonly seen: Matrix4;
+  readonly lists: Map<Shelf, List>;
+}
+
+/** Shapes that were put into memory together. A slot is a kind in one look, mirrored or not. */
+interface Shelf {
+  readonly meshes: Layer[];
+  /** For each mesh and slot: its first index and how many there are. 0 where a shape has none of this material. */
+  readonly first: Int32Array[];
+  readonly count: Int32Array[];
+}
+
+/** A mesh that three.js takes for a BatchedMesh without anything to draw. The stock draws it instead. */
+class Layer extends Mesh {
+  readonly isBatchedMesh = true;
+  readonly _multiDrawStarts = NONE;
+  readonly _multiDrawCounts = NONE;
+  readonly _multiDrawCount = 0;
+  readonly _colorsTexture = null;
+  _indirectTexture: DataTexture | null = null;
+
+  constructor(readonly _matricesTexture: DataTexture, geometry: BufferGeometry, material: Material) {
+    super(geometry, material);
+    this.frustumCulled = false;
+  }
+}
+
+/** Metres: parts of the city that are looked at as one. */
+const CELL = 40;
+/** Metres by which the borders between two looks are apart, so that nothing flickers between them. */
+const SLACK = 4;
+
+const seen = new Matrix4();
+const frustum = new Frustum();
+const ball = new Sphere();
+const eyeAt = new Vector3();
+
+export class Stock {
+  readonly group = new Group();
+  /** Draw nothing in a finer look than this: for the mirror. */
+  least: Look = 0;
+  private readonly table: DataTexture;
+  private readonly data: Float32Array;
+  private readonly kinds: readonly Kind[];
+  private readonly kindOf: Uint16Array;
+  private readonly mirrored: Uint8Array;
+  private readonly looks: Int8Array;
+  /** x, y, z and radius of a ball round each copy. */
+  private readonly balls: Float32Array;
+  private readonly around: readonly Sphere[];
+  private readonly order: Uint32Array;
+  private readonly cells: { readonly ball: Sphere; readonly from: number; readonly to: number }[] = [];
+  /** Which shelf has a slot (-1: none). */
+  private readonly shelfOf: Int8Array;
+  private readonly shelves: Shelf[] = [];
+  private readonly views = new Map<Camera, View>();
+  private readonly changed: number[] = [];
+  private version = 0;
+  private sent = false;
+  // Used while a list is made.
+  private readonly chosen: Uint32Array;
+  private readonly slots: Uint16Array;
+  private readonly tally: Uint32Array;
+  private readonly cursor: Uint32Array;
+
+  /** `moving`: the copies do not stay where they are now, and their parts may move too (movers.ts). */
+  constructor(readonly name: string, copies: readonly Copy[], private readonly moving = false) {
+    this.group.name = name;
+    this.kinds = [...new Set(copies.map(({ kind }) => kind))];
+    const numberOf = new Map(this.kinds.map((kind, n) => [kind, n]));
+    this.kindOf = Uint16Array.from(copies, ({ kind }) => numberOf.get(kind)!);
+    this.mirrored = Uint8Array.from(copies, ({ matrix }) => Number(matrix.determinant() < 0));
+    this.looks = new Int8Array(copies.length).fill(0);
+    this.around = this.kinds.map(({ looks }) => {
+      const own = new Sphere(new Vector3(), 0);
+      let first = true;
+      for (const { mesh } of looks.flatMap((model) => (model ? parts(model) : []))) {
+        mesh.geometry.computeBoundingSphere();
+        if (first) own.copy(mesh.geometry.boundingSphere!);
+        else own.union(mesh.geometry.boundingSphere!);
+        first = false;
+      }
+      return own;
+    });
+    const wide = 4 * Math.max(1, Math.ceil(Math.sqrt(copies.length / 4)) * 2);
+    const high = Math.max(1, Math.ceil((4 * copies.length) / wide));
+    this.data = new Float32Array(4 * wide * high);
+    this.table = new DataTexture(this.data, wide, high, RGBAFormat, FloatType);
+    this.table.name = `${name}:Table`;
+    this.table.needsUpdate = true;
+    this.balls = new Float32Array(4 * copies.length);
+    copies.forEach(({ matrix, paint = 0, panes = 0 }, i) => {
+      this.write(i, matrix);
+      this.data[16 * i + 3] = paint;
+      this.data[16 * i + 7] = panes;
+    });
+    const slots = 6 * this.kinds.length;
+    this.shelfOf = new Int8Array(slots).fill(-1);
+    this.chosen = new Uint32Array(copies.length);
+    this.slots = new Uint16Array(copies.length);
+    this.tally = new Uint32Array(slots);
+    this.cursor = new Uint32Array(slots);
+    this.order = Uint32Array.from(copies.keys());
+    if (moving) this.cells.push({ ball: new Sphere(new Vector3(), Infinity), from: 0, to: copies.length });
+    else this.sort();
+  }
+
+  /** Copies that stand near each other get neighbouring places in the order. */
+  private sort(): void {
+    const { balls, order, cells } = this;
+    const cell = (i: number): number => 65536 * (Math.floor(balls[4 * i + 2]! / CELL) + 512) + Math.floor(balls[4 * i]! / CELL) + 512;
+    const keys = Float64Array.from(order, cell);
+    order.sort((a, b) => keys[a]! - keys[b]!);
+    for (let from = 0, to = 0; from < order.length; from = to) {
+      const own = new Sphere(new Vector3(), -1);
+      const next = new Sphere();
+      for (; to < order.length && keys[order[to]!] === keys[order[from]!]; to += 1) {
+        const at = 4 * order[to]!;
+        next.set(eyeAt.set(balls[at]!, balls[at + 1]!, balls[at + 2]!), balls[at + 3]!);
+        if (own.isEmpty()) own.copy(next);
+        else own.union(next);
+      }
+      cells.push({ ball: own, from, to });
+    }
+  }
+
+  /** Put the shapes of some looks into memory, in meshes of their own. `remake` gives the materials that they are drawn with. */
+  shelve(looks: readonly Look[], remake: (material: Material) => Material = (material) => material): Group {
+    const { kinds, shelfOf, mirrored, kindOf } = this;
+    const flips = new Set([...kindOf.keys()].filter((i) => mirrored[i]).map((i) => kindOf[i]!));
+    const by = new Map<string, { material: Material; shapes: { shape: BufferGeometry; twice: boolean; slot: number }[] }>();
+    kinds.forEach((kind, k) => {
+      for (const look of looks) {
+        const model = kind.looks[look];
+        const slot = 6 * k + 2 * look;
+        if (!model || shelfOf[slot]! >= 0) continue;
+        for (const { mesh, key } of parts(model)) {
+          const all = by.get(key) ?? { material: mesh.material as Material, shapes: [] };
+          by.set(key, all);
+          all.shapes.push({ shape: tidy(mesh.geometry, key, this.moving), twice: flips.has(k), slot });
+        }
+        shelfOf[slot] = shelfOf[slot + 1] = this.shelves.length;
+      }
+    });
+    const group = new Group();
+    this.group.add(group);
+    if (!by.size) return group;
+    const shelf: Shelf = { meshes: [], first: [], count: [] };
+    this.shelves.push(shelf);
+    for (const [key, { material, shapes }] of by) {
+      const layer = new Layer(this.table, pack(shapes), remake(material));
+      layer.name = `${this.name}:${key}`;
+      const [first, count] = [new Int32Array(shelfOf.length), new Int32Array(shelfOf.length)];
+      let at = 0;
+      for (const { shape, twice, slot } of shapes) {
+        const many = indices(shape);
+        if (count[slot]) throw new Error(`${this.name}: a model has more than one mesh of ${key}.`);
+        for (const side of twice ? [0, 1] : [0]) {
+          first[slot + side] = 4 * at;
+          count[slot + side] = many;
+          at += many;
+        }
+      }
+      const m = shelf.meshes.length;
+      shelf.meshes.push(layer);
+      shelf.first.push(first);
+      shelf.count.push(count);
+      layer.onBeforeRender = (_renderer, _scene, camera) => this.before(shelf, layer, camera, false);
+      layer.onAfterRender = (renderer, _scene, camera, _geometry, drawn) => this.draw(renderer, shelf, m, camera, drawn);
+      layer.onBeforeShadow = (_renderer, _object, _camera, light) => this.before(shelf, layer, light, true);
+      layer.onAfterShadow = (renderer, _object, _camera, light, _geometry, drawn) => this.draw(renderer, shelf, m, light, drawn);
+      group.add(layer);
+    }
+    for (const { lists } of this.views.values()) for (const { texture } of lists.values()) texture.dispose();
+    this.views.clear(); // their lists were for the shelves of before
+    this.version += 1;
+    return group;
+  }
+
+  // -- the copies --------------------------------------------------------------------------------
+
+  private write(index: number, matrix: Matrix4): void {
+    const { data, balls } = this;
+    const e = matrix.elements;
+    for (let c = 0; c < 4; c += 1) for (let r = 0; r < 3; r += 1) data[16 * index + 4 * c + r] = e[4 * c + r]!;
+    ball.copy(this.around[this.kindOf[index]!]!).applyMatrix4(matrix);
+    balls.set([ball.center.x, ball.center.y, ball.center.z, ball.radius], 4 * index);
+  }
+
+  /** Put copy number `index` somewhere else. */
+  put(index: number, matrix: Matrix4): void {
+    this.write(index, matrix);
+    this.changed.push(index);
+    this.version += 1;
+  }
+
+  /** Show a copy or not. */
+  show(index: number, on: boolean): void {
+    if (on === this.looks[index]! >= 0) return;
+    this.looks[index] = on ? 0 : HIDDEN;
+    this.version += 1;
+  }
+
+  /** Choose how fine everything is drawn for an eye at a place. `share`: less than 1 to go over to lighter versions sooner. */
+  look(eye: Vector3, share = 1): void {
+    const { kinds, kindOf, looks, balls } = this;
+    let news = false;
+    for (let i = 0; i < looks.length; i += 1) {
+      const had = looks[i]!;
+      if (had === HIDDEN) continue;
+      const { reach } = kinds[kindOf[i]!]!;
+      const [x, y, z] = [balls[4 * i]! - eye.x, balls[4 * i + 1]! - eye.y, balls[4 * i + 2]! - eye.z];
+      const far = Math.sqrt(x * x + y * y + z * z);
+      let next = 0;
+      while (next < GONE && far > reach[next]! * share + (had > next ? -0.5 : 0.5) * SLACK) next += 1;
+      if (next === had) continue;
+      looks[i] = next;
+      news = true;
+    }
+    if (news) this.version += 1;
+  }
+
+  /** The slot in which a copy is drawn, or -1. What is not in memory (yet) is drawn in the next lighter version, or else the next finer one. */
+  private slot(index: number, least: number): number {
+    const k = this.kindOf[index]!;
+    const look = Math.max(this.looks[index]!, least);
+    if (look === GONE) return -1;
+    const base = 6 * k + this.mirrored[index]!;
+    for (let n = look; n < 3; n += 1) if (this.shelfOf[base + 2 * n]! >= 0) return base + 2 * n;
+    for (let n = look - 1; n >= 0; n -= 1) if (this.shelfOf[base + 2 * n]! >= 0) return base + 2 * n;
+    return -1;
+  }
+
+  // -- the pictures ------------------------------------------------------------------------------
+
+  /** Before three.js sets up a mesh for a camera: its lists must be right, and lie in the right place. */
+  private before(shelf: Shelf, layer: Layer, camera: Camera, shadow: boolean): void {
+    if (this.changed.length) {
+      // A few new places are sent by themselves, many of them all at once.
+      if (this.sent && this.changed.length < 40) for (const index of this.changed) this.table.addUpdateRange(16 * index, 16);
+      else this.table.clearUpdateRanges();
+      this.table.needsUpdate = true;
+      this.changed.length = 0;
+    }
+    let view = this.views.get(camera);
+    if (!view) {
+      view = { version: -1, least: 0, seen: new Matrix4(), lists: new Map(this.shelves.map((one) => [one, this.empty(one)])) };
+      this.views.set(camera, view);
+    }
+    seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    if (view.version !== this.version || view.least !== this.least || !view.seen.equals(seen)) {
+      view.version = this.version;
+      view.least = this.least;
+      view.seen.copy(seen);
+      this.pick(view, camera, shadow);
+    }
+    layer._indirectTexture = view.lists.get(shelf)!.texture;
+  }
+
+  private empty({ meshes }: Shelf): List {
+    const slots = this.shelfOf.length;
+    const wide = Math.ceil(Math.sqrt(slots + this.looks.length));
+    const texture = new DataTexture(new Uint32Array(wide * wide), wide, wide, RedIntegerFormat, UnsignedIntType);
+    texture.name = `${this.name}:List`;
+    return { texture, draws: 0, offsets: meshes.map(() => new Int32Array(slots)), counts: meshes.map(() => new Int32Array(slots)), copies: new Int32Array(slots) };
+  }
+
+  /** Look for everything that a camera sees, and put it into lists. */
+  private pick({ lists }: View, camera: Camera, shadow: boolean): void {
+    const { balls, order, chosen, slots, tally, cursor, kinds, shelfOf, least } = this;
+    frustum.setFromProjectionMatrix(seen);
+    const { planes } = frustum;
+    eyeAt.setFromMatrixPosition(camera.matrixWorld);
+    const near = this.cells.flatMap((cell) => (frustum.intersectsSphere(cell.ball) ? [{ cell, far: cell.ball.center.distanceToSquared(eyeAt) }] : []));
+    if (!shadow) near.sort((a, b) => a.far - b.far);
+    tally.fill(0);
+    const found: number[] = [];
+    let many = 0;
+    for (const { cell } of near) {
+      copies: for (let n = cell.from; n < cell.to; n += 1) {
+        const i = order[n]!;
+        if (this.looks[i] === HIDDEN) continue;
+        const [x, y, z, r] = [balls[4 * i]!, balls[4 * i + 1]!, balls[4 * i + 2]!, balls[4 * i + 3]!];
+        for (const { normal, constant } of planes) if (normal.x * x + normal.y * y + normal.z * z + constant < -r) continue copies;
+        const slot = this.slot(i, least);
+        if (slot < 0 || (shadow && kinds[this.kindOf[i]!]!.flat)) continue;
+        if (tally[slot]! === 0) found.push(slot);
+        tally[slot]! += 1;
+        chosen[many] = i;
+        slots[many] = slot;
+        many += 1;
+      }
+    }
+    // What lies flat comes last: most of it is hidden by what stands on it.
+    const flat = (slot: number): boolean => kinds[Math.floor(slot / 6)]!.flat === true;
+    const sorted = [...found.filter((slot) => !flat(slot)), ...found.filter(flat)];
+    this.shelves.forEach((shelf, s) => {
+      const list = lists.get(shelf)!;
+      const mine = sorted.filter((slot) => shelfOf[slot] === s);
+      const into = list.texture.image.data as Uint32Array;
+      let at = mine.length;
+      mine.forEach((slot, d) => {
+        into[d] = at;
+        cursor[slot] = at;
+        at += tally[slot]!;
+        list.copies[d] = tally[slot]!;
+        shelf.meshes.forEach((_, m) => {
+          list.offsets[m]![d] = shelf.first[m]![slot]!;
+          list.counts[m]![d] = shelf.count[m]![slot]!;
+        });
+      });
+      list.draws = mine.length;
+      for (let n = 0; n < many; n += 1) {
+        const slot = slots[n]!;
+        if (shelfOf[slot] !== s) continue;
+        into[cursor[slot]!] = chosen[n]!;
+        cursor[slot]! += 1;
+      }
+      list.texture.needsUpdate = true;
+    });
+  }
+
+  /** three.js has set up everything for a mesh: draw it. */
+  private draw(renderer: WebGLRenderer, shelf: Shelf, m: number, camera: Camera, material: Material): void {
+    this.sent = true;
+    const { draws, offsets, counts, copies } = this.views.get(camera)!.lists.get(shelf)!;
+    if (!draws) return;
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    const multi = renderer.extensions.get('WEBGL_multi_draw') as MultiDraw | null;
+    if (multi) multi.multiDrawElementsInstancedWEBGL(gl.TRIANGLES, counts[m]!, 0, gl.UNSIGNED_INT, offsets[m]!, 0, copies, 0, draws);
+    else {
+      const { currentProgram } = renderer.properties.get(material) as { currentProgram: { getUniforms(): { setValue(gl: WebGL2RenderingContext, name: string, value: number): void } } };
+      for (let d = 0; d < draws; d += 1) {
+        if (!counts[m]![d]) continue;
+        currentProgram.getUniforms().setValue(gl, '_gl_DrawID', d);
+        gl.drawElementsInstanced(gl.TRIANGLES, counts[m]![d]!, gl.UNSIGNED_INT, offsets[m]![d]!, copies[d]!);
+      }
+    }
+    let all = 0;
+    for (let d = 0; d < draws; d += 1) all += counts[m]![d]! * copies[d]!;
+    renderer.info.update(all, gl.TRIANGLES, 1);
+  }
+}
+
+/** Every model by itself, as it is: for review pictures, and for the few things that drift about. */
+export function stockOf(placed: readonly Placed[], name: string, moving = false): Stock {
+  const kinds = new Map<Object3D, Kind>();
+  const stock = new Stock(name, placed.map(({ model, matrix }) => {
+    const kind = kinds.get(model) ?? { looks: [model, null, null], reach: [Infinity, Infinity, Infinity] };
+    kinds.set(model, kind);
+    return { kind, matrix };
+  }), moving);
+  stock.shelve([0]);
+  return stock;
+}

@@ -43,6 +43,7 @@ ARCHETYPES = {
     "street_arch": avenue.street_arch,
     "festoon_post": avenue.festoon_post,
     "name_sign": street.name_sign,
+    "name_blade": street.name_blade,
     "hydrant": street.hydrant,
     "mailbox": street.mailbox,
     "bench": street.bench,

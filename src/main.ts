@@ -57,7 +57,6 @@ import { gatherLamps, layLamps, setCityTime, setLampLevel, setLitAmount } from '
 import { applyCutouts } from './world/masks';
 import { moonlit, type Moon } from './world/moon';
 import { Night } from './world/night';
-import { batch, type Placed } from './world/batch';
 import { CITY_VIEWS, makeCity, MIST_FIELD, SHADE_FIELD, type City } from './world/city';
 import { PLAIN, ROAM } from './world/land';
 import { Life } from './world/life';
@@ -66,6 +65,7 @@ import { swatchColor } from './world/palette';
 import { layGroundShade, setWindowGlow } from './world/shade';
 import { Snowfall } from './world/snowfall';
 import { findEdges, makeSpray, setPuffView } from './world/spray';
+import { stockOf, type Placed } from './world/stock';
 import { setSwitches } from './world/switches';
 import type { Table } from './world/table';
 import { registerPlaceholders } from './world/placeholders';
@@ -277,9 +277,10 @@ async function boot(): Promise<void> {
     bounds.setFromObject(group);
     if (overview && surfaces) {
       placed = [{ model: group, matrix: new Matrix4() }];
-      const all = batch(placed, 'Overview'); // as the city will: hardly more draw calls than for one building
-      enableShadows(all);
-      scene.add(all);
+      group.updateMatrixWorld(true);
+      const all = stockOf(items.map(({ object }) => ({ model: object, matrix: object.matrixWorld })), 'Overview'); // as the city does: hardly more draw calls than for one building
+      enableShadows(all.group);
+      scene.add(all.group);
     } else {
       scene.add(group);
     }

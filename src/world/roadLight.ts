@@ -79,7 +79,7 @@ export const enum Spot {
   box,
 }
 
-const MOST = 640;
+const MOST = 2048;
 
 const VERTEX = /* glsl */ `
 attribute vec4 spot; // its middle, and which way it looks
@@ -160,9 +160,18 @@ export class RoadLight {
     this.target = this.make(size);
   }
 
+  /** Look at the ground round (x, z), so many metres across: before any spots are added. */
+  look(x: number, z: number, wide: number): void {
+    const texel = wide / this.target.width;
+    const snap = (v: number): number => Math.round(v / texel) * texel;
+    uniforms.roadGlowField.value.set(snap(x) - 0.5 * wide, snap(z) - 0.5 * wide, 1 / wide, 1 / wide);
+  }
+
   /** One spot of light or shade: its middle, the turn it looks to, half its length and width, colour and shade. */
   add(kind: Spot, x: number, z: number, turn: number, long: number, wide: number, r: number, g: number, b: number, shade = 0): void {
-    if (this.count === MOST) return;
+    const field = uniforms.roadGlowField.value;
+    const [u, v, rim] = [(x - field.x) * field.z, (z - field.y) * field.w, (long + wide) * field.z];
+    if (this.count === MOST || u < -rim || v < -rim || u > 1 + rim || v > 1 + rim) return;
     const at = 4 * this.count;
     this.spots.array.set([x, z, Math.sin(turn), Math.cos(turn)], at);
     this.shapes.array.set([long, wide, kind, 0], at);
@@ -170,12 +179,9 @@ export class RoadLight {
     this.count += 1;
   }
 
-  /** Paint all of them, for a view of the ground round (x, z) that is `wide` metres across. */
-  draw(x: number, z: number, wide: number): void {
+  /** Paint all of them. */
+  draw(): void {
     const { renderer, target } = this;
-    const texel = wide / target.width;
-    const snap = (v: number): number => Math.round(v / texel) * texel;
-    uniforms.roadGlowField.value.set(snap(x) - 0.5 * wide, snap(z) - 0.5 * wide, 1 / wide, 1 / wide);
     this.shape.instanceCount = this.count;
     for (const attribute of [this.spots, this.shapes, this.colours]) {
       attribute.clearUpdateRanges();

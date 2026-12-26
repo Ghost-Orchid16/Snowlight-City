@@ -9,7 +9,7 @@
 import { BufferAttribute, BufferGeometry, Color, CustomBlending, Matrix4, OneFactor, OneMinusSrcAlphaFactor, Points, ShaderMaterial, Triangle, Vector3, type IUniform, type Material, type Mesh, type Object3D, type Texture } from 'three';
 import { AIR_UNIFORMS, LAYER } from '../core/layers';
 import { DEPTH_PARS } from '../core/occlusion';
-import type { Placed } from './batch';
+import type { Placed } from './stock';
 import { eachLamp, LAMP_PARS, LAMP_UNIFORMS } from './lamps';
 import { noiseSheet, SHEET_PARS } from './noiseSheet';
 import { followSwitches } from './switches';

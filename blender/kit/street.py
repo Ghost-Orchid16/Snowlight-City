@@ -489,20 +489,31 @@ def stop_sign(spec, palette):
     return A.finish()
 
 
+def _blade(k, name, z, seed):
+    """A street's name on both sides of a green board, `z` metres up."""
+    k.put(cube((-0.75, -0.012, z), (0.75, 0.012, z + 0.2), 0.0), "sign_green")
+    for turn in (0.0, 180.0):
+        with k.b.at(m_rotate("z", turn)):
+            k.puts(letters.text_pieces(name, 0.0, z + 0.04, 0.12, depth=0.004, y_face=-0.012), "paint_white")
+    k.snow(shapes.snow_sill(-0.74, 0.74, 0.012, -0.012, z + 0.2, 0.025, droop=0.0, seed=seed, sides=4, step=0.4))
+
+
 def street_sign(spec, palette):
+    """A post for street names; with `names` it wears them already."""
     A = Asset(spec, palette)
     k = A.k
     k.put(cube((-0.03, -0.03, 0.0), (0.03, 0.03, 3.1), 0.0, ("-z",)), "steel")
-    names = spec.get("names", ["MAPLE ST", "PINE AVE"])
-    for i, name in enumerate(names[:2]):
-        z = 2.65 + i * 0.26
-        with k.b.at(m_translate((0.0, 0.0, 0.0)), m_rotate("z", 90.0 * i)):
-            k.put(cube((-0.75, -0.012, z), (0.75, 0.012, z + 0.2), 0.0), "sign_green")
-            for side in (-1.0, 1.0):
-                with k.b.at(m_rotate("z", 0.0 if side < 0 else 180.0)):
-                    k.puts(letters.text_pieces(name, 0.0, z + 0.04, 0.12, depth=0.004, y_face=-0.012), "paint_white")
-            k.snow(shapes.snow_sill(-0.74, 0.74, 0.012, -0.012, z + 0.2, 0.025, droop=0.0, seed=A.seed + i, sides=4, step=0.4))
+    for i, name in enumerate(spec.get("names", ["MAPLE ST", "PINE AVE"])[:2]):
+        with k.b.at(m_rotate("z", 90.0 * i)):
+            _blade(k, name, 2.65 + i * 0.26, A.seed + i)
     k.snow(shapes.ellipsoid((0.0, 0.0, 3.13), (0.05, 0.05, 0.03), 6, 3))
+    return A.finish()
+
+
+def name_blade(spec, palette):
+    """The name of a street for the post of street_sign: avenues hang above streets."""
+    A = Asset(spec, palette)
+    _blade(A.k, spec["name"], 2.91 if spec["name"].endswith("AVE") else 2.65, A.seed)
     return A.finish()
 
 

@@ -1,149 +1,160 @@
 /**
- * The ground of the city, and the country round it (Phase 1): snowy yards between the houses, the banks of
- * the pond and the river, and hills on three sides that say where the world ends. The river runs along the
- * fourth, from east to west, and bends away behind the hills at both ends.
+ * The ground of the city, and the country round it (Phase 1): snowy yards between the houses, the banks of the
+ * pond, the river and the frozen lake, and hills all round that say where the world ends. The river runs from
+ * east to west between two quays, then along open banks past the lake, and bends away behind the hills.
  *
  * height() is the one place that knows how high the snow lies. The land is made from it, and everything
  * that stands on snow asks it how high to stand. Models bring their own ground only on streets and quays.
  */
-import type { BufferGeometry, Vector4Tuple } from 'three';
-import { BUILDINGS, footprint, outside, PATHS, plaza, POND_OUTLINE } from './blocks';
-import { chance, EDGE, STREETS_X, STREETS_Z, type Spot } from './layout';
-import { bankHeight, layLand, lump, makeLand, Shore, type Pond, type River } from './shore';
+import { Matrix4, Mesh, type Material, type Vector4Tuple } from 'three';
+import { BUILDINGS, STREETS, toHouse, toPath, toStreet } from './blocks';
+import { Cells, type Rect } from './cells';
+import { BLOCKS, blockAt, chance, EDGE, RIVER_ROW, STREETS_X, STREETS_Z, type Block, type Spot } from './layout';
+import { footprint, outside } from './lots';
+import { POND_OUTLINE, SLEDGE_HILL } from './park';
+import { bankHeight, even, layLand, lump, Shore, type Pond, type River } from './shore';
+import { Stock, type Kind } from './stock';
 
+const LAST_X = STREETS_X.length - 1;
+const LAST_Z = STREETS_Z.length - 1;
 /** The rectangle inside the outermost pavements: x and z of two corners. */
-export const TOWN = [STREETS_X[0] - EDGE, STREETS_Z[0] - EDGE, STREETS_X[4] + EDGE, STREETS_Z[3] + EDGE] as const;
+export const TOWN = [STREETS_X[0]! - EDGE, STREETS_Z[0]! - EDGE, STREETS_X[LAST_X]! + EDGE, STREETS_Z[LAST_Z]! + EDGE] as const;
 const [WEST, NORTH, EAST, SOUTH] = TOWN;
-/** South of the last street lies a promenade, and then the wall that goes down into the river. */
-export const QUAY = SOUTH + 4.4;
 /** Where the camera may look (x and z of two corners). */
-export const ROAM = [WEST, NORTH, EAST, QUAY] as const;
-/** The coping stones on top of that wall are part of its model. */
+export const ROAM = TOWN;
+
+/** Promenades lie along both sides of the river, and then the walls go down into it: their z, north and south. */
+export const QUAYS = [STREETS_Z[RIVER_ROW]! + EDGE + 4.4, STREETS_Z[RIVER_ROW + 1]! - EDGE - 4.4] as const;
+const [QUAY, FAR_QUAY] = QUAYS;
+/** The southern one begins at the first bridge: west of it the bank is open. */
+export const FAR_QUAY_WEST = STREETS_X[3]! - EDGE;
+/** The coping stones on top of the walls are part of their model. */
 const COPING = 0.55;
 
 export const POND: Pond = { outline: POND_OUTLINE };
+export const LAKE: Pond = {
+  outline: [[-438, 236], [-430, 214], [-404, 199], [-372, 193], [-338, 196], [-306, 191.5], [-276, 197], [-256, 212], [-250, 234], [-258, 256], [-282, 268], [-308, 272], [-326, 284], [-352, 296], [-384, 295], [-412, 283], [-430, 262]],
+};
 export const RIVER: River = {
-  left: [[316, 226], [280, 192], [238, 165], [200, 149.5], [160, 142], [120, 138.5], [84, 141.5], [44, 146], [4, 142.5], [-36, 138], [-78, 140.5], [-120, 145.5], [-160, 143], [-200, 149.5], [-240, 166], [-284, 194], [-322, 228]],
-  right: [[330, 186], [290, 156], [248, 132], [210, 117], [182, 110.6], [166, QUAY + 0.25], [160, QUAY], [130, QUAY], [80, QUAY], [30, QUAY], [-30, QUAY], [-80, QUAY], [-130, QUAY], [-160, QUAY], [-166, QUAY + 0.25], [-184, 111], [-212, 118.5], [-250, 134], [-292, 160], [-334, 190]],
+  left: [[760, 330], [690, 262], [610, 208], [540, 180], [496, 168.6], [474, FAR_QUAY + 0.3], [466, FAR_QUAY], [380, FAR_QUAY], [280, FAR_QUAY], [180, FAR_QUAY], [80, FAR_QUAY], [-20, FAR_QUAY], [-120, FAR_QUAY], [-200, FAR_QUAY], [-238, FAR_QUAY], [-246, FAR_QUAY + 0.4], [-272, 166.5], [-306, 163], [-344, 165.5], [-384, 171], [-424, 176], [-462, 186], [-500, 204], [-546, 238], [-600, 292], [-660, 366]],
+  right: [[800, 270], [720, 204], [636, 154], [560, 125], [504, 112.4], [476, QUAY + 0.3], [466, QUAY], [380, QUAY], [280, QUAY], [180, QUAY], [80, QUAY], [-20, QUAY], [-120, QUAY], [-220, QUAY], [-320, QUAY], [-420, QUAY], [-466, QUAY], [-478, QUAY + 0.4], [-512, 118], [-560, 140], [-620, 184], [-690, 256], [-760, 344]],
   speed: 0.55,
-  rocks: [[66, 127, 1.3], [-22.5, 118.6, 1], [-104, 131.5, 1.5], [131, 121.5, 0.9]],
+  rocks: [[42, 127.5, 1.3], [-86, 147, 1], [-300, 128, 1.5], [-338, 150, 1.1], [232, 130.5, 0.9], [402, 143, 1.2]],
 };
 /** All the water there is lies in here: x, z, width, depth. */
-export const WATER_FIELD: Vector4Tuple = [-318, -14, 636, 238];
+export const WATER_FIELD: Vector4Tuple = [-640, -14, 1280, 324];
 
 const smooth = (t: number): number => {
   const s = Math.min(1, Math.max(0, t));
   return s * s * (3 - 2 * s);
 };
 
-/** The houses by the part of the town that they are in, so that only a few have to be looked at for any place. */
-const CELL = 28;
-const near = new Map<string, (readonly [number, number, number, number])[]>();
-for (const spot of BUILDINGS) {
-  if (spot.model.startsWith('street/')) continue;
-  const rect = footprint(spot);
-  for (let i = Math.floor((rect[0] - 4) / CELL); i <= Math.floor((rect[1] + 4) / CELL); i += 1) {
-    for (let j = Math.floor((rect[2] - 4) / CELL); j <= Math.floor((rect[3] + 4) / CELL); j += 1) {
-      near.set(`${i},${j}`, [...(near.get(`${i},${j}`) ?? []), rect]);
-    }
-  }
-}
-/** Metres to the nearest lot of a house; 4 if there is none so near. */
-function toHouse(x: number, z: number): number {
-  let far = 4;
-  for (const rect of near.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? []) far = Math.min(far, outside(rect, x, z));
-  return far;
-}
-
-/** Metres to the edge of the nearest trodden path: below 0 on it. */
-function toPath(x: number, z: number): number {
-  let far = Math.hypot(x - plaza.x, z - plaza.z) - plaza.ring - 0.9;
-  for (const { wide, along } of PATHS) {
-    for (let i = 1; i < along.length; i += 1) {
-      const [ax, az] = along[i - 1]!;
-      const [ex, ez] = [along[i]![0] - ax, along[i]![1] - az];
-      const t = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez)));
-      far = Math.min(far, Math.hypot(ax + t * ex - x, az + t * ez - z) - 0.5 * wide);
-    }
-  }
-  return far;
-}
-
-const PITCH_X = STREETS_X[1] - STREETS_X[0];
-const PITCH_Z = STREETS_Z[1] - STREETS_Z[0];
-
 /** Where the land ends, far out in the haze, and how high the plain is that begins there. */
-export const RIM = [-470, -440, 470, 400] as const;
+export const RIM = [-790, -820, 790, 640] as const;
 export const PLAIN = -2;
 
-export class Land {
-  readonly shore = new Shore({ rivers: [RIVER], ponds: [POND] });
+/** Metres to the nearest of many things, wherever one stands: a coarse map, read smoothly. */
+function distances(far: (x: number, z: number) => number): (x: number, z: number) => number {
+  const CELL = 20;
+  const [w, h] = [Math.ceil((RIM[2] - RIM[0]) / CELL) + 1, Math.ceil((RIM[3] - RIM[1]) / CELL) + 1];
+  const map = Float32Array.from({ length: w * h }, (_, n) => far(RIM[0] + (n % w) * CELL, RIM[1] + Math.floor(n / w) * CELL));
+  return (x, z) => {
+    const u = Math.min(w - 1.001, Math.max(0, (x - RIM[0]) / CELL));
+    const v = Math.min(h - 1.001, Math.max(0, (z - RIM[1]) / CELL));
+    const [i, j] = [Math.floor(u), Math.floor(v)];
+    const n = j * w + i;
+    const one = map[n]! + (map[n + 1]! - map[n]!) * (u - i);
+    const two = map[n + w]! + (map[n + w + 1]! - map[n + w]!) * (u - i);
+    return one + (two - one) * (v - j);
+  };
+}
+const farFromTown = distances((x, z) => STREETS.reduce((least, rect) => Math.min(least, outside(rect, x, z)), Infinity));
+const BANKS = [[...LAKE.outline, LAKE.outline[0]!], RIVER.left, RIVER.right].flatMap((points) => points.slice(1).map((to, i) => [points[i]!, to] as const));
+const farFromWater = distances((x, z) =>
+  BANKS.reduce((least, [[ax, az], [bx, bz]]) => {
+    const [ex, ez] = [bx - ax, bz - az];
+    const t = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez)));
+    return Math.min(least, Math.hypot(ax + t * ex - x, az + t * ez - z));
+  }, Infinity),
+);
 
-  /** Inside the town: metres to the pavement round the block, 0 or less on a street. */
-  private toStreet(x: number, z: number): number {
-    const across = (v: number, first: number, pitch: number): number => {
-      const at = ((v - first) % pitch + pitch) % pitch;
-      return Math.min(at, pitch - at) - EDGE;
-    };
-    return Math.min(across(x, STREETS_X[0], PITCH_X), across(z, STREETS_Z[0], PITCH_Z));
-  }
+/** Santa's hill, north of the town: x, z of its top, how high, how wide that is, and where its foot is. */
+export const SANTA_HILL = [40, -612, 27, 44, 128] as const;
+
+/** Is there the river between its quays, and no ground of ours? */
+const inQuays = (x: number, z: number): boolean => x > WEST && x < EAST && z > QUAY - COPING && z < (x > FAR_QUAY_WEST ? FAR_QUAY + COPING : 0.5 * (QUAY + FAR_QUAY));
+const before = (lines: readonly number[], at: number): number => {
+  let n = lines.length - 1;
+  while (n >= 0 && lines[n]! > at) n -= 1;
+  return n;
+};
+const blockOf = (x: number, z: number): Block | null => blockAt(before(STREETS_X, x), before(STREETS_Z, z));
+
+export class Land {
+  readonly shore = new Shore({ rivers: [RIVER], ponds: [POND, LAKE] });
 
   /** How high the ground is, anywhere. */
   height(x: number, z: number): number {
+    if (toStreet(x, z) <= 0) return 0;
     if (x > WEST && x < EAST) {
-      if (z > NORTH && z <= SOUTH) return this.yard(x, z);
-      if (z > SOUTH && z < QUAY) return 0.012 + 0.075 * smooth(Math.min(z - SOUTH, QUAY - COPING - z) / 0.9) * (1 + 0.7 * lump(x / 2.7, z / 2.7, 4));
+      if (z > STREETS_Z[RIVER_ROW]! && z < QUAY) return this.promenade(x, z, Math.min(z - STREETS_Z[RIVER_ROW]! - EDGE, QUAY - COPING - z));
+      if (z > FAR_QUAY && z < STREETS_Z[RIVER_ROW + 1]! && x > FAR_QUAY_WEST) return this.promenade(x, z, Math.min(STREETS_Z[RIVER_ROW + 1]! - EDGE - z, z - FAR_QUAY - COPING));
     }
-    return this.country(x, z);
+    const block = blockOf(x, z);
+    return block ? this.yard(x, z, block) : this.country(x, z);
+  }
+
+  private promenade(x: number, z: number, edge: number): number {
+    return 0.012 + 0.075 * smooth(edge / 0.9) * (1 + 0.7 * lump(x / 2.7, z / 2.7, 4));
   }
 
   /** Between the houses: low along walls and pavements, soft drifts in the open, and paths that people have trodden. */
-  private yard(x: number, z: number): number {
-    const edge = this.toStreet(x, z);
-    if (edge <= 0) return 0;
-    const free = Math.min(edge, toHouse(x, z));
+  private yard(x: number, z: number, block: Block): number {
+    const house = toHouse(x, z);
+    const free = Math.min(toStreet(x, z), house);
     const drift = 0.17 + 0.1 * lump(x / 5.3, z / 5.3, 1) + 0.05 * lump(x / 2.1, z / 2.1, 2);
     let y = 0.012 + drift * smooth((free - 0.1) / 2.6);
     const path = toPath(x, z);
     if (path < 1.2) y = 0.03 + (y - 0.03) * smooth(path / 1.1) + 0.05 * smooth((path + 0.15) / 0.4) * (1 - smooth((path - 0.35) / 0.6)); // what the shovel threw up beside it
-    if (free <= 0 && toHouse(x, z) <= 0) y = 0.012;
-    if (x < STREETS_X[1] && z > STREETS_Z[1] && z < STREETS_Z[2] && this.shore.at(x, z).out > -5) return bankHeight(this.shore, x, z, y);
-    return y;
+    if (house <= 0) y = 0.012;
+    if (block.kind !== 'PK') return y;
+    const [hx, hz, high, wide] = SLEDGE_HILL;
+    y += high * smooth(1 - Math.hypot(x - hx, z - hz) / wide);
+    return x > -145 && z > -25 ? bankHeight(this.shore, x, z, y) : y;
   }
 
-  /** Outside: fields by the town, then hills to the north, west and east, and lower ones beyond the river. */
+  /** Outside: fields by the town, then hills, lower ones to the south, that stay back from the water. */
   private country(x: number, z: number): number {
-    const off = Math.hypot(Math.max(WEST - x, 0, x - EAST), Math.max(NORTH - z, 0, z - SOUTH));
+    const far = farFromTown(x, z);
     const field = 0.2 + 0.3 * lump(x / 21, z / 21, 5) + 0.12 * lump(x / 6.5, z / 6.5, 6);
-    const north = 34 * smooth((-z - 146) / 190) * (0.75 + 0.45 * lump(x / 88, z / 88, 7));
-    const sides = 24 * smooth((Math.abs(x) - 202) / 170) * (0.75 + 0.45 * lump(x / 76, z / 76, 8));
-    const south = 17 * smooth((z - 172) / 150) * (0.75 + 0.45 * lump(x / 82, z / 82, 9));
-    const rise = Math.max(north, sides * smooth((this.valley(x) - z) / 60), south);
-    const open = Math.min(off, z < SOUTH ? toHouse(x, z) : 4);
-    const rim = smooth(Math.min(x - RIM[0], RIM[2] - x, z - RIM[1], RIM[3] - z) / 120); // it ends flat, a little under the wide plain that goes on into the haze
-    const level = (0.012 + (field + 0.12) * smooth(open / 3.4) + rise + 0.05 * rise * lump(x / 17, z / 17, 10)) * rim + PLAIN * (1 - rim);
-    if (z < 96) return level;
-    return this.shore.at(x, z).out > -7 ? bankHeight(this.shore, x, z, level) : level;
+    const high = 17 + 9 * smooth((250 - z) / 200) + 10 * smooth((-300 - z) / 200);
+    const water = farFromWater(x, z);
+    const rise = high * smooth((water - 20) / 110) * smooth((far - 34) / 190) * (0.75 + 0.45 * lump(x / 88, z / 88, 7));
+    const rim = smooth(Math.min(x - RIM[0], RIM[2] - x, z - RIM[1], RIM[3] - z) / 150); // it ends flat, a little under the wide plain that goes on into the haze
+    let level = (0.012 + (field + 0.12) * smooth(Math.min(toStreet(x, z), toHouse(x, z)) / 3.4) + rise + 0.05 * rise * lump(x / 17, z / 17, 10)) * rim + PLAIN * (1 - rim);
+    const [hx, hz, top, flat, foot] = SANTA_HILL;
+    const hill = Math.hypot(x - hx, z - hz);
+    if (hill < foot) level += (top + 0.35 * lump(x / 11, z / 11, 13) - level) * smooth((foot - hill) / (foot - flat));
+    return water < 26 ? bankHeight(this.shore, x, z, level) : level; // the coarse map is up to 14 m wrong
   }
-
-  /** The hills at the sides stay back from the river: how far south it is there, about. */
-  private readonly valley = (x: number): number => 100 + 0.55 * Math.max(0, Math.abs(x) - 190);
 }
 
 /** Fir woods on the hills round the town: thick patches with a ragged edge, and open fields between them. */
-export function woods(land: Land): Spot[] {
+export function woods(): Spot[] {
   const CELL = 6.4;
-  const [OPEN, END] = [26, 165]; // metres from the outermost pavements
-  const houses = BUILDINGS.filter(({ model }) => !model.startsWith('street/')).map((spot) => footprint(spot));
+  const [OPEN, END] = [26, 175]; // metres from the nearest street
+  const houses = new Cells<Rect>(32, 10);
+  for (const spot of BUILDINGS) if (!spot.model.startsWith('street/')) houses.add(footprint(spot), footprint(spot));
   const out: Spot[] = [];
   for (let i = Math.floor((WEST - END) / CELL); i * CELL < EAST + END; i += 1) {
     for (let j = Math.floor((NORTH - END) / CELL); j * CELL < SOUTH + END; j += 1) {
       const x = CELL * (i + chance(i, j, 1));
       const z = CELL * (j + chance(i, j, 2));
-      const off = outside([WEST, EAST, NORTH, SOUTH], x, z);
+      const off = farFromTown(x, z);
       const deep = lump(x / 44, z / 44, 11) + 0.3 * lump(x / 13, z / 13, 12) - 0.3; // in the wood: above 0
       if (off < OPEN || off > END || deep < 0.25 * chance(i, j, 6)) continue;
-      if (land.shore.at(x, z).out > -10 || houses.some((rect) => outside(rect, x, z) < 10)) continue;
+      if (blockOf(x, z) || Math.hypot(x - SANTA_HILL[0], z - SANTA_HILL[1]) < SANTA_HILL[3] + 14) continue;
+      if (farFromWater(x, z) < 22 || houses.at(x, z).some((rect) => outside(rect, x, z) < 10)) continue;
       const tall = chance(i, j, 3) < 3 * deep;
       out.push({ model: tall ? 'trees/fir_tall' : 'trees/fir_medium', x, z, turn: 360 * chance(i, j, 4), size: (tall ? 0.8 : 0.9) + 0.5 * chance(i, j, 5) });
     }
@@ -151,50 +162,45 @@ export function woods(land: Land): Spot[] {
   return out;
 }
 
-/** Lines that are near to each other at one end and get further apart towards the other. */
-function widening(from: number, to: number, first: number, most: number, more = 1.12): number[] {
-  const way = Math.sign(to - from);
-  const out = [from];
-  let step = first;
-  for (let at = from; Math.abs(to - at) > 1.4 * step; step = Math.min(most, step * more)) out.push((at += way * step));
-  return [...out, to];
-}
-const steps = (from: number, to: number, cell: number): number[] => {
-  const count = Math.round((to - from) / cell);
-  return Array.from({ length: count + 1 }, (_, i) => from + ((to - from) * i) / count);
-};
-/** Several runs of lines, one after the other. */
-const lines = (...runs: number[][]): number[] => [...new Set(runs.flat().map((v) => Math.round(v * 1000) / 1000))].sort((a, b) => a - b);
+const HERE = new Matrix4();
+/** Metres from the camera at which the ground is laid out in coarser steps. */
+const REACH = [150, 330, Infinity] as const;
 
-
-/** All the ground that is not street, in pieces, so that those out of sight are not drawn. */
-export function layCountry(land: Land): BufferGeometry[] {
-  const out: BufferGeometry[] = [];
+/** All the ground that is not street, in pieces that are drawn as fine as they are near. */
+export function layCountry(land: Land, snow: Material): Stock {
+  const kinds: Kind[] = [];
   const height = (x: number, z: number): number => land.height(x, z);
-  // The blocks.
-  for (let c = 0; c < STREETS_X.length - 1; c += 1) {
-    for (let r = 0; r < STREETS_Z.length - 1; r += 1) {
-      const rect: Vector4Tuple = [STREETS_X[c]! + EDGE, STREETS_Z[r]! + EDGE, PITCH_X - 2 * EDGE, PITCH_Z - 2 * EDGE];
-      out.push(makeLand(rect, c === 0 && r === 1 ? 0.5 : 1, height));
+  /** One piece, in steps of about `cell` metres where it is near, and of two and four times that further off. */
+  const piece = (x0: number, x1: number, z0: number, z1: number, cell: number): void => {
+    const looks = [1, 2, 4].map((times) => {
+      const geometry = layLand(even(x0, x1 - x0, times * cell), even(z0, z1 - z0, times * cell), 0.5 * cell, height, Math.min(1.5, 0.3 * times * cell));
+      return geometry.getIndex()!.count ? new Mesh(geometry, snow) : null;
+    });
+    if (looks[0]) kinds.push({ looks, reach: REACH, flat: true });
+  };
+  /** The ground between two lines, in parts of about so many metres. */
+  const parts = (from: number, to: number, size: number): (readonly [number, number])[] => {
+    const lines = even(from, to - from, size);
+    return lines.slice(1).map((line, i) => [lines[i]!, line] as const);
+  };
+  for (const { x0, x1, z0, z1, kind } of BLOCKS) {
+    for (const [a, b] of parts(x0, x1, 56)) for (const [c, d] of parts(z0, z1, 48)) piece(a, b, c, d, kind === 'PK' && b > -145 && d > -20 ? 0.5 : 1);
+  }
+  // The rest of the town and the country: streets, blocks and gaps between them alternate, both ways.
+  const bands = (lines: readonly number[], from: number, to: number, more: readonly number[]): number[] => [from, ...lines.flatMap((line) => [line - EDGE, line + EDGE]), ...more, to].sort((a, b) => a - b);
+  const out = (edge: number, rim: number): number[] => [0.16, 0.42].map((share) => edge + share * (rim - edge)); // smaller pieces near the town
+  const xs = bands(STREETS_X, RIM[0], RIM[2], [...out(WEST, RIM[0]), ...out(EAST, RIM[2])]);
+  const zs = bands(STREETS_Z, RIM[1], RIM[3], [...out(NORTH, RIM[1]), ...out(SOUTH, RIM[3]), QUAY - COPING, QUAY, 0.5 * (QUAY + FAR_QUAY), FAR_QUAY, FAR_QUAY + COPING]);
+  for (let i = 1; i < xs.length; i += 1) {
+    for (let j = 1; j < zs.length; j += 1) {
+      const [x0, x1, z0, z1] = [xs[i - 1]!, xs[i]!, zs[j - 1]!, zs[j]!];
+      const [x, z] = [0.5 * (x0 + x1), 0.5 * (z0 + z1)];
+      if (toStreet(x, z) <= 0 || blockOf(x, z) || inQuays(x, z)) continue;
+      const wide = 0.5 * Math.hypot(x1 - x0, z1 - z0);
+      piece(x0, x1, z0, z1, farFromWater(x, z) < wide + 16 ? 1 : Math.min(12, Math.max(2, 0.05 * farFromTown(x, z))));
     }
   }
-  // The promenade.
-  for (let i = 0; i < 4; i += 1) out.push(makeLand([WEST + (i * (EAST - WEST)) / 4, SOUTH, (EAST - WEST) / 4, QUAY - COPING - SOUTH], 0.96, height));
-  // The country in two halves, north and south of the last street; along the line between them they share every corner.
-  const sides = lines(steps(EAST, 236, 2), widening(236, RIM[2], 2.6, 16)).filter((x) => x > EAST + 0.01);
-  const beside = (inner: number[]): number[] => lines(sides.map((x) => -x), inner, sides);
-  const inTown = (x: number, z: number): boolean => x > WEST + 0.01 && x < EAST - 0.01 && z > NORTH + 0.01 && z < QUAY - 0.01;
-  const halves: [number[], number[]][] = [
-    [beside(steps(WEST, EAST, 5)), lines(widening(NORTH, RIM[1], 2.6, 16), steps(NORTH, SOUTH, 5.8))],
-    [beside(steps(WEST, EAST, 1.6)), lines(steps(SOUTH, QUAY, 1.1), steps(QUAY, 158, 1.02), widening(158, RIM[3], 1.6, 14))],
-  ];
-  for (const [xs, zs] of halves) {
-    const TILE = 60;
-    for (let i = 0; i < xs.length - 1; i += TILE) {
-      for (let j = 0; j < zs.length - 1; j += TILE) {
-        out.push(layLand(xs.slice(i, i + TILE + 1), zs.slice(j, j + TILE + 1), 0.7, (x, z) => (inTown(x, z) ? null : height(x, z))));
-      }
-    }
-  }
-  return out.filter((geometry) => geometry.getIndex()!.count > 0);
+  const stock = new Stock('Land', kinds.map((kind) => ({ kind, matrix: HERE })));
+  stock.shelve([0, 1, 2]);
+  return stock;
 }

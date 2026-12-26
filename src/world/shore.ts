@@ -29,15 +29,22 @@ export interface Pond {
 /** A curve as many short pieces, and an index of them: which are nearest to a square of ground, and which cross a row of it. */
 interface Line {
   readonly points: Float32Array; // x, z, x, z...
-  readonly near: Map<number, Int32Array>;
+  /** For each of the SQUARES. */
+  readonly near: readonly Map<number, Int32Array>[];
   readonly rows: Map<number, Int32Array>;
+  /** x and z of two corners round all of it. */
+  readonly box: readonly [number, number, number, number];
 }
 
-const STEP = 0.35; // metres between the points of a curve
-const SQUARE = 4; // metres
+const STEP = 0.8; // metres between the points of a curve
+/** Metres: a large square has looked at the whole line, the small ones in it only at what the large one has found. */
+const SQUARES = [64, 4] as const;
 const ROW = 2;
 
-const line = (points: Float32Array): Line => ({ points, near: new Map(), rows: new Map() });
+function line(points: Float32Array): Line {
+  const [xs, zs] = [0, 1].map((axis) => points.filter((_, i) => i % 2 === axis)) as [Float32Array, Float32Array];
+  return { points, near: SQUARES.map(() => new Map<number, Int32Array>()), rows: new Map(), box: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)] };
+}
 
 function curve(points: readonly Point[], closed: boolean): Line {
   const smooth = new CatmullRomCurve3(points.map(([x, z]) => new Vector3(x, 0, z)), closed, 'centripetal');
@@ -46,20 +53,24 @@ function curve(points: readonly Point[], closed: boolean): Line {
 }
 
 /** Pieces of a line that can be the nearest one to some place in the same square as (x, z): worked out when first asked for. */
-function around({ points, near }: Line, x: number, z: number): Int32Array {
-  const [i, j] = [Math.floor(x / SQUARE), Math.floor(z / SQUARE)];
+function around(line: Line, x: number, z: number, level = 1): Int32Array {
+  const { points } = line;
+  const near = line.near[level]!;
+  const size = SQUARES[level]!;
+  const [i, j] = [Math.floor(x / size), Math.floor(z / size)];
   const key = (i + 32768) * 65536 + j + 32768;
   const known = near.get(key);
   if (known) return known;
-  const [mx, mz] = [(i + 0.5) * SQUARE, (j + 0.5) * SQUARE];
-  const far = new Float32Array(points.length / 2 - 1);
+  const [mx, mz] = [(i + 0.5) * size, (j + 0.5) * size];
+  const some = level > 0 ? around(line, x, z, level - 1) : Int32Array.from({ length: points.length / 2 - 1 }, (_, k) => 2 * k);
   let best = Infinity;
-  for (let k = 0; k < far.length; k += 1) {
-    far[k] = Math.hypot(0.5 * (points[2 * k]! + points[2 * k + 2]!) - mx, 0.5 * (points[2 * k + 1]! + points[2 * k + 3]!) - mz);
-    if (far[k]! < best) best = far[k]!;
-  }
-  const reach = best + 1.5 * SQUARE + STEP;
-  const found = Int32Array.from([...far.keys()].filter((k) => far[k]! <= reach), (k) => 2 * k);
+  const far = Float32Array.from(some, (k) => {
+    const d = Math.hypot(0.5 * (points[k]! + points[k + 2]!) - mx, 0.5 * (points[k + 1]! + points[k + 3]!) - mz);
+    if (d < best) best = d;
+    return d;
+  });
+  const reach = best + 1.5 * size + STEP;
+  const found = some.filter((_, n) => far[n]! <= reach);
   near.set(key, found);
   return found;
 }
@@ -97,7 +108,7 @@ function inside({ points, rows }: Line, x: number, z: number): boolean {
     const found: number[] = [];
     for (let i = 0, j = points.length - 2; i < points.length; j = i, i += 2) {
       const [a, b] = [points[i + 1]!, points[j + 1]!];
-      if (Math.max(a, b) >= row * ROW && Math.min(a, b) <= (row + 1) * ROW) found.push(i);
+      if (a !== b && Math.max(a, b) >= row * ROW && Math.min(a, b) <= (row + 1) * ROW) found.push(i);
     }
     crossing = Int32Array.from(found);
     rows.set(row, crossing);
@@ -111,6 +122,9 @@ function inside({ points, rows }: Line, x: number, z: number): boolean {
   }
   return within;
 }
+
+/** Is the whole of a line further away than so many metres? */
+const beyond = ({ box }: Line, x: number, z: number, far: number): boolean => Math.max(box[0] - x, x - box[2], box[1] - z, z - box[3]) > Math.max(0, far);
 
 export interface Spot {
   /** Metres from the shore: above 0 in the water, below 0 on land. */
@@ -141,12 +155,24 @@ export class Shore {
     this.ponds = ponds.map(({ outline }) => curve(outline, true));
   }
 
+  /** Only how far it is from the shore: metres, above 0 in the water. */
+  out(x: number, z: number): number {
+    let out = -Infinity;
+    for (const line of [...this.ponds, ...this.rivers.map(({ area }) => area)]) {
+      if (beyond(line, x, z, -out)) continue;
+      const far = nearest(line, x, z)[0];
+      out = Math.max(out, inside(line, x, z) ? far : -far);
+    }
+    return out;
+  }
+
   /** `room`: metres that something wide keeps from every rock, so the water carries it round in a wider bend. */
   at(x: number, z: number, room = 0): Spot {
     let out = -Infinity;
     let flow: [number, number] = [0, 0];
     let pond = false;
     for (const line of this.ponds) {
+      if (beyond(line, x, z, -out)) continue; // another water is nearer
       const far = nearest(line, x, z)[0];
       const here = inside(line, x, z) ? far : -far;
       if (here > out) {
@@ -155,6 +181,7 @@ export class Shore {
       }
     }
     for (const { river, left, right, area } of this.rivers) {
+      if (beyond(area, x, z, -out)) continue;
       const [toLeft, lx, lz] = nearest(left, x, z);
       const [toRight, rx, rz] = nearest(right, x, z);
       const far = Math.min(toLeft, toRight);
@@ -196,25 +223,18 @@ export class Shore {
     const w = Math.round(wide * texels);
     const h = Math.round(deep * texels);
     const data = new Uint16Array(w * h * 4);
-    // Far from any shore nothing changes within a few steps: there one look serves for a tile of texels.
-    const TILE = 4;
-    for (let tj = 0; tj < h; tj += TILE) {
-      for (let ti = 0; ti < w; ti += TILE) {
-        const look = (i: number, j: number): Spot => this.at(x0 + ((i + 0.5) / w) * wide, z0 + ((j + 0.5) / h) * deep);
-        const whole = look(ti + 1.5, tj + 1.5);
-        const plain = whole.out < -6;
-        for (let j = tj; j < Math.min(h, tj + TILE); j += 1) {
-          for (let i = ti; i < Math.min(w, ti + TILE); i += 1) {
-            const { out, flow, pond } = plain ? whole : look(i, j);
-            const at = 4 * (w * j + i);
-            data[at] = DataUtils.toHalfFloat(flow[0]);
-            data[at + 1] = DataUtils.toHalfFloat(flow[1]);
-            data[at + 2] = DataUtils.toHalfFloat(out);
-            data[at + 3] = pond ? 0x3c00 : 0; // 1 or 0
-          }
-        }
+    /** One tile of texels. All over dry land one look serves for the whole tile; otherwise its quarters are looked at. */
+    const fill = (ti: number, tj: number, size: number): void => {
+      if (ti >= w || tj >= h) return;
+      const { out, flow, pond } = this.at(x0 + ((ti + 0.5 * size) / w) * wide, z0 + ((tj + 0.5 * size) / h) * deep);
+      if (size > 1 && out > -4 - size / texels) {
+        for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) fill(ti + 0.5 * size * a, tj + 0.5 * size * b, 0.5 * size);
+        return;
       }
-    }
+      const all = [DataUtils.toHalfFloat(flow[0]), DataUtils.toHalfFloat(flow[1]), DataUtils.toHalfFloat(out), pond ? 0x3c00 : 0]; // 1 or 0
+      for (let j = tj; j < Math.min(h, tj + size); j += 1) for (let i = ti; i < Math.min(w, ti + size); i += 1) data.set(all, 4 * (w * j + i));
+    };
+    for (let tj = 0; tj < h; tj += 64) for (let ti = 0; ti < w; ti += 64) fill(ti, tj, 64);
     const texture = new DataTexture(data, w, h, RGBAFormat, HalfFloatType);
     texture.name = 'ShoreChart';
     texture.magFilter = LinearFilter;
@@ -224,18 +244,22 @@ export class Shore {
   }
 }
 
+/** Numbers between -1 and 1, 256 to a row. */
+const LOTS = Float32Array.from({ length: 65536 }, (_, n) => {
+  const v = Math.sin((n & 255) * 127.1 + (n >> 8) * 311.7) * 43758.5453;
+  return 2 * (v - Math.floor(v)) - 1;
+});
+
 /** Smooth noise between -1 and 1. */
 export function lump(x: number, z: number, seed = 0): number {
-  const hash = (i: number, j: number): number => {
-    const v = Math.sin(i * 127.1 + j * 311.7 + seed * 74.7) * 43758.5453;
-    return 2 * (v - Math.floor(v)) - 1;
-  };
-  const i = Math.floor(x);
-  const j = Math.floor(z);
-  const u = smooth(x - i);
-  const v = smooth(z - j);
-  const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
-  return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v);
+  const [i, j] = [Math.floor(x), Math.floor(z)];
+  const [s, t] = [x - i, z - j];
+  const [u, v] = [s * s * (3 - 2 * s), t * t * (3 - 2 * t)];
+  const [a, b] = [(i + 37 * seed) & 255, ((j + 91 * seed) & 255) << 8];
+  const [c, d] = [(a + 1) & 255, (b + 256) & 65535];
+  const one = LOTS[b + a]! + (LOTS[b + c]! - LOTS[b + a]!) * u;
+  const two = LOTS[d + a]! + (LOTS[d + c]! - LOTS[d + a]!) * u;
+  return one + (two - one) * v;
 }
 
 /** How wide a bank is, from the water up to level ground, in metres. */
@@ -243,44 +267,49 @@ const BANK = 2.3;
 
 /** The height of snowy ground near water: `level` away from it, then a rounded bank down into it. */
 export function bankHeight(shore: Shore, x: number, z: number, level: number): number {
-  const inland = -shore.at(x, z).out + 0.35 * lump(x / 2.3, z / 2.3, 3); // a ragged shoreline
+  const inland = -shore.out(x, z) + 0.35 * lump(x / 2.3, z / 2.3, 3); // a ragged shoreline
   if (inland <= 0) return WATER_LEVEL - 0.5 * smooth(-inland / 0.8);
   const rise = 1 - (1 - Math.min(1, inland / BANK)) ** 2.4;
   return WATER_LEVEL + (level - WATER_LEVEL) * rise;
 }
 
 /** Lines at even distances. */
-const even = (from: number, long: number, cell: number): number[] => {
+export const even = (from: number, long: number, cell: number): number[] => {
   const count = Math.max(1, Math.round(long / cell));
   return Array.from({ length: count + 1 }, (_, i) => from + (long * i) / count);
 };
 
-/** Snowy ground as a grid over a rectangle. `height` gives metres, or null where there is no ground. */
-export const makeLand = ([x0, z0, wide, deep]: Vector4Tuple, cell: number, height: (x: number, z: number) => number | null): BufferGeometry =>
-  layLand(even(x0, wide, cell), even(z0, deep, cell), 0.5 * cell, height);
-
-/** The same over any lines, near to each other here and further apart there. `e`: metres to each side that tell how steep it is. */
-export function layLand(xs: readonly number[], zs: readonly number[], e: number, height: (x: number, z: number) => number | null): BufferGeometry {
+/**
+ * Snowy ground, as a grid over some lines. `height` gives metres, or null where there is no ground. `e`: metres
+ * to each side that tell how steep it is. `skirt`: so far it hangs down along its rim, and no gap shows beside
+ * a piece with a coarser grid.
+ */
+export function layLand(xs: readonly number[], zs: readonly number[], e: number, height: (x: number, z: number) => number | null, skirt = 0): BufferGeometry {
   const nx = xs.length - 1;
   const nz = zs.length - 1;
-  const positions = new Float32Array((nx + 1) * (nz + 1) * 3);
-  const normals = new Float32Array(positions.length);
+  const positions: number[] = [];
+  const normals: number[] = [];
   const known = new Uint8Array((nx + 1) * (nz + 1));
+  const slope = (a: number | null, b: number | null): number => (a === null || b === null ? 0 : (b - a) / (2 * e));
   for (let j = 0; j <= nz; j += 1) {
     for (let i = 0; i <= nx; i += 1) {
-      const n = (nx + 1) * j + i;
       const x = xs[i]!;
       const z = zs[j]!;
       const y = height(x, z);
-      if (y === null) continue;
-      known[n] = 1;
-      const slope = (a: number | null, b: number | null): number => (a === null || b === null ? 0 : (b - a) / (2 * e));
-      const normal = new Vector3(-slope(height(x - e, z), height(x + e, z)), 1, -slope(height(x, z - e), height(x, z + e))).normalize();
-      positions.set([x, y, z], 3 * n);
-      normals.set([normal.x, normal.y, normal.z], 3 * n);
+      if (y === null) {
+        positions.push(0, 0, 0);
+        normals.push(0, 1, 0);
+        continue;
+      }
+      known[(nx + 1) * j + i] = 1;
+      const [a, b] = [-slope(height(x - e, z), height(x + e, z)), -slope(height(x, z - e), height(x, z + e))];
+      const long = Math.sqrt(a * a + 1 + b * b);
+      positions.push(x, y, z);
+      normals.push(a / long, 1 / long, b / long);
     }
   }
   const index: number[] = [];
+  const y = (n: number): number => positions[3 * n + 1]!;
   for (let j = 0; j < nz; j += 1) {
     for (let i = 0; i < nx; i += 1) {
       const a = (nx + 1) * j + i;
@@ -288,15 +317,31 @@ export function layLand(xs: readonly number[], zs: readonly number[], e: number,
       const c = a + nx + 1;
       const d = c + 1;
       if (!known[a] || !known[b] || !known[c] || !known[d]) continue;
-      const y = (n: number): number => positions[3 * n + 1]!;
       if (Math.max(y(a), y(b), y(c), y(d)) < WATER_LEVEL - 0.1) continue; // under water
       if (Math.abs(y(a) - y(d)) < Math.abs(y(b) - y(c))) index.push(a, c, d, a, d, b);
       else index.push(a, c, b, b, c, d);
     }
   }
+  if (skirt && index.length) {
+    const rim = [
+      ...Array.from({ length: nx }, (_, i) => [i + 1, i]), // north
+      ...Array.from({ length: nx }, (_, i) => [(nx + 1) * nz + i, (nx + 1) * nz + i + 1]), // south
+      ...Array.from({ length: nz }, (_, j) => [(nx + 1) * j, (nx + 1) * (j + 1)]), // west
+      ...Array.from({ length: nz }, (_, j) => [(nx + 1) * (j + 1) + nx, (nx + 1) * j + nx]), // east
+    ] as [number, number][];
+    for (const [a, b] of rim) {
+      if (!known[a] || !known[b]) continue;
+      const n = positions.length / 3;
+      for (const top of [a, b]) {
+        positions.push(positions[3 * top]!, y(top) - skirt, positions[3 * top + 2]!);
+        normals.push(normals[3 * top]!, normals[3 * top + 1]!, normals[3 * top + 2]!);
+      }
+      index.push(a, n, b, b, n, n + 1);
+    }
+  }
   const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(positions, 3));
-  geometry.setAttribute('normal', new BufferAttribute(normals, 3));
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
+  geometry.setAttribute('normal', new BufferAttribute(new Float32Array(normals), 3));
   geometry.setIndex(index);
   return geometry;
 }

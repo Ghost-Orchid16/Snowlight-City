@@ -5,7 +5,7 @@
  *
  * A heading (dx, dz) has its right-hand side at (-dz, dx): x runs east and z south.
  */
-import { CROSSINGS, crossing, LANE, STREETS_X, STREETS_Z, type Crossing } from './layout';
+import { CROSSINGS, crossing, EDGE, LANE, STRIPS, type Crossing, type Style } from './layout';
 
 /** A way through a crossing begins and ends so far from its middle. */
 export const OUT = 7.6;
@@ -26,7 +26,7 @@ export const opposite = (way: Way4): Way4 => ((way + 2) % 4) as Way4;
 
 export interface Way {
   readonly id: number;
-  /** "bend": where the road itself turns, at the corners of the town. Nobody has to wait there. */
+  /** "bend": where the road itself turns. Nobody has to wait there. */
   readonly kind: 'lane' | 'ahead' | 'right' | 'left' | 'bend';
   readonly long: number;
   /** Lanes end at this crossing; other ways lie in it. */
@@ -36,9 +36,11 @@ export interface Way {
   readonly leaves: Way4;
   /** Metres a second that are safe on it. */
   readonly pace: number;
+  /** How much drives there, against other lanes. */
+  readonly busy: number;
   /** Where it goes on. */
   readonly next: Way[];
-  /** The lane that a way through a crossing comes from. */
+  /** The lane that a way through a crossing comes from; for a lane, one of the ways that lead into it. */
   from: Way | null;
   /** Other ways through the same crossing that nobody can drive at the same time. */
   readonly conflicts: Set<Way>;
@@ -47,6 +49,8 @@ export interface Way {
   at(along: number, out: Place): Place;
 }
 
+/** Downtown is the busiest part of the city (docs/SPEC.md 5). */
+const BUSY: Record<Style, number> = { downtown: 3, shops: 2.4, square: 2, bridge: 1.6, rows: 1.2, river: 1.1, park: 1, homes: 0.6, country: 0.35 };
 const PACE = { lane: 8.2, ahead: 8.2, right: 3.7, left: 4.7, bend: 5 } as const;
 
 function straight(x0: number, z0: number, heading: Way4): Way['at'] {
@@ -76,8 +80,8 @@ function quarter(x0: number, z0: number, heading: Way4, side: 1 | -1, radius: nu
 }
 
 const ways: Way[] = [];
-const add = (way: Omit<Way, 'id' | 'pace' | 'next' | 'conflicts' | 'tight' | 'from'>): Way => {
-  const whole: Way = { ...way, id: ways.length, pace: PACE[way.kind], next: [], from: null, conflicts: new Set(), tight: new Set() };
+const add = (way: Omit<Way, 'id' | 'pace' | 'busy' | 'next' | 'conflicts' | 'tight' | 'from'>, busy = 0): Way => {
+  const whole: Way = { ...way, id: ways.length, pace: PACE[way.kind], busy, next: [], from: null, conflicts: new Set(), tight: new Set() };
   ways.push(whole);
   return whole;
 };
@@ -91,7 +95,8 @@ for (const start of CROSSINGS) {
     const [dx, dz] = HEADING[heading]!;
     const end = crossing(start.i + dx, start.j + dz);
     const long = Math.hypot(end.x - start.x, end.z - start.z) - 2 * OUT;
-    lanes.set(key(start, heading), add({ kind: 'lane', long, crossing: end, heading, leaves: heading, at: straight(start.x + OUT * dx - LANE * dz, start.z + OUT * dz + LANE * dx, heading) }));
+    const beside = STRIPS.filter(({ x, z }) => Math.hypot(x - 0.5 * (start.x + end.x), z - 0.5 * (start.z + end.z)) < EDGE);
+    lanes.set(key(start, heading), add({ kind: 'lane', long, crossing: end, heading, leaves: heading, at: straight(start.x + OUT * dx - LANE * dz, start.z + OUT * dz + LANE * dx, heading) }, Math.max(...beside.map(({ style }) => BUSY[style]))));
   }
 }
 
@@ -113,6 +118,7 @@ for (const lane of [...ways]) {
       at: kind === 'ahead' ? straight(x, z, heading) : quarter(x, z, heading, kind === 'right' ? 1 : -1, radius),
     });
     through.from = lane;
+    next.from = through;
     through.next.push(next);
     lane.next.push(through);
   }
@@ -121,14 +127,28 @@ for (const lane of [...ways]) {
 // Two ways through a crossing are in conflict where two cars on them would touch.
 {
   const [a, b]: [Place, Place] = [{ x: 0, z: 0, turn: 0 }, { x: 0, z: 0, turn: 0 }];
+  /** Metres between the two at their nearest: the same at every crossing. */
+  const gaps = new Map<string, number>();
+  const gap = (one: Way, other: Way): number => {
+    const pair = `${one.heading}${one.leaves}${other.heading}${other.leaves}`;
+    let near = gaps.get(pair);
+    if (near !== undefined) return near;
+    near = Infinity;
+    for (let s = 0; s <= one.long; s += 0.6) {
+      one.at(s, a);
+      for (let t = 0; t <= other.long; t += 0.6) near = Math.min(near, Math.hypot(a.x - other.at(t, b).x, a.z - b.z));
+    }
+    gaps.set(pair, near);
+    return near;
+  };
+  const inside = new Map<Crossing, Way[]>();
   for (const one of ways) {
-    for (const other of ways) {
-      if (other.id <= one.id || one.kind === 'lane' || other.kind === 'lane' || one.crossing !== other.crossing || one.from === other.from) continue;
-      let near = Infinity;
-      for (let s = 0; s <= one.long; s += 0.6) {
-        one.at(s, a);
-        for (let t = 0; t <= other.long; t += 0.6) near = Math.min(near, Math.hypot(a.x - other.at(t, b).x, a.z - b.z));
-      }
+    if (one.kind === 'lane') continue;
+    const others = inside.get(one.crossing) ?? [];
+    inside.set(one.crossing, others);
+    for (const other of others) {
+      if (one.from === other.from) continue;
+      const near = gap(other, one);
       const pass = one.kind === 'ahead' && other.kind === 'ahead' && one.heading === opposite(other.heading);
       for (const [set, touch] of [['conflicts', 2.75], ['tight', pass ? 0 : 4.7]] as const) {
         if (near >= touch) continue;
@@ -136,6 +156,7 @@ for (const lane of [...ways]) {
         other[set].add(one);
       }
     }
+    others.push(one);
   }
 }
 
@@ -148,7 +169,10 @@ export const LANES: readonly Way[] = ways.filter(({ kind }) => kind === 'lane');
  * the fewest separate rounds, until there is only one.
  */
 export function round(): Way[] {
-  const next = new Map<Way, Way>(); // lane -> the way through the crossing at its end
+  const number = new Map(LANES.map((lane, n) => [lane, n]));
+  /** For every lane: the way through the crossing at its end, and the number of the lane behind it. */
+  const next: Way[] = [];
+  const onward = new Uint16Array(LANES.length);
   const crossings = CROSSINGS.map((at) => {
     const into = LANES.filter(({ crossing: c }) => c === at);
     const deals: Way[][] = [];
@@ -157,49 +181,45 @@ export function round(): Way[] {
       else for (const way of into[chosen.length]!.next) if (!chosen.some(({ leaves }) => leaves === way.leaves)) deal([...chosen, way]);
     };
     deal([]);
-    return { into, deals };
+    return { into: into.map((lane) => number.get(lane)!), deals };
   });
-  const from = (start: Way): Way[] => {
-    const out: Way[] = [];
-    let lane = start;
-    do {
-      out.push(lane);
-      lane = next.get(lane)!.next[0]!;
-    } while (lane !== start);
-    return out;
-  };
+  const seen = new Uint8Array(LANES.length);
   const rounds = (): number => {
-    const seen = new Set<Way>();
+    seen.fill(0);
     let count = 0;
-    for (const lane of LANES) {
-      if (seen.has(lane)) continue;
+    for (let start = 0; start < seen.length; start += 1) {
+      if (seen[start]) continue;
       count += 1;
-      for (const way of from(lane)) seen.add(way);
+      for (let at = start; !seen[at]; at = onward[at]!) seen[at] = 1;
     }
     return count;
   };
-  const set = ({ into }: { into: Way[] }, deal: Way[]): void => deal.forEach((way, n) => next.set(into[n]!, way));
-  for (const at of crossings) set(at, at.deals[0]!);
+  const set = (into: readonly number[], deal: readonly Way[]): void =>
+    deal.forEach((way, n) => {
+      next[into[n]!] = way;
+      onward[into[n]!] = number.get(way.next[0]!)!;
+    });
+  for (const { into, deals } of crossings) set(into, deals[0]!);
   for (let least = rounds(), before = Infinity; least > 1; ) {
     if (least >= before) throw new Error('lanes.ts: the round of the plough falls apart');
     before = least;
-    for (const at of crossings) {
-      let best = at.into.map((lane) => next.get(lane)!);
-      for (const deal of at.deals) {
-        set(at, deal);
+    for (const { into, deals } of crossings) {
+      let best = into.map((lane) => next[lane]!);
+      for (const deal of deals) {
+        set(into, deal);
         const count = rounds();
         if (count >= least) continue;
         least = count;
         best = deal;
       }
-      set(at, best);
+      set(into, best);
     }
   }
-  return from(LANES[0]!).flatMap((lane) => [lane, next.get(lane)!]);
+  const out: Way[] = [];
+  let lane = 0;
+  do {
+    out.push(LANES[lane]!, next[lane]!);
+    lane = onward[lane]!;
+  } while (lane !== 0);
+  return out;
 }
-
-/** All the lanes' middle lines through the town, from one end to the other: for the tracks that are always there. */
-export const THROUGH: readonly (readonly [x0: number, z0: number, x1: number, z1: number])[] = [
-  ...STREETS_Z.flatMap((z) => [-LANE, LANE].map((s) => [STREETS_X[0] + OUT, z + s, STREETS_X[4] - OUT, z + s] as const)),
-  ...STREETS_X.flatMap((x) => [-LANE, LANE].map((s) => [x + s, STREETS_Z[0] + OUT, x + s, STREETS_Z[3] - OUT] as const)),
-];

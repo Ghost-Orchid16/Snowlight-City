@@ -42,13 +42,21 @@ import {
 } from 'three';
 import { SNOW } from '../config/game';
 import { drawFull } from '../core/fullScreen';
-import { EDGE, STREETS_X, STREETS_Z } from './layout';
+import { TOWN } from './land';
+import { CROSSINGS, RIVER_ROW, STREETS_X, STREETS_Z } from './layout';
 import { noiseSheet, SHEET_PARS } from './noiseSheet';
 
 /** The part of the world that it shows: x, z, width, depth. The town with its pavements, and nothing else. */
-const SNOW_FIELD = [STREETS_X[0] - EDGE, STREETS_Z[0] - EDGE, STREETS_X[4] - STREETS_X[0] + 2 * EDGE, STREETS_Z[3] - STREETS_Z[0] + 2 * EDGE] as const;
-/** In the bends at the corners of the town: how far from the middle of their curve the middle of the road is. */
+const SNOW_FIELD = [TOWN[0], TOWN[1], TOWN[2] - TOWN[0], TOWN[3] - TOWN[1]] as const;
+/** Where a road bends: how far from the middle of its curve the middle of the road is. */
 const BEND = 7.6;
+
+/** The plan of the streets for shaders: which ways out every crossing has, four bits each (1 east, 2 north, 4 west, 8 south), row by row. */
+const plan = new Uint32Array(Math.ceil((STREETS_X.length * STREETS_Z.length) / 8));
+for (const { i, j, arms } of CROSSINGS) {
+  const n = STREETS_X.length * j + i;
+  for (const arm of arms) plan[n >> 3]! += 2 ** (arm / 90 + 4 * (n & 7));
+}
 
 const nothing = new DataTexture(new Uint8Array([255, 0, 0, 0]), 1, 1, RGBAFormat, UnsignedByteType);
 nothing.needsUpdate = true;
@@ -57,13 +65,17 @@ const uniforms = {
   snowMap: { value: nothing as Texture },
   /** Its corner (x, z), and one over its size. */
   snowField: { value: new Vector4(SNOW_FIELD[0], SNOW_FIELD[1], 1 / SNOW_FIELD[2], 1 / SNOW_FIELD[3]) },
+  streetPlan: { value: plan },
 };
 
 export const SNOWMAP_UNIFORMS: Readonly<Record<string, IUniform>> = uniforms;
 
 const f = (v: number): string => v.toFixed(2);
-const PITCH_X = STREETS_X[1] - STREETS_X[0];
-const PITCH_Z = STREETS_Z[1] - STREETS_Z[0];
+const [X0, Z0] = [STREETS_X[0]!, STREETS_Z[0]!];
+const PITCH = [STREETS_X[1]! - X0, STREETS_Z[1]! - Z0] as const;
+/** One row is deeper than the others: the one with the river. */
+const RIVER = 0.5 * (STREETS_Z[RIVER_ROW]! + STREETS_Z[RIVER_ROW + 1]!);
+const DEEPER = STREETS_Z[RIVER_ROW + 1]! - STREETS_Z[RIVER_ROW]! - PITCH[1];
 
 /** Declares the map, and the plan of the streets for shaders. */
 export const SNOWMAP_PARS = /* glsl */ `
@@ -73,23 +85,33 @@ uniform vec4 snowField;
 
 vec4 snowOnGround( vec2 at ) { return textureLod( snowMap, ( at - snowField.xy ) * snowField.zw, 0.0 ); }
 
+uniform uint streetPlan[ ${plan.length} ];
+
 // The street that a place is on: how far along it, how far from its middle, and how far from the middle of the
-// nearest crossing. way: which way it runs there.
+// nearest crossing. way: which way it runs there. Where there is no street, all of that is far.
 vec3 cityStreet( vec2 at, out vec2 way ) {
-  const vec2 most = vec2( ${f(STREETS_X[4])}, ${f(STREETS_Z[3])} );
-  vec2 line = clamp( vec2( ${f(PITCH_X)} * floor( at.x / ${f(PITCH_X)} + 0.5 ), ${f(PITCH_Z)} * floor( at.y / ${f(PITCH_Z)} ) + ${f(PITCH_Z / 2)} ), - most, most );
-  vec2 off = at - line;
-  if ( abs( line.x ) == most.x && abs( line.y ) == most.y ) { // the road bends round the corner of the town
-    vec2 out_ = sign( line ), from = ( at - line ) * out_ + ${f(BEND)};
-    if ( min( from.x, from.y ) > 0.0 ) {
-      float far = length( from );
-      way = vec2( - from.y, from.x ) * out_ / max( far, 0.1 );
-      return vec3( atan( from.y, from.x ) * ${f(BEND)}, far - ${f(BEND)}, 40.0 );
+  const vec2 PITCH = vec2( ${f(PITCH[0])}, ${f(PITCH[1])} );
+  bool south = at.y > ${f(RIVER)};
+  vec2 from = at - vec2( ${f(X0)}, south ? ${f(Z0 + DEEPER)} : ${f(Z0)} ), line = floor( from / PITCH + 0.5 );
+  line.y = south ? max( line.y, ${f(RIVER_ROW + 1)} ) : min( line.y, ${f(RIVER_ROW)} );
+  vec2 off = from - line * PITCH;
+  int n = ${STREETS_X.length} * int( line.y ) + int( line.x );
+  bool none = min( line.x, line.y ) < 0.0 || line.x > ${f(STREETS_X.length - 1)} || line.y > ${f(STREETS_Z.length - 1)};
+  int arms = none ? 0 : int( ( streetPlan[ n >> 3 ] >> uint( 4 * ( n & 7 ) ) ) & 15u );
+  bool runs = arms == 5 || arms == 10; // straight on: there is no crossing
+  if ( arms == 3 || arms == 6 || arms == 12 || arms == 9 ) { // the road bends
+    vec2 out_ = vec2( ( arms & 1 ) != 0 ? - 1.0 : 1.0, ( arms & 8 ) != 0 ? - 1.0 : 1.0 ), round_ = off * out_ + ${f(BEND)};
+    if ( min( round_.x, round_.y ) > 0.0 ) {
+      float far = length( round_ );
+      way = vec2( - round_.y, round_.x ) * out_ / max( far, 0.1 );
+      return vec3( atan( round_.y, round_.x ) * ${f(BEND)}, far - ${f(BEND)}, 40.0 );
     }
   }
-  if ( abs( off.y ) < abs( off.x ) ) { way = vec2( 1.0, 0.0 ); return vec3( at.x, off.y, abs( off.x ) ); }
+  bool ew = ( arms & ( off.x > 0.0 ? 1 : 4 ) ) != 0, ns = ( arms & ( off.y > 0.0 ? 8 : 2 ) ) != 0;
+  way = vec2( 1.0, 0.0 );
+  if ( ew && ( ! ns || abs( off.y ) < abs( off.x ) ) ) return vec3( at.x, off.y, runs ? 40.0 : abs( off.x ) );
   way = vec2( 0.0, 1.0 );
-  return vec3( at.y, off.x, abs( off.y ) );
+  return ns ? vec3( at.y, off.x, runs ? 40.0 : abs( off.y ) ) : vec3( at.y, 40.0, 40.0 );
 }
 #endif
 `;

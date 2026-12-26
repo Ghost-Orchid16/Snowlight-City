@@ -56,9 +56,9 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     relief: 0,
     reach: 0.7,
     snowflakes: 1500,
-    snowMaskSize: 512,
-    maxCars: 24,
-    maxPeople: 60,
+    snowMaskSize: 1536,
+    maxCars: 200,
+    maxPeople: 500,
   },
   medium: {
     level: 'medium',
@@ -75,9 +75,9 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     relief: 1,
     reach: 1,
     snowflakes: 4000,
-    snowMaskSize: 1024,
-    maxCars: 40,
-    maxPeople: 100,
+    snowMaskSize: 3072,
+    maxCars: 330,
+    maxPeople: 850,
   },
   high: {
     level: 'high',
@@ -94,9 +94,9 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     relief: 2,
     reach: 1.3,
     snowflakes: 7000,
-    snowMaskSize: 2048,
-    maxCars: 50,
-    maxPeople: 120,
+    snowMaskSize: 5120,
+    maxCars: 420,
+    maxPeople: 1000,
   },
 };
 

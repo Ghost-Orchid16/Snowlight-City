@@ -1179,10 +1179,7 @@
       "family": "street",
       "archetype": "street_sign",
       "seed": 0.84,
-      "names": [
-        "MAPLE ST",
-        "PINE AVE"
-      ]
+      "names": []
     },
     {
       "id": "trash_can",
@@ -1437,6 +1434,265 @@
       "archetype": "name_sign",
       "seed": 0.779,
       "name": "ELM AVE"
+    },
+    {
+      "id": "sign_lantern",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.601,
+      "name": "LANTERN ST"
+    },
+    {
+      "id": "sign_church",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.603,
+      "name": "CHURCH ST"
+    },
+    {
+      "id": "sign_union",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.605,
+      "name": "UNION ST"
+    },
+    {
+      "id": "sign_library",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.607,
+      "name": "LIBRARY ST"
+    },
+    {
+      "id": "sign_river",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.609,
+      "name": "RIVER ST"
+    },
+    {
+      "id": "sign_harbor",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.611,
+      "name": "HARBOR ST"
+    },
+    {
+      "id": "sign_alder",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.613,
+      "name": "ALDER AVE"
+    },
+    {
+      "id": "sign_willow",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.615,
+      "name": "WILLOW AVE"
+    },
+    {
+      "id": "sign_oak",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.617,
+      "name": "OAK AVE"
+    },
+    {
+      "id": "sign_linden",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.619,
+      "name": "LINDEN AVE"
+    },
+    {
+      "id": "sign_juniper",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.621,
+      "name": "JUNIPER AVE"
+    },
+    {
+      "id": "blade_hill",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.623,
+      "name": "HILL ST"
+    },
+    {
+      "id": "blade_holly",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.625,
+      "name": "HOLLY ST"
+    },
+    {
+      "id": "blade_lantern",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.627,
+      "name": "LANTERN ST"
+    },
+    {
+      "id": "blade_clover",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.629,
+      "name": "CLOVER ST"
+    },
+    {
+      "id": "blade_church",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.631,
+      "name": "CHURCH ST"
+    },
+    {
+      "id": "blade_union",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.633,
+      "name": "UNION ST"
+    },
+    {
+      "id": "blade_library",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.635,
+      "name": "LIBRARY ST"
+    },
+    {
+      "id": "blade_park",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.637,
+      "name": "PARK ST"
+    },
+    {
+      "id": "blade_maple",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.639,
+      "name": "MAPLE ST"
+    },
+    {
+      "id": "blade_river",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.641,
+      "name": "RIVER ST"
+    },
+    {
+      "id": "blade_harbor",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.643,
+      "name": "HARBOR ST"
+    },
+    {
+      "id": "blade_orchard",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.645,
+      "name": "ORCHARD ST"
+    },
+    {
+      "id": "blade_meadow",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.647,
+      "name": "MEADOW ST"
+    },
+    {
+      "id": "blade_birch",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.649,
+      "name": "BIRCH AVE"
+    },
+    {
+      "id": "blade_alder",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.651,
+      "name": "ALDER AVE"
+    },
+    {
+      "id": "blade_hazel",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.653,
+      "name": "HAZEL AVE"
+    },
+    {
+      "id": "blade_willow",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.655,
+      "name": "WILLOW AVE"
+    },
+    {
+      "id": "blade_aspen",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.657,
+      "name": "ASPEN AVE"
+    },
+    {
+      "id": "blade_cedar",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.659,
+      "name": "CEDAR AVE"
+    },
+    {
+      "id": "blade_pine",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.661,
+      "name": "PINE AVE"
+    },
+    {
+      "id": "blade_elm",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.663,
+      "name": "ELM AVE"
+    },
+    {
+      "id": "blade_oak",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.665,
+      "name": "OAK AVE"
+    },
+    {
+      "id": "blade_linden",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.667,
+      "name": "LINDEN AVE"
+    },
+    {
+      "id": "blade_juniper",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.669,
+      "name": "JUNIPER AVE"
+    },
+    {
+      "id": "blade_spruce",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.671,
+      "name": "SPRUCE AVE"
+    },
+    {
+      "id": "blade_laurel",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.673,
+      "name": "LAUREL AVE"
     },
     {
       "id": "person_red_coat",

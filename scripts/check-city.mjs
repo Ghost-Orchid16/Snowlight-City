@@ -4,6 +4,7 @@
 //                                   a road, a crossing, a doorway, a path or another thing; the roads have no gaps;
 //                                   half an hour of traffic, in which nobody is run over, no car drives into another, and
 //                                   nobody stands about for ever
+//   npm run check:city -- --plan    only the map, without the half hour of traffic
 //   npm run check:city -- --map x.json   also write every thing with its real size, to draw a plan from
 //
 // Cloud-only: it runs the game's own TypeScript through Vite and measures the draft models (`npm run draft`).
@@ -39,7 +40,9 @@ const vite = await createServer({ root: ROOT, logLevel: 'error', appType: 'custo
 try {
   const L = await vite.ssrLoadModule('/src/world/layout.ts');
   const B = await vite.ssrLoadModule('/src/world/blocks.ts');
-  const { turned, STREETS_X, STREETS_Z, EDGE, ROAD } = L;
+  const { LOTS, CROWN, footprint } = await vite.ssrLoadModule('/src/world/lots.ts');
+  const { Cells } = await vite.ssrLoadModule('/src/world/cells.ts');
+  const { turned, BLOCKS, CROSSINGS, ROAD } = L;
 
   /** The corners of a thing on the ground, `trim` metres smaller all round. */
   const corners = ({ model, x, z, turn, size = 1, stretch = 1 }, trim = 0) => {
@@ -69,15 +72,15 @@ try {
   const blocks = B.blockSpots();
   const people = B.standingPeople();
   const all = [...streets, ...blocks, ...L.PARKED_SPOTS, ...people];
-  for (const spot of all) {
-    if (!sizes.has(spot.model)) problems.push(`${spot.model}: there is no such model`);
-    const [family, id] = spot.model.split('/');
-    if (sizes.size && family !== 'water' && !sizes.has(`${family}_far/${id}_far`)) problems.push(`${spot.model}: has no light version for afar`);
+  for (const model of new Set(all.map((spot) => spot.model))) {
+    if (!sizes.has(model)) problems.push(`${model}: there is no such model`);
+    const [family, id] = model.split('/');
+    if (family !== 'water' && !sizes.has(`${family}_far/${id}_far`)) problems.push(`${model}: has no light version for afar`);
   }
   if (problems.length) throw new Error('missing models');
 
-  // 1. The lots in blocks.ts are as big as the models.
-  for (const [id, [wide, front, back]] of Object.entries(B.LOTS)) {
+  // 1. The lots in lots.ts are as big as the models.
+  for (const [id, [wide, front, back]] of Object.entries(LOTS)) {
     const key = [...sizes.keys()].find((k) => k.endsWith(`/${id}`));
     if (!key) { problems.push(`${id}: a lot without a model`); continue; }
     const [x0, x1, z0, z1] = sizes.get(key);
@@ -92,40 +95,40 @@ try {
 
   // 2. Buildings stand on their own ground, inside their block.
   const buildings = B.BUILDINGS.filter(({ model }) => !model.startsWith('street/'));
-  const prints = buildings.map((spot) => B.footprint(spot));
+  const prints = buildings.map((spot) => footprint(spot));
+  const lots = new Cells(40, 1);
+  const twins = new Map();
+  let [nearest, likest] = [Infinity, Infinity];
   buildings.forEach((one, i) => {
     const [x0, x1, z0, z1] = prints[i];
-    const c = STREETS_X.findIndex((x, n) => one.x > x && one.x < STREETS_X[n + 1]);
-    const r = STREETS_Z.findIndex((z, n) => one.z > z && one.z < STREETS_Z[n + 1]);
-    if (c < 0 || c > STREETS_X.length - 2 || r < 0 || r > STREETS_Z.length - 2) { // across an outermost street
-      const [west, east, north, south] = [STREETS_X[0] - EDGE, STREETS_X[4] + EDGE, STREETS_Z[0] - EDGE, STREETS_Z[3] + EDGE];
-      if (x1 > west + 0.05 && x0 < east - 0.05 && z1 > north + 0.05 && z0 < south - 0.05) problems.push(`${name(one)}: stands on the pavement of an outermost street`);
-    } else {
-    const b = B.block(c, r);
-    if (x0 < b.x0 - 0.05 || x1 > b.x1 + 0.05 || z0 < b.z0 - 0.05 || z1 > b.z1 + 0.05) problems.push(`${name(one)}: sticks out of its block (${[x0 - b.x0, b.x1 - x1, z0 - b.z0, b.z1 - z1].map((v) => v.toFixed(2)).join(', ')} m to spare)`);
-    }
-    for (let j = 0; j < i; j += 1) {
+    const b = BLOCKS.find((block) => one.x > block.x0 && one.x < block.x1 && one.z > block.z0 && one.z < block.z1);
+    if (!b) problems.push(`${name(one)}: stands outside the blocks`);
+    else if (x0 < b.x0 - 0.05 || x1 > b.x1 + 0.05 || z0 < b.z0 - 0.05 || z1 > b.z1 + 0.05) problems.push(`${name(one)}: sticks out of its block (${[x0 - b.x0, b.x1 - x1, z0 - b.z0, b.z1 - z1].map((v) => v.toFixed(2)).join(', ')} m to spare)`);
+    const near = new Set([[x0, z0], [x1, z0], [x0, z1], [x1, z1], [one.x, one.z]].flatMap(([x, z]) => lots.at(x, z)));
+    for (const j of near) {
       const [a0, a1, b0, b1] = prints[j];
       const wide = Math.min(x1, a1) - Math.max(x0, a0);
       const deep = Math.min(z1, b1) - Math.max(z0, b0);
       if (wide > 0.02 && deep > 0.02) problems.push(`${name(one)} and ${name(buildings[j])} overlap by ${wide.toFixed(2)} x ${deep.toFixed(2)} m`);
     }
-  });
-  const twins = new Map();
-  let nearest = Infinity;
-  for (const one of buildings) {
-    for (const other of twins.get(one.model) ?? []) nearest = Math.min(nearest, Math.hypot(one.x - other.x, one.z - other.z));
+    lots.add(i, prints[i]);
+    // Two of the same model may be neighbours in a builder's row, if they wear different colours. Two that look the same may not.
+    for (const other of twins.get(one.model) ?? []) {
+      const far = Math.hypot(one.x - other.x, one.z - other.z);
+      nearest = Math.min(nearest, far);
+      if ((one.paint ?? 0) === (other.paint ?? 0)) likest = Math.min(likest, far);
+    }
     twins.set(one.model, [...(twins.get(one.model) ?? []), one]);
-  }
+  });
 
   // 3. Everything small keeps clear of the others, of the walls and of the roads.
-  const flat = /pavement|avenue|string_lights|garland|snowflake_span|wall_|arch_|sign_/;
+  const flat = /pavement|avenue|string_lights|garland|snowflake_span|wall_|arch_|\/sign_|blade_/;
   const trees = /^trees\//;
   const small = [...streets, ...blocks, ...people].filter(({ model }) => !buildings.some((b) => b.model === model) && !flat.test(model));
   const round = (spot) => { // trees: only the trunk and the low branches count
     const id = spot.model.split('/')[1];
     if (/traffic_light|streetlight|festoon_post|street_sign|stop_sign/.test(id)) return 0.3;
-    return trees.test(spot.model) ? (/fir|shrub/.test(id) ? 0.8 * B.CROWN[id] : 0.45) : null;
+    return trees.test(spot.model) ? (/fir|shrub/.test(id) ? 0.8 * CROWN[id] : 0.45) : null;
   };
   const shapeOf = (spot) => {
     const r = round(spot);
@@ -133,63 +136,84 @@ try {
   };
   const cars = L.PARKED_SPOTS;
   const shapes = [...small, ...cars].map((spot) => [spot, shapeOf(spot)]);
-  for (let i = 0; i < shapes.length; i += 1) {
-    const [one, a] = shapes[i];
-    for (let j = 0; j < i; j += 1) {
+  const rectOf = (points) => [Math.min(...points.map(([x]) => x)), Math.max(...points.map(([x]) => x)), Math.min(...points.map(([, z]) => z)), Math.max(...points.map(([, z]) => z))];
+  /** The streets from one crossing to the next, by their middle lines. */
+  const segments = CROSSINGS.flatMap(({ i, j, x, z, arms }) => [...(arms.includes(0) ? [[x, z, L.crossing(i + 1, j).x, z]] : []), ...(arms.includes(270) ? [[x, z, x, L.crossing(i, j + 1).z]] : [])]);
+  const streetsNear = new Cells(40, 8);
+  for (const segment of segments) streetsNear.add(segment, [segment[0], segment[2], segment[1], segment[3]]);
+  /** How far into the road a place is, and how far from the next crossing. */
+  const inRoad = (x, z) => {
+    let [deep, away] = [-1, Infinity];
+    for (const [ax, az, bx, bz] of streetsNear.at(x, z)) {
+      const [px, pz] = [Math.min(Math.max(x, ax), bx), Math.min(Math.max(z, az), bz)];
+      const far = Math.max(Math.abs(x - px), Math.abs(z - pz));
+      deep = Math.max(deep, ROAD - far);
+      if (far < ROAD) away = Math.min(away, Math.abs(x - ax) + Math.abs(z - az), Math.abs(x - bx) + Math.abs(z - bz));
+    }
+    return [deep, away];
+  };
+  const others = new Cells(16, 2);
+  shapes.forEach(([one, a], i) => {
+    const rect = rectOf(a);
+    const around = [[rect[0], rect[2]], [rect[1], rect[2]], [rect[0], rect[3]], [rect[1], rect[3]], [one.x, one.z]];
+    for (const j of new Set(around.flatMap(([x, z]) => others.at(x, z)))) {
       const [other, b] = shapes[j];
-      if (Math.hypot(one.x - other.x, one.z - other.z) > 12) continue;
       if (/fence/.test(one.model) && /fence|gate/.test(other.model)) continue;
       if (overlap(a, b)) problems.push(`${name(one)} and ${name(other)} stand in each other's way`);
     }
-    for (let j = 0; j < prints.length; j += 1) {
+    others.add(i, rect);
+    for (const j of new Set(around.flatMap(([x, z]) => lots.at(x, z)))) {
       // A snowman may stand in a front garden: only the house counts then, not its lot.
-      const [x0, x1, z0, z1] = /snowman/.test(one.model) && /house_/.test(buildings[j].model) ? B.footprint(buildings[j], 6.5) : prints[j];
+      const [x0, x1, z0, z1] = /snowman/.test(one.model) && /house_/.test(buildings[j].model) ? footprint(buildings[j], 6.5) : prints[j];
       if (overlap(a, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]])) problems.push(`${name(one)} stands in ${name(buildings[j])}`);
     }
     // The road is for cars, and those park beside the lanes.
-    const inRoad = (x, z) => {
-      if (z > STREETS_Z[3] + ROAD || z < STREETS_Z[0] - ROAD || x < STREETS_X[0] - ROAD || x > STREETS_X[4] + ROAD) return -1;
-      const dx = Math.min(...STREETS_X.map((s) => Math.abs(x - s)));
-      const dz = Math.min(...STREETS_Z.map((s) => Math.abs(z - s)));
-      return ROAD - Math.min(dx, dz);
-    };
-    const worst = Math.max(...a.map(([x, z]) => inRoad(x, z)));
+    const roads = a.map(([x, z]) => inRoad(x, z));
+    const worst = Math.max(...roads.map(([deep]) => deep));
     if (one.model.startsWith('vehicles/') && one.y < 0) {
       if (worst > 2.75) problems.push(`${name(one)} is parked ${(worst - 2.7).toFixed(2)} m into the lane`);
-      const corner = Math.min(...a.map(([x, z]) => Math.max(Math.min(...STREETS_X.map((s) => Math.abs(x - s))), Math.min(...STREETS_Z.map((s) => Math.abs(z - s))))));
+      const corner = Math.min(...roads.map(([, away]) => away));
       if (corner < 12.6) problems.push(`${name(one)} is parked ${corner.toFixed(1)} m from a crossing, on the way over the road`);
     } else if (worst > 0.05) problems.push(`${name(one)} stands ${worst.toFixed(2)} m in the road`);
-  }
+  });
 
   // 4. Paths are free.
+  const spots = new Cells(16, 3);
+  for (const [spot] of shapes) if (!/fence|gate/.test(spot.model)) spots.add(spot, [spot.x, spot.x, spot.z, spot.z]);
   for (const { wide, along } of B.PATHS) {
     for (let i = 1; i < along.length; i += 1) {
       const [ax, az] = along[i - 1];
       const [bx, bz] = along[i];
       const long = Math.hypot(bx - ax, bz - az);
-      for (const [spot] of shapes) {
+      const here = new Set(Array.from({ length: Math.ceil(long / 3) + 1 }, (_, n) => Math.min(1, (3 * n) / long)).flatMap((t) => spots.at(ax + t * (bx - ax), az + t * (bz - az))));
+      for (const spot of here) {
         const t = Math.max(0, Math.min(1, ((spot.x - ax) * (bx - ax) + (spot.z - az) * (bz - az)) / long ** 2));
         const away = Math.hypot(spot.x - ax - t * (bx - ax), spot.z - az - t * (bz - az));
-        const r = round(spot) ?? 0.5;
-        if (/fence|gate/.test(spot.model)) continue;
-        if (away < 0.5 * wide - 0.35 + r * 0.6) problems.push(`${name(spot)} stands on a path (${away.toFixed(2)} m from its middle)`);
+        if (away < 0.5 * wide - 0.35 + (round(spot) ?? 0.5) * 0.6) problems.push(`${name(spot)} stands on a path (${away.toFixed(2)} m from its middle)`);
       }
     }
   }
 
   // 5. The roads have no gaps and no overlaps: walk along every street and count the pieces under each point.
-  const roads = streets.filter(({ model }) => /avenue_/.test(model)).map((spot) => corners(spot, 0));
+  const roads = new Cells(16);
+  for (const spot of streets) if (/avenue_/.test(spot.model)) { const shape = corners(spot, 0); roads.add(shape, rectOf(shape)); }
   const inside = (shape, x, z) => shape.every(([ax, az], i) => { const [bx, bz] = shape[(i + 1) % 4]; return (bx - ax) * (z - az) - (bz - az) * (x - ax) >= -1e-3; });
-  const under = (x, z) => roads.filter((shape) => inside(shape, x, z)).length;
   const count = [];
-  for (const x of STREETS_X) for (let z = STREETS_Z[0]; z <= STREETS_Z[3]; z += 0.37) count.push([x + 0.4, z, under(x + 0.4, z)]);
-  for (const z of STREETS_Z) for (let x = STREETS_X[0]; x <= STREETS_X[4]; x += 0.37) count.push([x, z + 0.4, under(x, z + 0.4)]);
+  for (const [ax, az, bx, bz] of segments) {
+    const long = bx - ax + bz - az;
+    const [dx, dz] = [(bx - ax) / long, (bz - az) / long];
+    for (let t = 0.05; t <= long; t += 0.37) { // never on the joint of two pieces
+      const [x, z] = [ax + t * dx + 0.4 * dz, az + t * dz + 0.4 * dx];
+      count.push([x, z, roads.at(x, z).filter((shape) => inside(shape, x, z)).length]);
+    }
+  }
   const holes = count.filter(([, , n]) => n === 0);
   const twice = count.filter(([, , n]) => n > 1);
   if (holes.length) problems.push(`${holes.length} places in the road without a road piece, such as ${holes[0].slice(0, 2).map((v) => v.toFixed(1))}`);
   if (twice.length > 4) problems.push(`${twice.length} places in the road with two road pieces, such as ${twice[0].slice(0, 2).map((v) => v.toFixed(1))}`);
 
   // 6. Half an hour with as many cars and people as there can be (Quality: High).
+  if (!process.argv.includes('--plan')) {
   const { Traffic } = await vite.ssrLoadModule('/src/world/traffic.ts');
   const { Walkers } = await vite.ssrLoadModule('/src/world/walkers.ts');
   const { PLOUGHS } = await vite.ssrLoadModule('/src/world/life.ts');
@@ -218,12 +242,20 @@ try {
         places.set(one, [one.x, one.z]);
       }
     }
-    for (const [n, car] of traffic.cars.entries()) {
-      for (const other of traffic.cars.slice(n + 1)) {
+    // From west to east, so that each has to be compared only with the few that come next.
+    const byX = (a, b) => a.x - b.x;
+    const cars = [...traffic.cars].sort(byX);
+    const people = [...walkers.people].sort(byX);
+    let first = 0;
+    for (const [n, car] of cars.entries()) {
+      for (let k = n + 1; k < cars.length && cars[k].x < car.x + 10; k += 1) {
+        const other = cars[k];
         if (Math.hypot(car.x - other.x, car.z - other.z) < 10 && overlap(outline(car), outline(other))) problems.push(`${car.model} drives into ${other.model} at ${car.x.toFixed(1)}, ${car.z.toFixed(1)} after ${time.toFixed(0)} s`);
       }
       const [s, c] = [Math.sin(car.turn), Math.cos(car.turn)];
-      for (const { x, z, model } of walkers.people) {
+      while (first < people.length && people[first].x < car.x - 8) first += 1;
+      for (let k = first; k < people.length && people[k].x < car.x + 8; k += 1) {
+        const { x, z, model } = people[k];
         const along = (x - car.x) * s + (z - car.z) * c;
         const aside = Math.abs((z - car.z) * s - (x - car.x) * c);
         if (along < car.front + 0.25 && along > -car.back - 0.25 && aside < 1.25) problems.push(`${car.model} runs over ${model} at ${x.toFixed(1)}, ${z.toFixed(1)} after ${time.toFixed(0)} s`);
@@ -234,17 +266,20 @@ try {
   if (longest.car > 150) problems.push(`a car stands for ${longest.car.toFixed(0)} s`);
   if (longest.person > 90) problems.push(`somebody stands for ${longest.person.toFixed(0)} s`);
   console.log(`${traffic.cars.length} cars and ploughs and ${walkers.people.length} people on their way for half an hour; the longest waits: ${longest.car.toFixed(0)} s and ${longest.person.toFixed(0)} s`);
+  }
 
   const count2 = (test) => all.filter(({ model }) => test.test(model)).length;
-  console.log(`${buildings.length} buildings (the nearest twins are ${nearest.toFixed(0)} m apart), ${count2(/^trees/)} trees and shrubs, ${count2(/streetlight|festoon_post/)} lamps, ${L.PARKED_SPOTS.length} parked cars, ${people.length} people standing, ${streets.length} street pieces and things, ${all.length} in all`);
-  console.log(`the town is ${STREETS_X[4] - STREETS_X[0] + 2 * EDGE} x ${(STREETS_Z[3] - STREETS_Z[0] + 2 * EDGE).toFixed(0)} m`);
+  const kinds = (list, key) => new Set(list.map(key)).size;
+  console.log(`${BLOCKS.length} blocks, ${CROSSINGS.length} crossings (${CROSSINGS.filter(({ kind }) => kind === 'lights').length} with traffic lights), ${(segments.reduce((sum, [ax, az, bx, bz]) => sum + bx - ax + bz - az, 0) / 1000).toFixed(1)} km of streets`);
+  console.log(`${buildings.length} buildings: ${kinds(buildings, ({ model }) => model)} models in ${kinds(buildings, ({ model, paint = 0, flip }) => `${model} ${paint} ${flip}`)} looks; the nearest of the same model are ${nearest.toFixed(0)} m apart, of the same look ${likest.toFixed(0)} m`);
+  console.log(`${count2(/^trees/)} trees and shrubs, ${count2(/streetlight|festoon_post/)} lamps, ${L.PARKED_SPOTS.length} parked cars, ${people.length} people standing, ${streets.length} street pieces and things, ${all.length} in all`);
   if (flag('--map')) {
     writeFileSync(flag('--map'), JSON.stringify({
       buildings: buildings.map((spot, i) => ({ id: spot.model, box: corners(spot), lot: prints[i], turn: spot.turn })),
       things: [...streets, ...blocks].filter(({ model }) => !buildings.some((b) => b.model === model)).map((spot) => ({ id: spot.model, x: spot.x, z: spot.z, r: round(spot), box: corners(spot), tall: sizes.get(spot.model)[4] })),
       cars: cars.map((spot) => ({ id: spot.model, box: corners(spot) })),
       people: people.map(({ model, x, z }) => ({ id: model, x, z })),
-      paths: B.PATHS, pond: B.POND_OUTLINE, streets: { x: STREETS_X, z: STREETS_Z },
+      paths: B.PATHS, pond: (await vite.ssrLoadModule('/src/world/park.ts')).POND_OUTLINE, blocks: BLOCKS,
     }));
   }
 } catch (error) {

@@ -33,7 +33,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import paletteJson from '../../blender/palette.json';
-import type { Placed } from './batch';
+import type { Placed } from './stock';
 
 /** The picture that a model brings along (`ground` in its extras, written by kit/shade.py; Blender's x and y). */
 interface GroundPicture {
