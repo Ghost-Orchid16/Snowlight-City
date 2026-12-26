@@ -7,9 +7,10 @@
  * they would look now, the older the whiter.
  */
 import { SNOW } from '../config/game';
-import { plaza, PATHS } from './blocks';
+import { DRIVES, MOUTHS, PATHS, PLACES } from './blocks';
+import { Cells } from './cells';
 import { WAYS, type Place, type Way } from './lanes';
-import { chance, onStrip, STRIPS } from './layout';
+import { chance, EDGE, LANE, onStrip, STRIPS } from './layout';
 import type { SnowMap } from './snowMap';
 import type { Car, Traffic } from './traffic';
 
@@ -28,6 +29,15 @@ const BANK = 2.12;
 /** A plough gets round at about this pace, with all its waiting. */
 const PLOUGH_PACE = 4;
 
+/** Where driveways come out, on the line that the banks lie on: nobody leaves one in front of them. */
+const gaps = new Cells<readonly [x: number, z: number, half: number]>(16, 8);
+for (const [x, z, dx, dz, half] of MOUTHS) {
+  const out = EDGE - LANE - BANK;
+  const [gx, gz] = [x + out * dx, z + out * dz];
+  gaps.add([gx, gz, half + 0.4], [gx, gx, gz, gz]);
+}
+const isGap = (x: number, z: number): boolean => gaps.at(x, z).some(([gx, gz, half]) => Math.hypot(gx - x, gz - z) < half);
+
 const place: Place = { x: 0, z: 0, turn: 0 };
 
 export class Clearing {
@@ -43,6 +53,7 @@ export class Clearing {
     this.map.start(() => {
       this.oldTracks();
       this.oldRounds();
+      this.driveways();
       this.boots();
     });
   }
@@ -83,6 +94,7 @@ export class Clearing {
     map.stroke(ax, az, bx, bz, 0.5 * (BLADE[1] - BLADE[0]), 0.1, [1, 1, 1, 0], [0.62 * ago, 0, 0, Math.max(0, 1 - 3.2 * ago)]);
     if (!bank) return;
     const [cx, cz, dx, dz] = beside(a, b, BANK);
+    if (isGap(dx, dz)) return;
     map.stroke(cx, cz, dx, dz, 0.24, 0.3, [0, 0, 0, 0], [1, 0, 0.92 - 0.3 * ago, 0]);
   }
 
@@ -119,13 +131,24 @@ export class Clearing {
     }
   }
 
-  /** The paths of the parks, the paving round the tree, and ways from the pavements to where people go. */
+  /** People have shovelled their driveways, right through the bank, and driven in and out. */
+  private driveways(): void {
+    const { map } = this;
+    for (const [x, z, dx, dz, half] of MOUTHS) map.stroke(x, z, x + 6.4 * dx, z + 6.4 * dz, half + 0.2, 0.5, [0.6, 0, 1, 0]);
+    for (const { wide, along: [[ax, az], [bx, bz]] } of DRIVES) {
+      map.stroke(ax, az, bx, bz, 0.5 * wide - 0.15, 0.4, [0, 0, 0, 0], [0, 0.5, 0, 0]);
+      const turn = Math.atan2(bx - ax, bz - az);
+      for (const s of [-WHEEL, WHEEL]) map.stroke(...beside({ x: ax, z: az, turn }, { x: bx, z: bz, turn }, s), TYRE, 0.13, [0, 0, 0, 0], [0, 0.95, 0, 0]);
+    }
+  }
+
+  /** The paths of the parks, open places, and ways from the pavements to where people go. */
   private boots(): void {
     const { map } = this;
     for (const { wide, along } of PATHS) {
       for (let i = 1; i < along.length; i += 1) map.stroke(...along[i - 1]!, ...along[i]!, 0.5 * wide - 0.15, 0.5, [0, 0, 0, 0], [0, 0.9, 0, 0]);
     }
-    map.stroke(plaza.x, plaza.z, plaza.x, plaza.z, plaza.ring - 0.6, 0.8, [0, 0, 0, 0], [0, 0.95, 0, 0]);
+    for (const [x, z, r] of PLACES) if (r > 2) map.stroke(x, z, x, z, r - 1.5, 0.8, [0, 0, 0, 0], [0, 0.95, 0, 0]);
     // In town, people wear down the snow that is left between the pavement and the walls.
     for (const strip of STRIPS) {
       if (!['shops', 'downtown'].includes(strip.style)) continue;

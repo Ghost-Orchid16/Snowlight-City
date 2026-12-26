@@ -24,11 +24,16 @@ if (!existsSync(drafts)) {
 }
 /** family/model -> [x0, x1, z0, z1, height] */
 const sizes = new Map();
+/** What is too small to be seen from afar has a lightest version without a mesh. */
+const empty = new Set();
 for (const file of readdirSync(drafts).filter((name) => name.endsWith('.glb'))) {
   const glb = readFileSync(join(drafts, file));
   const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString());
   for (const node of json.nodes) {
-    if (node.mesh === undefined) continue;
+    if (node.mesh === undefined) {
+      empty.add(`${file.slice(0, -4)}/${node.name}`);
+      continue;
+    }
     const boxes = json.meshes[node.mesh].primitives.map(({ attributes }) => json.accessors[attributes.POSITION]);
     const least = (k) => Math.min(...boxes.map(({ min }) => min[k]));
     const most = (k) => Math.max(...boxes.map(({ max }) => max[k]));
@@ -40,7 +45,9 @@ const vite = await createServer({ root: ROOT, logLevel: 'error', appType: 'custo
 try {
   const L = await vite.ssrLoadModule('/src/world/layout.ts');
   const B = await vite.ssrLoadModule('/src/world/blocks.ts');
-  const { LOTS, CROWN, footprint } = await vite.ssrLoadModule('/src/world/lots.ts');
+  const { LOTS, CROWN, footprint, nameOf } = await vite.ssrLoadModule('/src/world/lots.ts');
+  const H = await vite.ssrLoadModule('/src/world/houses.ts');
+  const { OUTSIDE } = await vite.ssrLoadModule('/src/world/districts.ts');
   const { Cells } = await vite.ssrLoadModule('/src/world/cells.ts');
   const { turned, BLOCKS, CROSSINGS, ROAD } = L;
 
@@ -71,11 +78,11 @@ try {
   const streets = L.streetSpots();
   const blocks = B.blockSpots();
   const people = B.standingPeople();
-  const all = [...streets, ...blocks, ...L.PARKED_SPOTS, ...people];
+  const all = [...streets, ...blocks, ...B.KERB_CARS, ...people];
   for (const model of new Set(all.map((spot) => spot.model))) {
     if (!sizes.has(model)) problems.push(`${model}: there is no such model`);
     const [family, id] = model.split('/');
-    if (family !== 'water' && !sizes.has(`${family}_far/${id}_far`)) problems.push(`${model}: has no light version for afar`);
+    for (const light of family === 'water' ? [] : ['far', 'least']) if (!sizes.has(`${family}_${light}/${id}_${light}`) && !empty.has(`${family}_least/${id}_${light}`)) problems.push(`${model}: has no light version (${light})`);
   }
   if (problems.length) throw new Error('missing models');
 
@@ -85,23 +92,23 @@ try {
     if (!key) { problems.push(`${id}: a lot without a model`); continue; }
     const [x0, x1, z0, z1] = sizes.get(key);
     // Rows share their party walls, so eaves and cornices may reach into the neighbour's.
-    const share = /^(row|painted|shop|cafe|restaurant)_/.test(id) ? 0.78 : 0.02;
+    const share = /^(row|painted|shop|store|cafe|restaurant)_/.test(id) ? 0.78 : 0.02;
     const half = Math.max(-x0, x1);
     if (half > 0.5 * wide + share) problems.push(`${id}: is ${(2 * half).toFixed(2)} m wide, but its lot only ${wide}`);
-    const awning = /^(shop|restaurant)_/.test(id) ? 1.85 : 0.02; // awnings hang over the pavement
+    const awning = /^(shop|store|restaurant|skyline|trade)_/.test(id) ? 1.85 : 0.02; // awnings hang over the pavement
     if (z1 > front + awning) problems.push(`${id}: reaches ${z1.toFixed(2)} m to the front, but its lot only ${front}`);
     if (-z0 > back + 0.55) problems.push(`${id}: reaches ${(-z0).toFixed(2)} m to the back, but its lot only ${back}`);
   }
 
   // 2. Buildings stand on their own ground, inside their block.
-  const buildings = B.BUILDINGS.filter(({ model }) => !model.startsWith('street/'));
+  const buildings = H.BUILDINGS.filter(({ model }) => !model.startsWith('street/'));
   const prints = buildings.map((spot) => footprint(spot));
   const lots = new Cells(40, 1);
   const twins = new Map();
   let [nearest, likest] = [Infinity, Infinity];
   buildings.forEach((one, i) => {
     const [x0, x1, z0, z1] = prints[i];
-    const b = BLOCKS.find((block) => one.x > block.x0 && one.x < block.x1 && one.z > block.z0 && one.z < block.z1);
+    const b = [...BLOCKS, ...OUTSIDE].find((block) => one.x > block.x0 && one.x < block.x1 && one.z > block.z0 && one.z < block.z1);
     if (!b) problems.push(`${name(one)}: stands outside the blocks`);
     else if (x0 < b.x0 - 0.05 || x1 > b.x1 + 0.05 || z0 < b.z0 - 0.05 || z1 > b.z1 + 0.05) problems.push(`${name(one)}: sticks out of its block (${[x0 - b.x0, b.x1 - x1, z0 - b.z0, b.z1 - z1].map((v) => v.toFixed(2)).join(', ')} m to spare)`);
     const near = new Set([[x0, z0], [x1, z0], [x0, z1], [x1, z1], [one.x, one.z]].flatMap(([x, z]) => lots.at(x, z)));
@@ -122,7 +129,7 @@ try {
   });
 
   // 3. Everything small keeps clear of the others, of the walls and of the roads.
-  const flat = /pavement|avenue|string_lights|garland|snowflake_span|wall_|arch_|\/sign_|blade_/;
+  const flat = /pavement|avenue|string_lights|garland|snowflake_span|wall_|arch_|\/sign_|blade_|pier_/;
   const trees = /^trees\//;
   const small = [...streets, ...blocks, ...people].filter(({ model }) => !buildings.some((b) => b.model === model) && !flat.test(model));
   const round = (spot) => { // trees: only the trunk and the low branches count
@@ -134,7 +141,7 @@ try {
     const r = round(spot);
     return r ? [[-r, -r], [r, -r], [r, r], [-r, r]].map(([a, b]) => [spot.x + a, spot.z + b]) : corners(spot, 0.03);
   };
-  const cars = L.PARKED_SPOTS;
+  const cars = B.KERB_CARS;
   const shapes = [...small, ...cars].map((spot) => [spot, shapeOf(spot)]);
   const rectOf = (points) => [Math.min(...points.map(([x]) => x)), Math.max(...points.map(([x]) => x)), Math.min(...points.map(([, z]) => z)), Math.max(...points.map(([, z]) => z))];
   /** The streets from one crossing to the next, by their middle lines. */
@@ -163,8 +170,10 @@ try {
     }
     others.add(i, rect);
     for (const j of new Set(around.flatMap(([x, z]) => lots.at(x, z)))) {
-      // A snowman may stand in a front garden: only the house counts then, not its lot.
-      const [x0, x1, z0, z1] = /snowman/.test(one.model) && /house_/.test(buildings[j].model) ? footprint(buildings[j], 6.5) : prints[j];
+      // Snowmen and other fun may stand in a front garden: only the house and its porch count then, not its lot.
+      const house = nameOf(buildings[j]);
+      const porch = /farmhouse|bungalow|folk|cross/.test(house) ? 2.5 : 4.6;
+      const [x0, x1, z0, z1] = /snowman|yard|trees/.test(one.model) && house.startsWith('house_') ? footprint(buildings[j], LOTS[house][1] - porch) : prints[j];
       if (overlap(a, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]])) problems.push(`${name(one)} stands in ${name(buildings[j])}`);
     }
     // The road is for cars, and those park beside the lanes.
@@ -272,14 +281,14 @@ try {
   const kinds = (list, key) => new Set(list.map(key)).size;
   console.log(`${BLOCKS.length} blocks, ${CROSSINGS.length} crossings (${CROSSINGS.filter(({ kind }) => kind === 'lights').length} with traffic lights), ${(segments.reduce((sum, [ax, az, bx, bz]) => sum + bx - ax + bz - az, 0) / 1000).toFixed(1)} km of streets`);
   console.log(`${buildings.length} buildings: ${kinds(buildings, ({ model }) => model)} models in ${kinds(buildings, ({ model, paint = 0, flip }) => `${model} ${paint} ${flip}`)} looks; the nearest of the same model are ${nearest.toFixed(0)} m apart, of the same look ${likest.toFixed(0)} m`);
-  console.log(`${count2(/^trees/)} trees and shrubs, ${count2(/streetlight|festoon_post/)} lamps, ${L.PARKED_SPOTS.length} parked cars, ${people.length} people standing, ${streets.length} street pieces and things, ${all.length} in all`);
+  console.log(`${count2(/^trees/)} trees and shrubs, ${count2(/streetlight|festoon_post/)} lamps, ${count2(/^vehicles/)} parked cars, ${people.length} people standing, ${streets.length} street pieces and things, ${all.length} in all`);
   if (flag('--map')) {
     writeFileSync(flag('--map'), JSON.stringify({
       buildings: buildings.map((spot, i) => ({ id: spot.model, box: corners(spot), lot: prints[i], turn: spot.turn })),
       things: [...streets, ...blocks].filter(({ model }) => !buildings.some((b) => b.model === model)).map((spot) => ({ id: spot.model, x: spot.x, z: spot.z, r: round(spot), box: corners(spot), tall: sizes.get(spot.model)[4] })),
       cars: cars.map((spot) => ({ id: spot.model, box: corners(spot) })),
       people: people.map(({ model, x, z }) => ({ id: model, x, z })),
-      paths: B.PATHS, pond: (await vite.ssrLoadModule('/src/world/park.ts')).POND_OUTLINE, blocks: BLOCKS,
+      paths: B.PATHS, drives: B.DRIVES, pond: (await vite.ssrLoadModule('/src/world/park.ts')).POND_OUTLINE, blocks: BLOCKS,
     }));
   }
 } catch (error) {
@@ -288,6 +297,6 @@ try {
   await vite.close();
 }
 
-for (const problem of problems.slice(0, 80)) console.error(`  ! ${problem}`);
+for (const problem of problems.slice(0, process.argv.includes("--all") ? Infinity : 80)) console.error(`  ! ${problem}`);
 console.log(problems.length ? `check:city: FAILED (${problems.length} problems)` : 'check:city: OK');
 process.exit(problems.length ? 1 : 0);

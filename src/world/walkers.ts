@@ -7,7 +7,8 @@
  * corner they choose where to go next, sooner to where there is something to see. They ask the traffic
  * (traffic.ts) before they step on to the road, and cars wait for whoever is on it.
  */
-import { PATHS, plaza, toStreet } from './blocks';
+import { PATHS, plaza } from './blocks';
+import { toStreet } from './houses';
 import type { Way4 } from './lanes';
 import { chance, CROSSINGS, PAVED, ROAD, ROAD_LEVEL, STREETS_X, STREETS_Z, STRIPS, type Crossing, type Style } from './layout';
 import { signalAt, type Traffic } from './traffic';

@@ -7,9 +7,10 @@
  * that stands on snow asks it how high to stand. Models bring their own ground only on streets and quays.
  */
 import { Matrix4, Mesh, type Material, type Vector4Tuple } from 'three';
-import { BUILDINGS, STREETS, toHouse, toPath, toStreet } from './blocks';
+import { toPath } from './blocks';
 import { Cells, type Rect } from './cells';
-import { BLOCKS, blockAt, chance, EDGE, RIVER_ROW, STREETS_X, STREETS_Z, type Block, type Spot } from './layout';
+import { BUILDINGS, toHouse, toStreet } from './houses';
+import { BLOCKS, blockAt, chance, EDGE, RIVER_ROW, SANTA_HILL, STREETS, STREETS_X, STREETS_Z, type Block, type Spot } from './layout';
 import { footprint, outside } from './lots';
 import { POND_OUTLINE, SLEDGE_HILL } from './park';
 import { bankHeight, even, layLand, lump, Shore, type Pond, type River } from './shore';
@@ -73,9 +74,6 @@ const shore = new Shore({ rivers: [RIVER], ponds: [POND, LAKE] });
 /** Below 0 in the water. */
 const farFromWater = distances((x, z) => -shore.out(x, z));
 
-/** Santa's hill, north of the town: x, z of its top, how high, how wide that is, and where its foot is. */
-export const SANTA_HILL = [40, -612, 27, 44, 128] as const;
-
 /** Is there the river between its quays, and no ground of ours? */
 const inQuays = (x: number, z: number): boolean => x > WEST && x < EAST && z > QUAY - COPING && z < (x > FAR_QUAY_WEST ? FAR_QUAY + COPING : 0.5 * (QUAY + FAR_QUAY));
 const before = (lines: readonly number[], at: number): number => {
@@ -127,6 +125,8 @@ export class Land {
     const rise = high * smooth((water - 20) / 110) * smooth((far - 34) / 190) * (0.75 + 0.45 * lump(x / 88, z / 88, 7));
     const rim = smooth(Math.min(x - RIM[0], RIM[2] - x, z - RIM[1], RIM[3] - z) / 150); // it ends flat, a little under the wide plain that goes on into the haze
     let level = (0.012 + (field + 0.12) * smooth(Math.min(toStreet(x, z), toHouse(x, z)) / 3.4) + rise + 0.05 * rise * lump(x / 17, z / 17, 10)) * rim + PLAIN * (1 - rim);
+    const path = toPath(x, z);
+    if (path < 1.1) level *= 0.3 + 0.7 * smooth(path / 1.1);
     const [hx, hz, top, flat, foot] = SANTA_HILL;
     const hill = Math.hypot(x - hx, z - hz);
     if (hill < foot) level += (top + 0.35 * lump(x / 11, z / 11, 13) - level) * smooth((foot - hill) / (foot - flat));

@@ -12,11 +12,11 @@ import { CAMERA } from '../config/game';
 import type { Assets, LoadedModel } from '../core/assets';
 import { waterInView } from '../core/mirror';
 import { makeBanks } from './banks';
-import { blockSpots, standingPeople } from './blocks';
+import { blockSpots, KERB_CARS, standingPeople } from './blocks';
 import { Chunks } from './chunks';
 import { Floes, type LanePlan } from './floes';
 import { FAR_QUAY_WEST, Land, layCountry, QUAYS, RIM, RIVER, TOWN, WATER_FIELD, woods } from './land';
-import { chance, EDGE, PARKED_SPOTS, ROAD_LEVEL, START, STREETS_X, streetSpots, type Spot } from './layout';
+import { chance, EDGE, ROAD_LEVEL, START, STREETS_X, streetSpots, type Spot } from './layout';
 import { PARKED } from './paints';
 import { WATER_LEVEL, type Shore } from './shore';
 import { makeSmoke } from './smoke';
@@ -75,7 +75,7 @@ const REACH: readonly (readonly [RegExp, Kind['reach']])[] = [
   [/^people\//, [54, 190, 900]],
   [/^vehicles\//, [92, 250, Infinity]],
   [/^street\/(avenue|pavement|streetlight|traffic|arch|string|festoon)/, [104, 260, Infinity]],
-  [/^(street|water)\//, [104, 260, 560]],
+  [/^(street|water|park|yard|lake)\//, [104, 260, 560]],
   [/./, [104, 300, Infinity]],
 ];
 
@@ -110,7 +110,7 @@ function riverside(shore: Shore): Spot[] {
 /** The quay walls along the promenades, with their railings; none where a bridge begins. */
 function quays(): Spot[] {
   const out: Spot[] = [];
-  const isBridge = (x: number): boolean => [3, 6, 8, 10].some((i) => Math.abs(x - STREETS_X[i]!) < EDGE);
+  const isBridge = (x: number): boolean => BRIDGES.some((bridge) => Math.abs(x - bridge.x) < EDGE);
   for (const [z, from, turn, inn] of [[QUAYS[0], TOWN[0], 0, -0.22], [QUAYS[1], FAR_QUAY_WEST, 180, 0.22]] as const) {
     const count = Math.round((TOWN[2] - from) / 4);
     for (let i = 0; i < count; i += 1) {
@@ -121,6 +121,9 @@ function quays(): Spot[] {
   }
   return out;
 }
+
+/** The bridges, each over its own part of the river: the towers and cables of the longest are seen from downtown. */
+const BRIDGES: readonly Spot[] = ([[3, 'truss'], [6, 'stone'], [8, 'cables'], [10, 'truss']] as const).map(([line, id]) => ({ model: `bridges/bridge_${id}`, x: STREETS_X[line]!, z: 0.5 * (QUAYS[0] + QUAYS[1]), turn: 0, y: 0 }));
 
 /** One thing that has a place of its own. */
 export interface Standing extends Copy, Placed {}
@@ -144,7 +147,7 @@ export interface City {
   mirrorLevel(camera: PerspectiveCamera): number | null;
 }
 
-const FAMILIES = ['rowhouses', 'houses', 'shops', 'civic', 'towers', 'apartments', 'street', 'trees', 'vehicles', 'people'] as const;
+const FAMILIES = ['rowhouses', 'houses', 'shops', 'stores', 'civic', 'landmarks', 'towers', 'skyline', 'apartments', 'flats', 'lofts', 'bridges', 'street', 'park', 'yard', 'lake', 'trees', 'vehicles', 'people'] as const;
 
 export async function makeCity(renderer: WebGLRenderer, assets: Assets, dress: (root: Object3D) => void, sources: Record<string, LoadedModel['source']>): Promise<City> {
   const files = [...FAMILIES.flatMap((family) => [family, `${family}_far`, `${family}_least`]), 'water'];
@@ -181,7 +184,7 @@ export async function makeCity(renderer: WebGLRenderer, assets: Assets, dress: (
   const isSignal = ({ model }: Spot): boolean => model === 'street/traffic_light';
   const signals = streets.filter(isSignal).map(put);
   const standing = standingPeople().map(put);
-  const placed = [...streets.filter((spot) => !isSignal(spot)), ...PARKED_SPOTS, ...blockSpots(), ...quays(), ...riverside(shore), ...woods()].map(put);
+  const placed = [...streets.filter((spot) => !isSignal(spot)), ...KERB_CARS, ...blockSpots(), ...BRIDGES, ...quays(), ...riverside(shore), ...woods()].map(put);
 
   const things = new Stock('Things', placed);
   dress(things.shelve([1, 2], fromAfar));

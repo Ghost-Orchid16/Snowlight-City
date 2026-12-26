@@ -6,6 +6,7 @@
  * the right. Nothing here is left to chance: "random" choices come from numbers that belong to the place, so
  * the city is the same on every machine. `npm run check:city` looks for things that stand in each other's way.
  */
+import type { Rect } from './cells';
 
 /**
  * The plan of the city from above, north at the top. `---` and `|` are streets, `+` is where they meet, and two
@@ -35,7 +36,7 @@ const PLAN = [
   '+---+---+---+---+---+---+---+---+---+---+---+---+', // River
   ' ~~  ~~  ~~ |~~  ~~  ~~ |~~  ~~ |~~  ~~ |~~  ~~  ',
   '            +---+---+---+---+---+---+---+---+---+', // Harbor
-  ' LK  LK  LK |ho |lo |lo |sh |lo |lo |ro |pa |ho |',
+  ' LK  LK  LK |ho |lo |lo |mk |lo |lo |ro |pa |ho |',
   '            +---+---+---+---+---+---+---+---+---+', // Orchard
   ' LK  LK  LK |ho |ho  ho |ro |ho  ho |ho |ho |    ',
   '            +---+---+---+---+---+---+---+---+    ', // Meadow
@@ -69,6 +70,8 @@ const cell = (c: number, r: number): string => PLAN[2 * r + 1]?.slice(4 * c + 1,
 
 /** The row of the plan that is the river. */
 export const RIVER_ROW = 9;
+/** Santa's hill, north of the town: x, z of its top, how high, how wide that is, and where its foot is. */
+export const SANTA_HILL = [40, -612, 27, 44, 128] as const;
 
 export interface Block {
   /** Two letters: see the plan. */
@@ -137,7 +140,7 @@ export function turned(x: number, z: number, turn: number): [number, number] {
 }
 
 /** Something placed relative to a point that is itself turned: `turn` degrees about (x, z). */
-function near(x: number, z: number, turn: number, model: string, dx: number, dz: number, own = 0, more: Partial<Spot> = {}): Spot {
+export function near(x: number, z: number, turn: number, model: string, dx: number, dz: number, own = 0, more: Partial<Spot> = {}): Spot {
   const [ox, oz] = turned(dx, dz, turn);
   return { model, x: x + ox, z: z + oz, turn: turn + own, ...more };
 }
@@ -176,6 +179,11 @@ export const CROSSINGS: readonly Crossing[] = STREETS_Z.flatMap((z, j) =>
 );
 const known = new Map(CROSSINGS.map((at) => [`${at.i},${at.j}`, at]));
 export const crossing = (i: number, j: number): Crossing => known.get(`${i},${j}`)!;
+/** The ground that every street takes, from the middle of one crossing to the next, pavements and corners included. */
+export const STREETS: readonly Rect[] = CROSSINGS.flatMap(({ i, j, x, z, arms }): Rect[] => [
+  ...(arms.includes(0) ? [[x - EDGE, crossing(i + 1, j).x + EDGE, z - EDGE, z + EDGE] as const] : []),
+  ...(arms.includes(270) ? [[x - EDGE, x + EDGE, z - EDGE, crossing(i, j + 1).z + EDGE] as const] : []),
+]);
 
 /** Traffic lights stand this far from the middle of the crossing. */
 const POLE = 6.95;
@@ -250,6 +258,7 @@ export const KINDS: Record<string, Style | readonly [Style, Style, Style, Style]
   pa: 'rows', // painted wooden townhouses
   fl: 'rows', // blocks of flats
   sh: 'shops',
+  mk: 'shops', // the market hall
   th: 'shops', // theatres and restaurants
   lo: 'rows', // old brick warehouses by the river, where people live now
   of: 'downtown', // offices and other towers
@@ -284,7 +293,7 @@ function strip(x: number, z: number, turn: Strip['turn'], long: number, c: numbe
   const block = blockAt(c, r);
   const own = block ? KINDS[block.kind]! : r === RIVER_ROW || cell(c, r) === 'LK' ? 'river' : 'country';
   const style = typeof own === 'string' ? own : own[([0, 90, 180, -90] as const).indexOf(turn)]!;
-  const plain = block !== null && block.kind === block.kind.toLowerCase() && !['sc', 'ch', 'gr', 'pl', 'ci'].includes(block.kind);
+  const plain = block !== null && block.kind === block.kind.toLowerCase() && !['sc', 'ch', 'gr', 'pl', 'ci', 'mk'].includes(block.kind);
   return { x, z, turn, long, block, style: bridge ? 'bridge' : plain && isShopping(x, z) ? 'shops' : style };
 }
 
@@ -380,12 +389,12 @@ const FURNITURE: Record<Style, (strip: Strip) => Item[]> = {
     ...lamps('streetlight_twin', 4), ['street/bench', 0.2, 3.0, 180], ['street/bench', 0.3, 3.0, 180], ['street/bench', 0.7, 3.0, 180], ['street/bench', 0.8, 3.0, 180], ['street/trash_can', 0.25, 3.05],
     ['trees/tree_street_lights', 0.25, 0.8, 20], ['trees/tree_street', 0.5, 0.8, 200], ['trees/tree_street_lights', 0.75, 0.8, 100],
   ],
-  bridge: () => lamps('streetlight_twin', 4),
+  bridge: () => [], // they have their own lamps
   country: ({ long }) => lamps('streetlight_classic', long > 50 ? 3 : 2),
 };
 
 /** On which strips the cars park, and which ones. Everybody has their own way home. */
-const PARKED_CARS = ['car_sedan_red', 'car_wagon_blue', 'car_sedan_cream', 'car_pickup_teal', 'car_sedan_blue', 'car_wagon_red', 'car_sedan_silver', 'car_van_green', 'car_sedan_teal', 'car_pickup_red', 'car_wagon_tree', 'car_van_red'] as const;
+export const PARKED_CARS = ['car_sedan_red', 'car_wagon_blue', 'car_sedan_cream', 'car_pickup_teal', 'car_sedan_blue', 'car_wagon_red', 'car_sedan_silver', 'car_van_green', 'car_sedan_teal', 'car_pickup_red', 'car_wagon_tree', 'car_van_red'] as const;
 const SPACE = 6.3; // metres that a parked car needs
 const FREE = 6.6; // and how far it keeps from the corner
 
@@ -423,11 +432,12 @@ const ARCHES: readonly Spot[] = [
   ...[-12.5, 0, 12.5].map((z) => ({ model: 'street/arch_snowflakes', x: START[0], z, turn: 0, y: 0 })), // by the Town Square
 ];
 
+/** Lamps, trees, benches and bins along the kerbs. One gives way where the post of an arch stands. */
+export const KERB_THINGS: readonly Spot[] = STRIPS.flatMap((strip) => FURNITURE[strip.style](strip).map(([model, at, inn, own = 0]) => onStrip(strip, model, at * strip.long, inn, own, { y: 0 })))
+  .filter(({ x, z }) => ARCHES.every((arch) => [-6.75, 6.75].every((s) => Math.hypot(x - arch.x - turned(s, 0, arch.turn)[0], z - arch.z - turned(s, 0, arch.turn)[1]) > 1.3)));
+
 /** Everything along the streets, but not the parked cars. */
 export function streetSpots(): Spot[] {
-  const things = STRIPS.flatMap((strip) => FURNITURE[strip.style](strip).map(([model, at, inn, own = 0]) => onStrip(strip, model, at * strip.long, inn, own, { y: 0 })));
-  // A lamp or a tree gives way to the post of an arch.
-  const clear = things.filter(({ x, z }) => ARCHES.every((arch) => [-6.75, 6.75].every((s) => Math.hypot(x - arch.x - turned(s, 0, arch.turn)[0], z - arch.z - turned(s, 0, arch.turn)[1]) > 1.3)));
   const pieces = [...CROSSINGS.flatMap(crossingPieces), ...roadPieces(), ...STRIPS.flatMap(pavementPieces)];
-  return [...pieces.map((spot) => ({ ...spot, y: 0 })), ...clear, ...ARCHES];
+  return [...pieces.map((spot) => ({ ...spot, y: 0 })), ...KERB_THINGS, ...ARCHES];
 }
