@@ -424,12 +424,23 @@ export class Walkers {
     this.take(walker);
   }
 
+  /** Is somebody further on the same way, or on the one that comes next? Two can never both be in front of each other. */
+  private leads(other: Walker, walker: Walker): boolean {
+    const one = other.beside ?? other;
+    if (one.edge === walker.edge && one.onward === walker.onward) {
+      if (one.step !== walker.step) return one.step > walker.step;
+      const [x, z] = path(walker, walker.step);
+      return Math.hypot(one.x - x, one.z - z) < Math.hypot(walker.x - x, walker.z - z);
+    }
+    return one.edge === walker.next && (one.onward ? one.edge.a : one.edge.b) === (walker.onward ? walker.edge.b : walker.edge.a);
+  }
+
   /** How fast one can go behind whoever walks in front. */
   private room(walker: Walker): number {
     let most = Infinity;
     const [s, c] = [Math.sin(walker.turn), Math.cos(walker.turn)];
     for (const other of this.near(walker)) {
-      if (other === walker || other.beside === walker) continue;
+      if (!this.leads(other, walker)) continue;
       const [dx, dz] = [other.x - walker.x, other.z - walker.z];
       const along = dx * s + dz * c;
       if (along <= 0 || along > 1.5 || Math.abs(dz * s - dx * c) > 0.42) continue;

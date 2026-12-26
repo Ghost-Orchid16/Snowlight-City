@@ -6,7 +6,8 @@
  *   nearer and the slower that one is). At a crossing it waits at the line until it is let in.
  * - A crossing lets a car in when its light is green, when nobody is in there whom it would touch, when there
  *   is room for it behind the crossing, and when nobody walks on a crosswalk in its way. Who turns left waits
- *   for those who come towards them. Without lights, who comes from the lesser street waits for the other one.
+ *   for those who come towards them. Without lights, who comes from the lesser street waits for the other one,
+ *   and everybody for the people who want to walk over.
  * - The lights follow from the time alone.
  */
 import { chance, CROSSINGS, START, STREETS_X, STREETS_Z, type Crossing } from './layout';
@@ -241,9 +242,15 @@ export class Traffic {
     for (const other of this.queue(beyond)) if (other.along - other.back < room) room = other.along - other.back + (other.speed > 3 ? 6 : 0);
     for (const other of junction.inside) if (other !== car && (other.way === way || (other.way.kind === 'lane' && other.next === way))) room -= other.front + other.back + GAP;
     if (room < STOP - OUT + car.front + car.back + 0.6) return false;
+    // A plough swings out in a bend to the right: no other one may stand, or be about to, at the line of that street.
+    if (car.round && way.leaves === (way.heading + 3) % 4) {
+      const lane = junction.into.find(({ heading }) => heading === opposite(way.leaves))!;
+      if (this.queue(lane).some((other) => other.round && lane.long - other.along < 35)) return false;
+    }
     // People on the crosswalks: the one that it drives over first, and the one behind the crossing.
     const arm = opposite(way.heading);
     if (junction.people[arm]![0]! > 0 || junction.people[way.leaves]![1]! > 0) return false;
+    if (at.kind === 'stop' && junction.waiting[arm]! + junction.waiting[way.leaves]! > 0) return false;
     // Who has to give way to whom?
     const minor = at.minor.includes((90 * arm) as 0);
     if (minor && car.stood < 1.1) return false;
@@ -285,6 +292,11 @@ export class Traffic {
           const line = way.long + OUT - STOP - car.along - car.front;
           const first = this.queue(way).every((other) => other.along <= car.along);
           car.stood = line < 1.2 && car.speed < 0.25 ? car.stood + dt : 0;
+          // Whoever has stood there for a whole round of the lights finds that street full, and tries another one.
+          if (car.stood > 2 * PHASE && !car.round) {
+            car.next = this.choose(way);
+            car.stood = PHASE;
+          }
           if (first && line < (car.speed * car.speed) / (2 * 1.6) + 5 && this.admits(car, junction)) {
             car.let_in = true;
             junction.inside.add(car);
