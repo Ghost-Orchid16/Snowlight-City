@@ -342,7 +342,7 @@ export function layLand(xs: readonly number[], zs: readonly number[], e: readonl
       ...Array.from({ length: nz }, (_, j) => [(nx + 1) * (j + 1) + nx, (nx + 1) * j + nx]), // east
     ] as [number, number][];
     for (const [a, b] of rim) {
-      if (!known[a] || !known[b]) continue;
+      if (!known[a] || !known[b] || Math.max(y(a), y(b)) < WATER_LEVEL - 0.1) continue;
       const n = positions.length / 3;
       for (const top of [a, b]) {
         positions.push(positions[3 * top]!, y(top) - skirt, positions[3 * top + 2]!);

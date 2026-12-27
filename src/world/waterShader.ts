@@ -103,7 +103,8 @@ vec2 surfClimb = vec2( 0.0 );
   float wild = pond ? clamp( 2.5 - 2.5 * shore.a, 0.0, 1.0 ) : 0.0; // nobody skates here
   shore.rg *= waterRuns;
   float far = shore.b;
-  float shut = pond ? 0.0 : smoothstep( 470.0, 690.0, abs( at.x ) ); // far from the town the river is frozen over, and then under snow
+  // Far from the town the river is frozen over, and then under snow. It closes in bays and pools, not all across at once.
+  float shut = pond ? 0.0 : smoothstep( 515.0, 700.0, abs( at.x ) + 100.0 * ( 0.7 * surfNoise( at / vec2( 34.0, 15.0 ) ) + 0.3 * surfNoise( at / 8.0 ) - 0.5 ) );
   float shelf = 1.2; // metres of ice along its banks: some more of it where it is wide
   #if CITY > 0
     shelf = 5.0 + 9.0 * ( surfNoise( vec2( at.x / 23.0, 3.7 * step( 136.4, at.y ) ) ) - 0.4 ) + 60.0 * shut;

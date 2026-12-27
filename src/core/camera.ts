@@ -15,7 +15,9 @@ import type { Input } from './input';
 
 /** Metres from the target: near enough to see faces, and far enough to see the whole town. */
 const NEAREST = 26;
-const FARTHEST = 1750;
+const FARTHEST = 2000;
+/** Metres by which it then aims nearer than the middle of the town: what is near looks larger, and all of it has to fit. */
+const LEAN = 80;
 /** Degrees that it looks down at these two distances. At its usual distance: CAMERA.pitchDeg. */
 const FLATTEST = 50;
 const STEEPEST = 60;
@@ -118,9 +120,10 @@ export class CameraRig {
       back += before[1] - after[1];
     }
     const free = Math.min(1, (FARTHEST - Math.exp(goal.zoom)) / (FARTHEST - CAMERA.defaultDistance)) / 2;
+    const lean = LEAN * (1 - 2 * free);
     const within = (at: number, low: number, high: number): number => MathUtils.clamp(at, (low + high) / 2 - free * (high - low), (low + high) / 2 + free * (high - low));
-    goal.x = within(goal.x + aside * Math.cos(yaw) + back * Math.sin(yaw), x0, x1);
-    goal.z = within(goal.z - aside * Math.sin(yaw) + back * Math.cos(yaw), z0, z1);
+    goal.x = within(goal.x + aside * Math.cos(yaw) + back * Math.sin(yaw), x0 + lean * Math.sin(yaw), x1 + lean * Math.sin(yaw));
+    goal.z = within(goal.z - aside * Math.sin(yaw) + back * Math.cos(yaw), z0 + lean * Math.cos(yaw), z1 + lean * Math.cos(yaw));
 
     const nearer = 1 - Math.exp(-FOLLOW * dt);
     for (const key of ['x', 'z', 'zoom', 'yaw'] as const) now[key] += (goal[key] - now[key]) * nearer;

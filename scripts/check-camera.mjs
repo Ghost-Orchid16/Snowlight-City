@@ -67,7 +67,13 @@ try {
 
   await hold(['-'], 6);
   const far = await seen();
-  expect('- goes out to the whole town, seen from its middle', near(far.distance, 1750, 1) && near(far.x, (x0 + x1) / 2, 1) && near(far.z, (z0 + z1) / 2, 1) && near(far.pitch, 60, 0.1), JSON.stringify(far));
+  expect('- goes out over the middle of the town', near(far.distance, 2000, 1) && near(far.x, (x0 + x1) / 2, 80) && near(far.z, (z0 + z1) / 2, 80) && near(far.pitch, 60, 0.1), JSON.stringify(far));
+  const hidden = [];
+  for (let side = 0; side < 4; side += 1) {
+    hidden.push(await page.evaluate(() => window.corners.map(({ x, z }) => window.onScreen(x, z)).filter(([x, y]) => x < 0 || x > innerWidth || y < 0 || y > innerHeight).length));
+    await hold(['q'], 0.1);
+  }
+  expect('and has all of the town in the picture, from every side', hidden.every((count) => count === 0), `${hidden.join(', ')} corners of blocks outside`);
   await hold(['='], 8);
   const close = await seen();
   expect('+ goes in to the street', near(close.distance, 26, 0.1) && near(close.pitch, 50, 0.1), JSON.stringify(close));
