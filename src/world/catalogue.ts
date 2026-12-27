@@ -13,7 +13,7 @@ import { Box3, Group, MathUtils, PerspectiveCamera, Vector3, type Object3D } fro
 export const PAGE_SIZE = 6;
 const GAP = 2.4;
 /** Building families in the overview, front row first. */
-export const OVERVIEW_ROWS = ['houses', 'rowhouses', 'shops', 'civic', 'apartments', 'towers'];
+export const OVERVIEW_ROWS = ['houses', 'rowhouses', 'shops', 'stores', 'civic', 'landmarks', 'lofts', 'flats', 'apartments', 'towers', 'skyline'];
 const ROW_GAP = 7;
 
 export interface CatalogueView {

@@ -258,9 +258,10 @@ def loft(spec, palette):
         text = spec["sign"] if side == "front" else spec["sign"].split()[0]
         size = min(0.62, 7.0 * (main.span(side)[1] - main.span(side)[0] - 3.0) / (6 * len(text)))
         half = letters.text_width(text, size) / 2.0 + 0.35
+        mid = door if side == "front" and floors == 2 else 0.0  # so low that the iron roof would hide it: over the door
         with B.facade(main, side):
-            k.put(cube((-half, -0.22, levels[-1] - 0.42), (half, 0.0, levels[-1] + 0.36), 0.015, ("+y",)), leaf)
-            k.puts(letters.text_pieces(text, 0.0, levels[-1] - 0.34 + 0.5 * (0.62 - size), size, depth=0.03, y_face=-0.22), "paint_white")
+            k.put(cube((mid - half, -0.22, levels[-1] - 0.42), (mid + half, 0.0, levels[-1] + 0.36), 0.015, ("+y",)), leaf)
+            k.puts(letters.text_pieces(text, mid, levels[-1] - 0.34 + 0.5 * (0.62 - size), size, depth=0.03, y_face=-0.22), "paint_white")
     blocks = []
     if saw:  # a row of north lights, as on factories
         teeth = spec.get("teeth", 4)

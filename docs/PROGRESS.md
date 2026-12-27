@@ -23,7 +23,7 @@ The user did not approve the first round: "its still too small i want its to 10x
 - **The plan is a drawing in text** at the top of `src/world/layout.ts`: every pair of letters is a block, every line a street. Changing a letter changes the city.
 - **Every district of SPEC 6 is there:** Town Square, the park (six blocks), Bakery Street, Downtown with a plaza and its rink under the tallest towers, Riverside with four bridges, promenades, old brick lofts and a market hall, the Frozen Lake, Santa's snowy hill, and between them streets of wooden houses, brownstones and flats, with city hall, a playhouse, a school, two churches and small greens.
 - **The heart is still made by hand** (`heart.ts`, `park.ts`, `landmarks.ts`). The other blocks are laid out by rules (`districts.ts`, `yards.ts`): houses along every side, and behind them gardens with fences, driveways with the family's car, sheds, climbing frames, lit firs, courts under strings of bulbs.
-- **No copies side by side:** a building comes in up to six colour schemes and swapped left to right (`paints.ts`), and the same curtains never hang in two of them. The same look is never nearer than 16 m.
+- **No copies side by side:** a building comes in up to six colour schemes, swapped left to right (`paints.ts`), and with other curtains. Two houses of the same look are never nearer than 16 m to each other.
 - **New models, all from the kit:** 104 more, 265 in all. 34 of them are buildings: eight towers with a top of their own, blocks of flats, brick lofts, shops, city hall, school, chapel, playhouse, market hall. Then bridges, the bandstand, a carousel, a frozen fountain, a playground, cabins and boats at the lake, a rink.
 - **Skaters** (`skaters.ts`) on the lake, the pond and the rink.
 - **Round the town** fir woods come up to the last gardens, and the river freezes over far out.
@@ -31,7 +31,7 @@ The user did not approve the first round: "its still too small i want its to 10x
 ### Drawing that scales (done)
 
 - **What is far away costs next to nothing.** `stock.ts` draws all copies of a material in one call, and only those in view. Every model has three steps of lightness (as it is, light, lightest), and small things are left out where nobody could see them.
-- **Result:** 46 to 79 draw calls (limit: 300). On Medium 1.0 to 1.6 million triangles in the usual views, 2.6 million for the whole town at once.
+- **Result:** 45 to 83 draw calls (limit: 300). Through the game's camera, Medium draws 0.6 to 1.8 million triangles, and 2.6 million for the whole town at once.
 - **The download shrank although there is ten times more:** 12.6 MB (limit: 15), because the build packs the models with gzip and the loader unpacks them.
 
 ### Getting about (done)
@@ -48,19 +48,25 @@ The user did not approve the first round: "its still too small i want its to 10x
 - **Holes in new models:** the stripes of the carousel faced inwards, the frozen fountain had no ice, the fishing hut a slit under its roof, and letters hung in the air beside the playhouse. `check:gaps` now looks at the lightest models too.
 - **The lake** had a hole in its middle, and its ice repeated one pattern.
 - **Garden fences** let the moonlight through at their joints.
+- **The market's glass roof** showed a tiled floor in every pane and looked like a chessboard. It glows like a lantern now.
 - **`check:camera`** depended on how busy the computer was. It does not any more.
 
 ### Check results (27 Dec, cloud)
 
-CHECKS
+- **`npm run typecheck` and `npm run build`:** no errors. The whole game is 12.61 MB in 72 files (limit: 15 MB).
+- **`npm run verify-models`:** 1,124 passed, 0 failed, 90 warnings (window panes whose UVs span their texel, on purpose).
+- **`npm run check:blender`:** 67 kit tests in 7 files passed. **`check:gaps`:** 698 models from up to 24 sides, no see-through holes. **`check:masks`** and **`check:textures`:** no problems. **`check:water`:** no floe touches anything.
+- **`npm run check:city`:** 1,338 buildings and 23,359 things, none in another's way. In half an hour of full traffic (420 cars and ploughs, 771 people) nobody is run over, no car drives into another, and the longest waits are 136 s for a car and 74 s for a person.
+- **`npm run check:camera`:** 15 checks passed.
+- **`npm run shoot -- --prod`, 22 views:** on High at 1920x1080 and on Medium at 1366x768, all looked at. No errors or warnings in the console. Eight more places at random, seen through the game's camera, too.
 
 ### Not verified, and honest notes
 
-- **FPS is the big open question,** as this machine has no graphics card. The picture near by costs about as much as in the first round, the view over the whole town more. If the laptop is too slow there, the moon's shadow can be drawn less often from far away.
-- **How long the first start takes on the laptop** is not known either: the graphics driver has to prepare about 37 shaders, and does it only once.
+- **FPS is the big open question,** as this machine has no graphics card. Near the ground it draws 0.6 to 1.8 million triangles, over the whole town 2.6 million. If the laptop is too slow there, the moon's shadow can be drawn less often from far away.
+- **How long the first start takes on the laptop** is not known either: the graphics driver has to prepare about 40 shaders. It keeps them, so later starts are faster.
 - **Shimmer and smoothness in motion** can only be judged on the laptop, too.
 - **The country beyond the town** is plain snow between the woods.
-- **Small flaws, seen only very close up:** a thin dark line behind the parapet of a flat roof, and a canopy that hides the first letter of one factory's name.
+- **A small flaw, seen only very close up:** a thin dark line behind the parapet of a flat roof.
 
 ### Simplifications (each to be restored or decided)
 
