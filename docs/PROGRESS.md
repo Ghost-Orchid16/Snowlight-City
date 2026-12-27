@@ -2,9 +2,73 @@
 
 Updated at the end of every work session. Newest entries first.
 
-## Status: 25 Dec 2026, Phase 1, second round: ten times bigger (being built)
+## Status: 27 Dec 2026, Phase 1, second round: ten times bigger (waiting for the user's approval)
 
-The user did not approve the first round: "its still too small i want its to 10x the size it has now … without any compromisation in the content and code". It is being built as about 120 blocks instead of 12 (see "Not approved on 25 Dec 2026" in `docs/PLAN.md`). What stands below is the first round.
+The user did not approve the first round: "its still too small i want its to 10x the size it has now … without any compromisation in the content and code so make it". **Next:** nothing before the user's approval. Then Phase 2.
+
+### Ten times the city (done)
+
+| | First round | Now |
+| --- | --- | --- |
+| Size | 320 by 209 m | 902 by 778 m (10.5 times the area) |
+| Blocks | 12 | 120 cells of the plan: 102 blocks, some of them two or six cells large |
+| Streets | 2.3 km | 17.9 km, 152 crossings, 42 of them with traffic lights |
+| Buildings | 140 | 1,338, from 84 models in 506 looks |
+| Trees and shrubs | 200 | 7,718 |
+| Street lamps | 227 | 1,856 |
+| Parked cars | 76 | 854 |
+| Driving (High) | 47 cars, 3 ploughs | 395 cars, 25 ploughs |
+| People (High) | 120 | 1,000: 771 walk, 185 stand about, 44 skate |
+
+- **The plan is a drawing in text** at the top of `src/world/layout.ts`: every pair of letters is a block, every line a street. Changing a letter changes the city.
+- **Every district of SPEC 6 is there:** Town Square, the park (six blocks), Bakery Street, Downtown with a plaza and its rink under the tallest towers, Riverside with four bridges, promenades, old brick lofts and a market hall, the Frozen Lake, Santa's snowy hill, and between them streets of wooden houses, brownstones and flats, with city hall, a playhouse, a school, two churches and small greens.
+- **The heart is still made by hand** (`heart.ts`, `park.ts`, `landmarks.ts`). The other blocks are laid out by rules (`districts.ts`, `yards.ts`): houses along every side, and behind them gardens with fences, driveways with the family's car, sheds, climbing frames, lit firs, courts under strings of bulbs.
+- **No copies side by side:** a building comes in up to six colour schemes and swapped left to right (`paints.ts`), and the same curtains never hang in two of them. The same look is never nearer than 16 m.
+- **New models, all from the kit:** 104 more, 265 in all. 34 of them are buildings: eight towers with a top of their own, blocks of flats, brick lofts, shops, city hall, school, chapel, playhouse, market hall. Then bridges, the bandstand, a carousel, a frozen fountain, a playground, cabins and boats at the lake, a rink.
+- **Skaters** (`skaters.ts`) on the lake, the pond and the rink.
+- **Round the town** fir woods come up to the last gardens, and the river freezes over far out.
+
+### Drawing that scales (done)
+
+- **What is far away costs next to nothing.** `stock.ts` draws all copies of a material in one call, and only those in view. Every model has three steps of lightness (as it is, light, lightest), and small things are left out where nobody could see them.
+- **Result:** 46 to 79 draw calls (limit: 300). On Medium 1.0 to 1.6 million triangles in the usual views, 2.6 million for the whole town at once.
+- **The download shrank although there is ten times more:** 12.6 MB (limit: 15), because the build packs the models with gzip and the loader unpacks them.
+
+### Getting about (done)
+
+- **Zoom out to the whole town** (1,750 m). The wheel zooms to what the pointer is on, so one can go straight from above to any street.
+- **Home flies back** in a bow over the town when it is far away.
+- **Crossing the town** still takes 25 to 36 s (SPEC 5).
+- **Any house higher than 17 m sinks** while it hides what one looks at, and its smoke goes with it.
+- **The string of lights on the loading screen** follows the whole start, also while the city is put together. The letters on the controls sign are larger.
+
+### Found and fixed on the way
+
+- **Two ploughs met at a crossing,** and people waited for each other for ever: the traffic rules are better now, and half an hour of it passes without a touch.
+- **Holes in new models:** the stripes of the carousel faced inwards, the frozen fountain had no ice, the fishing hut a slit under its roof, and letters hung in the air beside the playhouse. `check:gaps` now looks at the lightest models too.
+- **The lake** had a hole in its middle, and its ice repeated one pattern.
+- **Garden fences** let the moonlight through at their joints.
+- **`check:camera`** depended on how busy the computer was. It does not any more.
+
+### Check results (27 Dec, cloud)
+
+CHECKS
+
+### Not verified, and honest notes
+
+- **FPS is the big open question,** as this machine has no graphics card. The picture near by costs about as much as in the first round, the view over the whole town more. If the laptop is too slow there, the moon's shadow can be drawn less often from far away.
+- **How long the first start takes on the laptop** is not known either: the graphics driver has to prepare about 37 shaders, and does it only once.
+- **Shimmer and smoothness in motion** can only be judged on the laptop, too.
+- **The country beyond the town** is plain snow between the woods.
+- **Small flaws, seen only very close up:** a thin dark line behind the parapet of a flat roof, and a canopy that hides the first letter of one factory's name.
+
+### Simplifications (each to be restored or decided)
+
+- **The mirror** in ice, water and wet road does not show falling snow, powder, mist or the glow round lamps, and it rests when the camera is higher than 130 m, where nobody can tell.
+- **Houses throw no shadow into the mist,** and snowbanks throw none on the road. Further off, shadows come from the lighter models.
+- **The shafts of light from shop windows** end 300 m away.
+- **No powder blows off the roofs in the city yet** (it does on the night table).
+- **Still to come in their own phases:** the mini map and the lit and dark districts (Phase 2); the giant tree with its crowd and countdown on the Town Square, Santa's factory, home and runway on the hill, which is bare until then, and the final loading screen and controls sign (Phase 3). Home leads to the start until the tree stands.
 
 ## Status: 25 Dec 2026, Phase 1: a piece of city (first round: too small for the user)
 
@@ -605,6 +669,10 @@ Then open http://localhost:5173/?dev. The FPS panel is at the top left.
 - **Laptop:** Windows with Blender 5.3.1. It runs every Blender build and does the real FPS testing.
 
 ## Decisions log
+- **25 Dec, ten times bigger (user):** "i dont approve phase 1 its still too small i want its to 10x the size it has now". Read as ten times the area (120 blocks instead of 12), because ten times in every direction would be endless.
+- **26 Dec, our own drawing class** (`stock.ts`) in place of three's `BatchedMesh`: each copy needs its own look, colours and curtains, and shadows need another choice of looks than the picture. It uses the same browser feature.
+- **26 Dec, blocks by rules, landmarks by hand:** what everybody passes is made by hand, the streets between follow rules with seeds that belong to the place, so the city is the same on every computer.
+- **27 Dec, packed models:** the build gzips every GLB. Meshopt alone left 30 MB.
 - **25 Dec, how code is written (user):** "use karpathy skills plugin and follow it too". The four rules (think first, keep it simple, change only what the task needs, give every step a check that can fail) stand in `CLAUDE.md`. The plugin is not on the user's account; its text comes from github.com/multica-ai/andrej-karpathy-skills (MIT).
 - **25 Dec, high-rises sink out of the view** instead of fading: see-through walls would show that buildings are hollow, and they would need sorting.
 - **25 Dec, the game begins at 100 m instead of 70:** from 70 m the first picture was mostly road.

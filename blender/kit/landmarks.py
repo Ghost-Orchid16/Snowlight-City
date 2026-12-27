@@ -9,6 +9,7 @@ from .building import SIDES, Building
 from .civic import portico, steps
 from .flats import crown
 from .mesh import m_rotate, m_translate
+from .shade import is_lit
 from .shapes import box_between as cube
 from .skyline import Outline
 from .towers import lamp_line, simple_window
@@ -457,7 +458,7 @@ def market_hall(spec, palette):
     B.walls(main)
     for side, gate, rect in rects:
         with B.facade(main, side):
-            parts.arched_window(k, *rect, B.window_seed(), recess=0.25, sash_swatch=iron, wall=wall, arch_swatch=stone, sill_swatch=stone)
+            parts.arched_window(k, *rect, B.window_seed(), recess=0.25, sash_swatch=iron, wall=wall, arch_swatch=stone, sill_swatch=stone, segments=4 if shapes.COARSE == 2 else 8)
             for x in (0.5 * (rect[0] + rect[1]) - 0.55, 0.5 * (rect[0] + rect[1]) + 0.55):
                 k.put(cube((x - 0.03, 0.17, rect[2]), (x + 0.03, 0.25, rect[3] - 0.5), 0.0, ("+y", "-z", "+z")), iron)
     for side in SIDES:
@@ -478,20 +479,23 @@ def market_hall(spec, palette):
         k.puts(letters.text_pieces(spec["sign"], 0.0, 4.8, size, depth=0.04, y_face=-1.55), "bulb_warm")
     with B.b.at(m_rotate("z", 90.0)):
         roofs.gable_roof(k, y0 - 1.4, y0 + 2.4, -half + 0.1, half - 0.1, 5.5, 30.0, swatch="shingle_grey", wall=iron, trim=iron, overhang=0.2, gable_over=0.12, seed=B.iseed + 1, gable_walls=(True, False))
-    # Low roofs along both sides, a band of windows above them, and the vault of glass.
+    # Low roofs along both sides, a band of windows above them, and the vault of glass, which glows as one.
     nave, low, sill = 0.3 * d, 7.4, 8.8
+    k.pane, glow = "glass_plain", B.window_seed()
+    while not is_lit(palette.surfaces, k.pane, glow):
+        glow = B.window_seed()
     for turn in (0.0, 180.0):
         with k.b.at(m_rotate("z", turn)):
             slope = [(-y1 - 0.4, eave - 0.05), (-nave, low), (-nave, low + 0.16), (-y1 - 0.4, eave + 0.11)]
             k.put(shapes.prism(slope, w + 0.7, ((0.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0))), "shingle_grey")
             k.snow(shapes.loft([[(x0 - 0.33, y, z), (x1 + 0.33, y, z)] for y, z in ((-y1 - 0.44, eave + 0.06), (-y1 - 0.38, eave + 0.27), (-nave - 0.3, low + 0.24), (-nave, low + 0.34))], closed=False))
             with k.b.at(m_translate((0.0, -nave, 0.0))):
-                parts.glazed_grid(k, x0, x1, low + 0.1, sill, int(w / 1.6), 1, 0.0, B.window_seed(), iron)
+                parts.glazed_grid(k, x0, x1, low + 0.1, sill, int(w / 1.6), 1, 0.0, glow, iron, rooms=int(w / 4.8))
             strips = 4
             arc = [(-nave * math.cos(0.5 * math.pi * i / strips), sill + 0.82 * nave * math.sin(0.5 * math.pi * i / strips)) for i in range(strips + 1)]
             for (ya, za), (yb, zb) in zip(arc, arc[1:]):
                 with k.b.at(m_translate((0.0, ya, za)), m_rotate("x", math.degrees(math.atan2(zb - za, yb - ya)) - 90.0)):
-                    parts.glazed_grid(k, x0, x1, 0.0, math.hypot(yb - ya, zb - za), int(w / 1.6), 1, 0.0, B.window_seed(), iron, bar=0.09, deep=0.1)
+                    parts.glazed_grid(k, x0, x1, 0.0, math.hypot(yb - ya, zb - za), int(w / 1.6), 1, 0.0, glow, iron, bar=0.09, deep=0.1, rooms=int(w / 4.8))
             k.put(cube((x0 - 0.1, -nave - 0.16, sill - 0.08), (x1 + 0.1, -nave + 0.05, sill + 0.08), 0.0, ("+y",)), iron)
     ends = Outline([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
     for side in (1, 3):  # fans of glass in the two ends
@@ -499,7 +503,7 @@ def market_hall(spec, palette):
             tri = [(-y1 - 0.0, eave), (y1, eave), (nave, low + 0.1), (-nave, low + 0.1)]
             k.put(parts.flat(tri, 0.0), wall)
             fan = [(-nave, low + 0.1), (nave, low + 0.1)] + [(nave * math.cos(math.pi * i / 10), sill + 0.82 * nave * math.sin(math.pi * i / 10)) for i in range(11)]
-            k.glass(-nave, nave, low + 0.1, sill + 0.82 * nave, 0.0, B.window_seed(), outline=fan)
+            k.glass(-nave, nave, low + 0.1, sill + 0.82 * nave, 0.0, glow, outline=fan)
             for i in range(1, 6):
                 a = math.pi * i / 6
                 k.put(shapes.tube([(0.0, -0.05, sill), (nave * math.cos(a), -0.05, sill + 0.82 * nave * math.sin(a))], 0.06, segments=4), iron)

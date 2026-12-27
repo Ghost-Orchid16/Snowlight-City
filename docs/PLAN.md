@@ -267,6 +267,8 @@ So the corner below is built as planned, at full quality, but it stands in the m
 
 **Order of work:** the map (seen from above first), drawing that scales, traffic and people, new models, camera and loading, then all checks and pictures. Then **STOP** again for the user's approval.
 
+**Built by 27 Dec:** 120 blocks, 1,338 buildings (what exactly stands in `docs/PROGRESS.md`). It waits for the user's approval.
+
 ### Order of work: the core look and architecture come first
 1. The layout data, the road, kerb and pavement geometry, and the camera (pan, zoom, clamp).
 2. **The look:** night lighting, fake lamp pools, the window shader, bloom, tilt-shift, vignette, colour grade, snowfall. Placeholders stand in until the GLBs arrive.

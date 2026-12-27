@@ -22,9 +22,11 @@ npm run shoot -- --draft --views cat-trees-0,cat-trees-1-0-d --query "yaw=45&pit
 
 **To ship them with the game:** `npm run draft && npm run models` writes `public/models` (all but the pipeline test), and `npm run verify-models` checks what is in there. Positions are rounded to a millimetre on the way.
 
-**The city:** `city` is the game's start, `city-whole` the whole town, and `city-near`, `-half`, `-square`, `-park`, `-shops`, `-rows`, `-homes`, `-downtown`, `-church`, `-river`, `-street` and `-roofs` its parts (`src/world/city.ts`). `t=20` shows the 20th second.
+**The city:** `city` is the game's start, `city-whole` the whole town, and `city-near`, `-half`, `-square`, `-park`, `-shops`, `-rows`, `-homes`, `-downtown`, `-rink`, `-hall`, `-church`, `-chapel`, `-school`, `-river`, `-bridges`, `-lofts`, `-market`, `-lake`, `-street` and `-roofs` its parts (`src/world/city.ts`). `t=20` shows the 20th second.
 
-- **Views:** `cat-<family>-<page>` is a lineup of 6, `cat-<family>-<page>-<item>` one asset, and `-d` after that a close-up. `cat-all-0` shows all 50 buildings, and `cat-samples-0` to `cat-samples-5` one sample of every finish.
+**While working on the map:** `npm run check:city -- --plan` leaves the traffic out (5 seconds), and `--map file.json` writes down where everything stands.
+
+- **Views:** `cat-<family>-<page>` is a lineup of 6, `cat-<family>-<page>-<item>` one asset, and `-d` after that a close-up. `cat-all-0` shows all 84 buildings, and `cat-samples-0` to `cat-samples-5` one sample of every finish.
 - **The night table:** `table` is a small street with a park, a pond and a river, set up from the separate models. `table-game` shows it as the game does; `table-street`, `-shops`, `-near`, `-pond`, `-river` and `-roofs` go closer. It is for judging the look only, not the city map (`src/world/table.ts`).
 - **Query options:** `yaw=` and `pitch=` turn the view (45 and 55 are the game's angles), `fov=` changes the lens, `night` uses the night light, `quality=high` the best surfaces, `flat` plain colours without relief or textures, `clay` no colour.
 - **At night also:** `lit=0.5` half of the city's lights, `t=8` the moment in seconds (20 is in the middle of a gust). `shade`, `contact` and `veil` show one effect alone. `off=` takes effects away, several with commas: `shade`, `contact`, `lights`, `bloom`, `tilt`, `reflection`, `flow`, `snowfall`, `spray`, `mist`, `volume`.
@@ -39,11 +41,15 @@ npm run shoot -- --draft --views cat-trees-0,cat-trees-1-0-d --query "yaw=45&pit
 
 ### Light versions for far away
 
-`"light"` at the top of `catalogue.json` lists the families that get a second, simpler model for every entry (`<family>_far`). It is built from the same entry by the same code, only coarser: `shapes.COARSE` is true while it is made, so a kit function can leave out what nobody sees from 100 m. Trees have their own (`far_of` in their entry). `npm run check:blender` holds them to a triangle budget.
+`"light"` at the top of `catalogue.json` lists the families that get two simpler models for every entry: `<family>_far` from about 100 m, `<family>_least` from about 300 m (walls, roofs, snow and lit windows only). They are built from the same entry by the same code, only coarser: `shapes.COARSE` is 1 or 2 while they are made, so a kit function can leave out what nobody sees from there. Pieces that are too small are dropped by themselves (`TINY` in `kit/catalogue.py`); `keep=True` holds on to one.
+- **Ask for the same `window_seed()`s in the same order** at every level, or a window changes its light on the way.
+- **A model may have no `_least` geometry at all** if nobody could see it. The browser then draws nothing.
+- Trees have their own `_far` (`far_of` in their entry). `npm run check:blender` holds all of them to a triangle budget.
 
 ### Vehicles and streets
 
 - **Vehicles** (`kit/vehicles.py`): sedan, wagon, pickup, van, school bus and the snowplough. Their wheels are parts that turn (`_PART`), and `snowed_in` buries one in snow.
+- **More kit modules:** `skyline.py` (tall towers), `flats.py` (blocks of flats, lofts, offices), `landmarks.py`, `bridges.py`, `grounds.py` (park, gardens and lake).
 - **Streets** (`kit/avenue.py`): the 12 m wide road with parking at the kerb, its crosswalk, crossing and bend, and 56 m long pavements. The snow on them is not in the models: the browser draws it.
 - **Traffic light:** every lamp is a part of its own, and the browser says which one is on.
 - **Backs of houses** (`kit/rears.py`, `wall_windows_*`): plain back walls with a few lit windows, because one can walk round a block.
@@ -171,7 +177,7 @@ The script refuses to run inside the Blender window, because it clears the scene
 
 ## The asset catalogue (22 Dec)
 
-`build_all.py` now builds the 11 catalogue families after the pipeline test: rowhouses, houses, shops, civic, towers, apartments, street, people, trees, trees_far and water.
+`build_all.py` builds these families after the pipeline test: rowhouses, houses, shops, civic, towers, apartments, street, people, trees, trees_far and water. Those of Phase 1 (vehicles, skyline, flats, lofts, landmarks, bridges, park, yard, lake, stores, and all lighter versions) are only built in the cloud.
 - **Source:** the geometry kit (`blender/kit`, pure Python, the same code the cloud uses for its drafts), driven by `assets/catalogue.json`.
 - **Copying into Blender:** `lib/kitmesh.py` copies each mesh 1:1, with the same triangles, normals, UVs, `_WINDOW` and `_PART` attributes, and markers.
 - **Output:**

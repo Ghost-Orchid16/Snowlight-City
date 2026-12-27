@@ -23,10 +23,10 @@ A snowy American city at night, seen like a tilt-shift miniature diorama, with 8
 | --- | --- |
 | `src/config/` | `game.ts`: name, unlock and points tables, timings. `quality.ts`: Low/Medium/High presets |
 | `src/core/` | renderer, loop, input, `camera.ts` (pan, zoom, turn, Home), time (`?now=`, speed), events, assets (GLB loader with placeholder fallback), and the way from the drawn city to the screen: `post.ts` puts together `occlusion.ts`, `tiltShift.ts` and `grade.ts`; `mirror.ts` |
-| `src/world/`, `src/ui/`, `src/games/<id>/` | city, interface, one folder per mini-game (each lazy-loaded). **The map is data:** `layout.ts` (streets and what stands along them), `blocks.ts` (the 12 blocks), `land.ts` (ground, river, hills, woods); `city.ts` puts it up, `chunks.ts` decides what is drawn in detail. **What moves:** `lanes.ts`, `traffic.ts` and `walkers.ts` work out who is where (no drawing in there, so `check:city` can run them), `life.ts` puts them on the stage with `movers.ts` and `roadLight.ts`. **Snow on the streets:** `snowMap.ts`, `clearing.ts`, `banks.ts`. The night's look is in `night.ts`, `moon.ts`, `lamps.ts` (all light of the city), `shade.ts`, `water*.ts`, `shore.ts`, `wind.ts`, `snowfall.ts`, `spray.ts`, `veil.ts` (mist, light in the air); every file explains itself at its top |
+| `src/world/`, `src/ui/`, `src/games/<id>/` | city, interface, one folder per mini-game (each lazy-loaded). **The map is data:** `layout.ts` (the plan of all streets and blocks as a text drawing, and what stands along the streets), `heart.ts`, `park.ts` and `landmarks.ts` (places made by hand), `districts.ts` and `yards.ts` (all other blocks, by rules: houses, then what is behind them), `lots.ts` and `cells.ts` (how much room things take), `houses.ts` and `blocks.ts` (all of it put together), `land.ts` (ground, river, lake, hills, woods); `city.ts` puts it up. **Drawing it:** `stock.ts` draws all copies of all models in one call per material, `chunks.ts` chooses how light each one may be, `paints.ts` gives them other colours. **What moves:** `lanes.ts`, `traffic.ts`, `walkers.ts` and `skaters.ts` work out who is where (no drawing in there, so `check:city` can run them), `life.ts` puts them on the stage with `movers.ts` and `roadLight.ts`. **Snow on the streets:** `snowMap.ts`, `clearing.ts`, `banks.ts`. The night's look is in `night.ts`, `moon.ts`, `lamps.ts` (all light of the city), `shade.ts`, `water*.ts`, `shore.ts`, `wind.ts`, `snowfall.ts`, `spray.ts`, `veil.ts` (mist, light in the air); every file explains itself at its top |
 | `src/dev/devPanel.ts` | the `?dev` panel (dev builds only; `check-dist` fails the build if it leaks) |
 | `blender/` | Blender scripts (`build_all.py`, `lib/`, `assets/`), the pure-Python geometry kit (`kit/`, also run in the cloud by `npm run draft`), `palette.json`, `masks.json` (layout of the cut-out sheet), and the laptop's generated files |
-| `public/models/` | the models that ship: optimised GLBs and `manifest.json`, written by `npm run draft && npm run models`. Commit them only when models have changed, once at the end (14 MB each time) |
+| `public/models/` | the models that ship: optimised GLBs and `manifest.json`, written by `npm run draft && npm run models`. Commit them only when models have changed, once at the end (30 MB each time; the build packs them to 11) |
 | `scripts/` | Node tooling: `draft`, `shoot`, `models`, `verify-models`, `check:blender`, `check:gaps`, `check:masks`, `check:textures`, `check:water`, `check:city`, `check:camera`, `check-dist`, `fonts` |
 | `tests/pipeline/`, `tests/gaps/`, `tests/camera/` | browser pages used by `verify-models`, `check:gaps` and `check:camera` (not part of the game build) |
 
@@ -62,7 +62,7 @@ A snowy American city at night, seen like a tilt-shift miniature diorama, with 8
 - **60 fps** at 1080p on Medium with integrated graphics, measured on the laptop.
 - **Draw calls:** fewer than about 300 in the city view. **Initial download:** under about 15 MB, with games lazy-loaded.
 - **Rendering:**
-  - Everything repeated is instanced and static geometry is merged per chunk: `batch()` in `src/world/batch.ts` (three's `BatchedMesh`) does both, one mesh per material.
+  - Everything repeated is instanced and static geometry is merged: `src/world/stock.ts` does both, one mesh per material for the whole city.
   - One moon shadow that follows the camera, and fake light pools instead of point lights.
   - Pixel ratio capped at 2 (1.5 on phones).
 - **Auto quality:** if FPS stays below 45 for 5 s, drop one level.
@@ -100,7 +100,7 @@ A snowy American city at night, seen like a tilt-shift miniature diorama, with 8
 ## Checkpoints
 
 - **Before Phase 1 (user, 22 Dec):** the 12 look steps in `docs/PLAN.md`. All of them are done and approved (user, 25 Dec).
-- **Now: Phase 1, second round** (user, 25 Dec): the first city of 12 blocks was too small. It becomes ten times bigger, about 120 blocks, without any loss of quality: see "Not approved on 25 Dec 2026" in `docs/PLAN.md`.
+- **Now: Phase 1, second round** (user, 25 Dec): the first city of 12 blocks was too small. It is ten times bigger now, 120 blocks, without any loss of quality (see "Not approved on 25 Dec 2026" in `docs/PLAN.md`), and waits for the user's approval.
 - **After Phase 1 (hard stop):** send screenshots at three zoom levels, the Blender previews, the laptop test steps and the list of simplifications. **STOP** until the user approves.
 
 ## Definition of done (every phase)
@@ -123,6 +123,6 @@ A snowy American city at night, seen like a tilt-shift miniature diorama, with 8
 - **Finishes:** every colour is made of something (brick, wool, brass; `surfaces` in `palette.json`), drawn from code by `src/world/surfaces.ts`. No image files. A new colour needs an entry there. `?view=cat-samples-0` to `-5` shows them all.
 - **Glass:** the pane's swatch says what is behind it (`surfaces` in `palette.json`), the seed in `_WINDOW` varies it, and `src/world/windows.ts` draws it.
 - **Smoke:** the object's `smoke` extra lists its chimneys, written by `roofs.chimney`.
-- **Seen from afar:** the families under `light` in `catalogue.json` get a second, lighter model each (`<family>_far`), built from the same entry. `chunks.ts` swaps them.
+- **Seen from afar:** the families under `light` in `catalogue.json` get two lighter models each (`<family>_far` and `<family>_least`), built from the same entry. `chunks.ts` swaps them. The order and the number of `window_seed()` calls must be the same in all three, or lit windows go out on the way.
 - **Markers:** empties named `MK_<type>_<nnn>` with the custom property `marker`. They arrive as node extras, and as `userData.marker` in three.js.
 - **`npm run models`** never quantizes positions, so pivots stay in mesh space. It rounds them to a millimetre (1/1024 m), and they stay floats, like the custom attributes.

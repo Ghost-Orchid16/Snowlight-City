@@ -279,12 +279,13 @@ def window(k, x0, x1, z0, z1, seed, *, recess=0.18, bars="2/2", sash_swatch="woo
         window_box(k, x0 - 0.05, x1 + 0.05, z0 - 0.08, iseed)
 
 
-def glazed_grid(k, x0, x1, z0, z1, columns, rows, y, seed, frame, bar=0.07, deep=0.08):
-    """One big pane at depth y behind a grid of glazing bars: a single room lies behind all of it.
-    The bars run round the outside too."""
+def glazed_grid(k, x0, x1, z0, z1, columns, rows, y, seed, frame, bar=0.07, deep=0.08, rooms=1):
+    """One big pane at depth y behind a grid of glazing bars: a single room lies behind all of it, or a few
+    side by side, each with a lamp of its own. The bars run round the outside too."""
     xs = [x0 + (x1 - x0) * i / columns for i in range(columns + 1)]
     zs = [z0 + (z1 - z0) * j / rows for j in range(rows + 1)]
-    k.glass(x0, x1, z0, z1, y, seed)
+    for i in range(rooms):
+        k.glass(x0 + (x1 - x0) * i / rooms, x0 + (x1 - x0) * (i + 1) / rooms, z0, z1, y, seed)
     h = bar / 2.0
     with k.b.using(swatch=frame):
         for x in xs:
