@@ -147,9 +147,10 @@ export class Traffic {
       const along = 5 + (way.long - 16) * chance(tries, 32);
       if ((this.on.get(way) ?? []).some((other) => Math.abs(other.along - along) < 8 + other.front + other.back)) continue;
       const n = this.cars.length - this.ploughs;
-      const model = MODELS[n % MODELS.length]!;
+      const near = this.queue(way).map((other) => other.model); // no two of the same behind each other
+      const model = MODELS.map((_, k) => `vehicles/${MODELS[(n + k) % MODELS.length]!}`).find((name) => !near.includes(name))!;
       const half = model.includes('van') ? 2.7 : 2.55;
-      this.enter({ model: `vehicles/${model}`, front: half, back: half, axles: 2.85, pace: 7.2 + 1.8 * chance(n, 33), round: null, leg: 0, way, next: this.choose(way), before: way.from!, along, speed: 6 });
+      this.enter({ model, front: half, back: half, axles: 2.85, pace: 7.2 + 1.8 * chance(n, 33), round: null, leg: 0, way, next: this.choose(way), before: way.from!, along, speed: 6 });
     }
   }
 

@@ -74,7 +74,7 @@ function fence(ax: number, az: number, bx: number, bz: number): void {
     const spots = [0, 0.25, 0.5, 0.75, 1].map((share) => at((n + share) * size));
     if (!spots.every(([x, z]) => toHouse(x, z) > 0.06 && toStreet(x, z) > 0.2 && ways.to(x, z) > 0.12 && alone(x, z, 0.12))) continue;
     const [x, z] = spots[2]!;
-    things.push({ model: 'yard/fence_board', x, z, turn: Math.abs(bx - ax) > Math.abs(bz - az) ? 0 : 90, stretch: size / 4.1 });
+    things.push({ model: 'yard/fence_board', x, z, turn: Math.abs(bx - ax) > Math.abs(bz - az) ? 0 : 90, stretch: size / 4 });
     boards.push(...[0.12, 0.31, 0.5, 0.69, 0.88].map((share) => at((n + share) * size)));
   }
 }
