@@ -257,7 +257,7 @@ def fountain_frozen(spec, palette):
     k.put(shapes.lathe([(r - 0.36, 0.46), (0.0, 0.46)], 24, (0.0, 0.0, 0.0), caps=(None, None)), "ice_pale")
     k.snow(shapes.lathe([(r + 0.13, 0.7), (r + 0.06, 0.82), (r - 0.24, 0.84), (r - 0.4, 0.72)], 24, (0.0, 0.0, 0.0)))
     k.snow(shapes.lathe([(r - 0.36, 0.45), (r - 0.5, 0.56), (r - 1.2, 0.52), (r - 1.7, 0.46)], 24, (0.0, 0.0, 0.0)))
-    k.put(shapes.lathe([(1.05, 0.0), (1.05, 0.22)], 16, (0.0, 0.0, 0.42), caps=(None, None)), "flood_lamp")
+    k.put(shapes.lathe([(1.05, 0.0), (1.05, 0.22), (0.7, 0.22)], 16, (0.0, 0.0, 0.42), caps=(None, None), sharp=(1,)), "flood_lamp")
     with k.floodlit(0.5, 4.2):
         k.put(shapes.lathe([(0.75, 0.42), (0.6, 0.7), (0.34, 0.9), (0.3, 1.6), (0.5, 1.9), (1.5, 2.2), (1.62, 2.34), (1.5, 2.36), (0.3, 2.2)], 16, (0.0, 0.0, 0.0), caps=(None, None)), stone)
         k.put(shapes.lathe([(0.28, 2.2), (0.2, 2.5), (0.2, 2.9), (0.3, 3.1), (0.85, 3.3), (0.92, 3.4), (0.84, 3.42), (0.2, 3.3)], 14, (0.0, 0.0, 0.0), caps=(None, None)), stone)
@@ -324,15 +324,15 @@ def carousel(spec, palette):
     stripes = 20
     turn = math.radians(-90.0)
     for i in range(stripes):
-        a0, a1 = turn + 2.0 * math.pi * i / stripes, turn + 2.0 * math.pi * (i + 1) / stripes
+        bow = [turn + 2.0 * math.pi * (i + t) / stripes for t in (0.0, 0.5, 1.0)]
         colour = ("awning_red", "awning_cream")[i % 2]
 
         def at(radius, z, a):
             return (radius * math.cos(a), radius * math.sin(a), z)
-        k.put(shapes.loft([[at(radius, z, a0), at(radius, z, a1)] for radius, z in ((r + 0.45, eave), (2.6, eave + 0.75), (1.1, eave + 1.55), (0.4, eave + 2.35))], closed=False), colour, keep=True)
-        k.put(shapes.loft([[at(r + 0.45, eave - 0.45 + 0.12 * (i % 2), a0), at(r + 0.45, eave - 0.45 + 0.12 * (i % 2), a1)], [at(r + 0.45, eave + 0.02, a0), at(r + 0.45, eave + 0.02, a1)]], closed=False), ("paint_barn", "gold_trim")[i % 2], keep=True)
+        k.put(shapes.loft([[at(radius, z, a) for a in bow] for radius, z in ((r + 0.45, eave), (2.6, eave + 0.75), (1.1, eave + 1.55), (0.4, eave + 2.35))], closed=False), colour, keep=True)
+        k.put(shapes.loft([[at(r + 0.45, z, a) for a in bow] for z in (eave - 0.45 + 0.12 * (i % 2), eave)], closed=False), ("paint_barn", "gold_trim")[i % 2], keep=True)
     k.put(shapes.lathe([(0.0, eave - 0.02), (r + 0.44, eave - 0.02)], 20, (0.0, 0.0, 0.0), phase=turn, caps=(None, None)), "wood_planks")
-    bulbs = 60
+    bulbs = 30 if shapes.COARSE else 60
     for i, (x, y, a) in enumerate(_around(bulbs, r + 0.5)):
         parts.bulb(k, x, y, eave + 0.05, i, (0.07, 0.07, 0.07), "bulb_warm")
     for i in range(0, stripes, 2):  # and down the ribs of the top
@@ -415,13 +415,13 @@ def fence_board(spec, palette):
     A = Asset(spec, palette)
     k = A.k
     half, wood = 0.5 * spec.get("length", 4.0), spec.get("colour", "wood_brown")
-    k.put(cube((-half, -0.025, 0.06), (half, 0.025, 1.72), 0.0, ("-x", "+x")), wood, keep=True)
+    k.put(cube((-half, -0.025, 0.06), (half, 0.025, 1.76), 0.0), wood, keep=True)
     boards = 14
     for i in range(boards):
         x = -half + 2.0 * half * (i + 0.5) / boards
         k.put(cube((x - 0.125, -0.045, 0.05), (x + 0.125, -0.02, 1.76), 0.004, ("+y",)), wood)
     for z in (0.35, 1.4):
-        k.put(cube((-half, 0.02, z), (half, 0.08, z + 0.09), 0.0, ("-x", "+x")), wood)
+        k.put(cube((-half, 0.02, z), (half, 0.08, z + 0.09), 0.0), wood)
     for x in (-half, 0.0):
         k.put(cube((x - 0.06, 0.0, 0.0), (x + 0.06, 0.12, 1.86), 0.005, ("-z",)), wood)
     k.snow(shapes.snow_sill(-half, half, 0.06, -0.06, 1.75, 0.09, droop=0.03, seed=A.seed, sides=5, step=0.35))
@@ -521,7 +521,7 @@ def woodpile(spec, palette):
             x = -1.04 + 0.26 * i + 0.13 * (row % 2)
             with k.b.at(m_translate((x, -0.5 * long + 0.06 * parts.rand(A.seed, 9 * row + i), r + 0.225 * row)), m_rotate("x", -90.0)):
                 k.put(shapes.cylinder((0.0, 0.0, 0.0), r, long, segments=7), ("bark_brown", "bark_grey")[(row + 2 * i) % 3 == 0])
-                k.put(shapes.lathe([(0.0, -0.006), (0.8 * r, -0.006)], 7, (0.0, 0.0, 0.0), caps=(None, None)), "wood_planks")
+                k.put(shapes.lathe([(0.0, -0.014), (0.8 * r, -0.004)], 7, (0.0, 0.0, 0.0), caps=(None, None)), "wood_planks")
     for x in (-1.24, 1.24):
         k.put(cube((x - 0.05, -0.32, 0.0), (x + 0.05, -0.22, 1.35), 0.0, ("-z",)), "wood_brown")
         k.put(cube((x - 0.05, 0.22, 0.0), (x + 0.05, 0.32, 1.35), 0.0, ("-z",)), "wood_brown")
@@ -635,6 +635,8 @@ def ice_hut(spec, palette):
         k.put(shapes.reveal(-0.4, 0.4, 0.95, 1.65, 0.07, parts.WALL_FRAME, "lrtb"), trim)
         k.glass(-0.4, 0.4, 0.95, 1.65, 0.07, B.window_seed())
         k.put(cube((-0.02, 0.02, 0.95), (0.02, 0.07, 1.65), 0.0, ("+y",)), trim)
+    under = ((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, 1.0, 0.0))
+    k.put(shapes.prism([(-1.05, 2.0), (1.05, 2.0), (1.05, 2.29)], 1.9, under), wall)  # the walls go up to the slope of the roof
     roof = [(-1.25, 2.02), (1.25, 2.3), (1.25, 2.4), (-1.25, 2.12)]
     k.put(shapes.prism(roof, 2.2, ((0.0, -1.1, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, 1.0, 0.0)), centered=False), trim)
     k.snow(shapes.loft([[(-1.27, y, 2.1) if x < 0 else (1.27, y, 2.38) for x, y in ((-1, -1.12), (1, -1.12), (1, 1.12), (-1, 1.12))],
@@ -666,6 +668,7 @@ def boat(spec, palette):
     k.snow(shapes.loft(snow, closed=False))
     for s in (-1.0, 1.0):
         k.put(shapes.tube([(p[0], s * abs(p[1]) + 0.01 * s, p[2]) for p in (ring[0] for ring in rings)], 0.035, segments=5), "wood_white")
+        k.put(cube((1.73 * s - 0.04, -0.05, 0.1), (1.73 * s + 0.04, 0.05, 0.4), 0.0), "wood_white")  # stem and stern
     for x in (-0.8, 0.8):
         k.put(cube((x - 0.08, -0.55, 0.0), (x + 0.08, 0.55, 0.14), 0.0, ("-z",)), "bark_brown")
     return A.finish()

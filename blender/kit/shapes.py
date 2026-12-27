@@ -482,13 +482,16 @@ def loft(rings, closed=True, caps=(None, None), smooth=True, sharp_rings=(), loo
                     unique.append(k)
             if len(unique) >= 3:
                 faces.append((unique, r))
-    # One orientation for the whole surface: faces point away from their rings' centres.
-    score = 0.0
+    # One orientation for the whole surface: faces point away from their rings' centres. A flat sheet has no such side: it faces up.
+    score = area = up = 0.0
     for face_ids, band in faces:
         pts = [piece.points[k] for k in face_ids]
         axis = v_add(centres[band], centres[(band + 1) % len(rings)])
-        score += v_dot(newell_normal(pts), v_sub(_centroid(pts), v_scale(axis, 0.5)))
-    flip = score < 0.0
+        normal = newell_normal(pts)
+        score += v_dot(normal, v_sub(_centroid(pts), v_scale(axis, 0.5)))
+        area += v_len(normal)
+        up += normal[2]
+    flip = (up if abs(score) < 1e-6 * area else score) < 0.0
 
     cap_faces = []
     for end, cap in ((0, caps[0]), (len(rings) - 1, caps[1])):

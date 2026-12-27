@@ -193,6 +193,7 @@ def _stack(k, x, y, z, high, radius, swatch, seed):
     for i in range(3):
         t = 0.35 + 0.2 * i
         k.put(shapes.torus((x, y, z + t * high), (1.0 - 0.28 * t) * radius + 0.03, 0.05, segments=14, sides=4), IRON)
+    k.put(shapes.lathe([(0.56 * radius, high - 0.6), (0.0, high - 0.6)], 14, (x, y, z)), "tar_black")  # soot
     k.snow(shapes.torus((x, y, z + high), 0.74 * radius, 0.13 * radius, segments=14, sides=5, scale=(1.0, 1.0, 0.7)))
     k.b.mesh.extras.setdefault("smoke", []).append([round(x, 3), round(y, 3), round(z + high + 0.4, 3)])
     return (x - 1.2 * radius, x + 1.2 * radius, y - 1.2 * radius, y + 1.2 * radius)
@@ -267,14 +268,14 @@ def loft(spec, palette):
         for n in range(teeth):
             a = y0 + 0.8 + n * run
             c = a + run
-            profile = [(a, top), (c, top), (a, top + 2.5)]
-            k.put(shapes.prism(profile, w - 1.6, ((0.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0)), skip_edges=(0, 1, 2)), wall)
+            profile = [(a, top), (c, top), (c, top + 0.16), (a + 0.1, top + 2.78), (a, top + 2.6)]  # up to the snow on it
+            k.put(shapes.prism(profile, w - 1.6, ((0.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0)), skip_edges=(0, 1, 2, 3, 4)), wall)
             with k.b.at(m_translate((0.0, a, 0.0))), k.panes("glass_hall"):
                 parts.glazed_grid(k, x0 + 0.8, x1 - 0.8, top + 0.35, top + 2.42, int(w / 1.3), 2, 0.0, B.window_seed(), frame, bar=0.07)
             k.put(shapes.quad((x0 + 0.8, a, top - 0.05), (x1 - 0.8, a, top - 0.05), (x1 - 0.8, a, top + 0.36), (x0 + 0.8, a, top + 0.36)), wall)
             k.put(cube((x0 + 0.7, a - 0.16, top + 2.4), (x1 - 0.7, a + 0.1, top + 2.6), 0.0), frame)
-            k.snow(shapes.loft([[(x0 + 0.75, a - 0.16, top + 2.6), (x1 - 0.75, a - 0.16, top + 2.6)], [(x0 + 0.75, a + 0.1, top + 2.78), (x1 - 0.75, a + 0.1, top + 2.78)],
-                                [(x0 + 0.75, c, top + 0.16), (x1 - 0.75, c, top + 0.16)]], closed=False))
+            k.snow(shapes.loft([[(x0 + 0.8, a - 0.16, top + 2.6), (x1 - 0.8, a - 0.16, top + 2.6)], [(x0 + 0.8, a + 0.1, top + 2.78), (x1 - 0.8, a + 0.1, top + 2.78)],
+                                [(x0 + 0.8, c, top + 0.16), (x1 - 0.8, c, top + 0.16)]], closed=False))
         blocks = [(x0 + 0.8, x1 - 0.8, y0 + 0.8, y1 - 0.8)]
     else:
         blocks = [roofs.water_tower(k, x1 - 4.0, y1 - 4.0, top, radius=1.6, height=2.9, legs=2.8, seed=B.iseed + 2),

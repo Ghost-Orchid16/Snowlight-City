@@ -420,7 +420,7 @@ def playhouse(spec, palette):
             parts.wall_lantern(k, s * 2.2, 3.0)
     for side in ("left", "right"):
         with B.facade(tower, side):
-            k.puts(letters.text_pieces(spec["sign"], 0.0, stage - 3.4, 7.0 * 7.0 / (6 * len(spec["sign"])), depth=0.02, y_face=-0.02), "awning_cream")
+            k.puts(letters.text_pieces(spec["sign"], 0.5 * sum(tower.span(side)), stage - 3.4, 7.0 * 7.0 / (6 * len(spec["sign"])), depth=0.02, y_face=-0.02), "awning_cream")
         with B.facade(house, side):
             u0, u1 = house.span(side)
             xc = 0.5 * (u0 + u1)

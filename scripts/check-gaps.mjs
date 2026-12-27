@@ -27,11 +27,19 @@ const ALLOWED = [
   ['vehicles/', 140, 'glass and wheel arches lie a centimetre proud of the body'],
   ['trees/', 260, 'snow lying along a branch has no underside'],
   ['trees_far/', 120, 'snow lying along a branch has no underside'],
+  ['bridges/', 500, 'its ends lie against the streets'],
+  ['landmarks/landmark_market', 60, 'its low roofs have no edges at their ends, which only shows from lower than the camera ever is'],
+  ['yard/', 40, 'slivers under the brim of a hat, and between logs'],
   ['street_far/', 2400, 'thin boards and rails have no edges when they are seen from afar'],
+  [/^park_far\/kiosk_/, 1100, 'the board over the counter has no back when it is seen from afar'],
   [/^\w+_far\//, 700, 'small parts have no edges and no undersides when they are seen from afar'],
+  // From more than 260 m away, and then these 400 pixels are 90 at the most.
+  [/^street_least\/wall_windows_/, 16000, 'windows that are put on a bare wall, which covers their open backs'],
+  [/^(street|yard|vehicles)_least\//, 4000, 'thin boards have no edges, and trucks no floor, when they are seen from very far'],
+  [/^\w+_least\//, 1300, 'eaves and parapets have no edges when they are seen from very far'],
 ];
 /** Light versions, for seeing from afar, have no undersides (kit/catalogue.py): the camera looks down on them. */
-const FROM_ABOVE = /^(?!trees).*_far$/;
+const FROM_ABOVE = /^(?!trees).*_far$|_least$/;
 const PAGES = 4;
 // Not square-on: there, the rounding of two edges that meet can open a whole row of pixels at once.
 const VIEWS = [10, 32, 58].flatMap((elevation) => [13, 58, 103, 148, 193, 238, 283, 328].map((azimuth) => ({ azimuth, elevation })));

@@ -1,6 +1,7 @@
 // Post-build checks for dist/ (runs as part of `npm run build`):
 //  1. Dev-only code (dev panel, lil-gui, stats-gl) must not be in the production build (SPEC §12).
-//  2. Report the download size against the ~15 MB initial-download budget (SPEC §12).
+//  2. The models are packed (vite.config.ts).
+//  3. Report the download size against the ~15 MB initial-download budget (SPEC §12).
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,6 +38,10 @@ for (const file of files.filter((f) => f.endsWith('.js'))) {
   for (const { marker, what } of DEV_ONLY_MARKERS) {
     if (text.includes(marker)) problems.push(`${relative(root, file)} contains dev-only code (${what})`);
   }
+}
+
+for (const file of files.filter((f) => f.endsWith('.glb'))) {
+  if (readFileSync(file).readUInt16BE(0) !== 0x1f8b) problems.push(`${relative(root, file)} is not packed`);
 }
 
 const sizes = files.map((file) => ({ file: relative(dist, file).replaceAll('\\', '/'), bytes: statSync(file).size }));
