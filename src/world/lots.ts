@@ -8,7 +8,6 @@ import { Cells } from './cells';
 import { turned, type Block, type Spot } from './layout';
 
 export type Side = 'south' | 'east' | 'north' | 'west';
-export const SIDES: readonly Side[] = ['south', 'east', 'north', 'west'];
 /** The ground of a block, or any part of it. */
 export type Ground = Pick<Block, 'x0' | 'x1' | 'z0' | 'z1'>;
 

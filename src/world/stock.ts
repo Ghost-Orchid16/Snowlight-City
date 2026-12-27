@@ -129,12 +129,8 @@ function numbers(attribute: Attribute | undefined, size: number, count: number):
   return out;
 }
 
-const tidied = [new WeakMap<BufferGeometry, BufferGeometry>(), new WeakMap<BufferGeometry, BufferGeometry>()] as const;
-
 /** A geometry with exactly the attributes that its material reads. */
 function tidy(geometry: BufferGeometry, name: string, moving: boolean): BufferGeometry {
-  const known = tidied[moving ? 1 : 0].get(geometry);
-  if (known) return known;
   const out = new BufferGeometry();
   const count = geometry.getAttribute('position').count;
   const last = geometry.hasAttribute('uv2') ? 'uv2' : 'uv1'; // a cut-out's place on the mask sheet
@@ -143,7 +139,6 @@ function tidy(geometry: BufferGeometry, name: string, moving: boolean): BufferGe
   }
   const index = geometry.getIndex();
   out.setIndex(index ? new BufferAttribute(new Uint32Array(index.array), 1) : [...Array(count).keys()]);
-  tidied[moving ? 1 : 0].set(geometry, out);
   return out;
 }
 
@@ -159,9 +154,6 @@ function parts(model: Object3D): { mesh: Mesh; key: string }[] {
   });
   return out;
 }
-
-/** Bring a model into the form that it is drawn from. Done beforehand, it does not hold up a frame. */
-export const prepare = (model: Object3D, moving = false): void => parts(model).forEach(({ mesh, key }) => tidy(mesh.geometry, key, moving));
 
 const corners = (shape: BufferGeometry): number => shape.getAttribute('position').count;
 const indices = (shape: BufferGeometry): number => shape.getIndex()!.count;

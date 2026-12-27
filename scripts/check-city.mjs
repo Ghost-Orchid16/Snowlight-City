@@ -319,6 +319,6 @@ try {
   await vite.close();
 }
 
-for (const problem of problems.slice(0, process.argv.includes("--all") ? Infinity : 80)) console.error(`  ! ${problem}`);
+for (const problem of problems.slice(0, 80)) console.error(`  ! ${problem}`);
 console.log(problems.length ? `check:city: FAILED (${problems.length} problems)` : 'check:city: OK');
 process.exit(problems.length ? 1 : 0);

@@ -104,8 +104,6 @@ for (let r = 0; r < STREETS_Z.length - 1; r += 1) {
   }
 }
 export const blockAt = (c: number, r: number): Block | null => owner.get(`${c},${r}`) ?? null;
-/** Is this cell part of the town at all: a block, the river between its two halves, or the lake? */
-export const inTown = (c: number, r: number): boolean => cell(c, r) !== '';
 
 export interface Spot {
   /** family/model */
