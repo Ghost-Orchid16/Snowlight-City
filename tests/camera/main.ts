@@ -6,7 +6,7 @@ import { Input } from '../../src/core/input';
 import { ROAM } from '../../src/world/land';
 import { START } from '../../src/world/layout';
 
-const camera = new PerspectiveCamera(CAMERA.fovDeg, window.innerWidth / window.innerHeight, 0.5, 2000);
+const camera = new PerspectiveCamera(CAMERA.fovDeg, window.innerWidth / window.innerHeight, 0.5, 6000);
 const target = new Vector3(START[0], 0, START[1]);
 const rig = new CameraRig(camera, target, new Input(document.querySelector<HTMLElement>('#view')!), ROAM, false);
 

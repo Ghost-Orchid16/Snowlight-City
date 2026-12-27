@@ -4,7 +4,7 @@
  * town there is to see, the closer to the middle it stays.
  *
  *   WASD, arrow keys, dragging   look around
- *   wheel, + and -, pinching     nearer and further
+ *   wheel, pinching              nearer to what is under the pointer, and further away; + and - keep to the middle
  *   Q and E                      a quarter turn
  *   Home                         back to where the game began (to the tree, once it stands: Phase 3)
  */
@@ -15,13 +15,13 @@ import type { Input } from './input';
 
 /** Metres from the target: near enough to see faces, and far enough to see the whole town. */
 const NEAREST = 26;
-const FARTHEST = 600;
+const FARTHEST = 1750;
 /** Degrees that it looks down at these two distances. At its usual distance: CAMERA.pitchDeg. */
 const FLATTEST = 50;
 const STEEPEST = 60;
 /** What a second of + or -, and a pixel of the wheel, do to the logarithm of the distance. */
 const KEY_ZOOM = 1.1;
-const WHEEL_ZOOM = 0.0013;
+const WHEEL_ZOOM = 0.0018;
 /** How eagerly it follows (shares of what is left, a second). */
 const FOLLOW = 8;
 
@@ -59,7 +59,13 @@ export class CameraRig {
     input.onKey('KeyE', () => this.turn(-1));
     input.onKey('Home', () => {
       this.turn(4 * Math.round(this.turns / 4) - this.turns); // the short way round
-      this.fly(this.home, 1.6);
+      const { x, z, zoom } = this.home;
+      const way = Math.hypot(this.goal.x - x, this.goal.z - z);
+      if (calm || way < 2 * Math.exp(this.goal.zoom)) return this.fly(this.home, 1.6);
+      // A long way: it rises first, so that the town passes by far below and does not rush past.
+      this.fly({ x, z }, 2.6);
+      this.fly({ zoom: Math.log(0.6 * way) }, 1.3);
+      this.fly({ zoom }, 1.3, 1.3);
     });
   }
 
@@ -68,14 +74,25 @@ export class CameraRig {
     this.fly({ yaw: CAMERA.yawDeg + 90 * this.turns }, 0.8);
   }
 
-  private fly(to: Partial<CameraRig['goal']>, seconds: number): void {
-    gsap.to(this.goal, { ...to, duration: this.calm ? 0.1 : seconds, ease: 'power2.inOut', overwrite: 'auto' });
+  private fly(to: Partial<CameraRig['goal']>, seconds: number, delay = 0): void {
+    gsap.to(this.goal, { ...to, duration: this.calm ? 0.1 : seconds, delay, ease: 'power2.inOut', overwrite: 'auto' });
+  }
+
+  /** The ground at x, y in the picture (CSS pixels): metres to the right of the target, and nearer than it. */
+  private under(x: number, y: number, zoom: number): [number, number] {
+    const distance = Math.exp(zoom);
+    const pitch = MathUtils.degToRad(pitchAt(distance));
+    const [cos, sin, tan] = [Math.cos(pitch), Math.sin(pitch), Math.tan(MathUtils.degToRad(this.camera.fov / 2))];
+    const right = ((2 * x) / window.innerWidth - 1) * tan * this.camera.aspect;
+    const up = (1 - (2 * y) / window.innerHeight) * tan;
+    const ray = (distance * sin) / (sin - up * cos);
+    return [right * ray, distance * cos - (cos + up * sin) * ray];
   }
 
   /** `dt`: seconds. True: somebody is steering. */
   update(dt: number): boolean {
     const { camera, target, input, goal, now } = this;
-    const { dragX, dragY, wheel, pinch } = input.consume();
+    const { dragX, dragY, wheel, pinch, x, y } = input.consume();
     const held = (...codes: string[]): number => Number(codes.some((code) => input.isDown(code)));
     const right = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft');
     const down = held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp');
@@ -86,14 +103,20 @@ export class CameraRig {
     const pace = ((x1 - x0) / CITY.crossTimeSeconds.min) * (distance / CAMERA.defaultDistance);
     const step = (pace * dt) / Math.max(1, Math.hypot(right, down));
     const pixel = (2 * distance * Math.tan(MathUtils.degToRad(camera.fov / 2))) / window.innerHeight; // in metres, at the target
-    const aside = right * step - dragX * pixel;
-    const back = down * step - (dragY * pixel) / Math.sin(MathUtils.degToRad(pitchAt(distance)));
+    let aside = right * step - dragX * pixel;
+    let back = down * step - (dragY * pixel) / Math.sin(MathUtils.degToRad(pitchAt(distance)));
     const zoom = KEY_ZOOM * dt * out + WHEEL_ZOOM * wheel - Math.log(pinch);
     const steered = aside !== 0 || back !== 0 || zoom !== 0;
     if (steered) gsap.killTweensOf(goal, 'x,z,zoom'); // whoever steers takes over from a flight
 
     const yaw = MathUtils.degToRad(now.yaw);
+    const before = this.under(x, y, goal.zoom);
     goal.zoom = MathUtils.clamp(goal.zoom + zoom, Math.log(NEAREST), Math.log(FARTHEST));
+    if (wheel !== 0 || pinch !== 1) { // what is under the pointer stays there
+      const after = this.under(x, y, goal.zoom);
+      aside += before[0] - after[0];
+      back += before[1] - after[1];
+    }
     const free = Math.min(1, (FARTHEST - Math.exp(goal.zoom)) / (FARTHEST - CAMERA.defaultDistance)) / 2;
     const within = (at: number, low: number, high: number): number => MathUtils.clamp(at, (low + high) / 2 - free * (high - low), (low + high) / 2 + free * (high - low));
     goal.x = within(goal.x + aside * Math.cos(yaw) + back * Math.sin(yaw), x0, x1);

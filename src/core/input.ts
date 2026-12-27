@@ -15,6 +15,9 @@ export interface GestureFrame {
   wheel: number;
   /** Pinch scale since the last consume (1 = none, >1 = fingers moved apart). */
   pinch: number;
+  /** Where the wheel was turned or two fingers met, last: CSS pixels on the target element. */
+  x: number;
+  y: number;
   /** True while any pointer is held down. */
   active: boolean;
 }
@@ -48,6 +51,7 @@ export class Input {
   private wheel = 0;
   private pinch = 1;
   private lastPinchDistance = 0;
+  private zoomAt = { x: 0, y: 0 };
 
   constructor(private readonly target: HTMLElement) {
     target.style.touchAction = 'none';
@@ -96,6 +100,7 @@ export class Input {
       dragY: this.dragY,
       wheel: this.wheel,
       pinch: this.pinch,
+      ...this.zoomAt,
       active: this.pointers.size > 0,
     };
     this.dragX = 0;
@@ -126,6 +131,7 @@ export class Input {
   private pinchDistance(): number {
     const [a, b] = [...this.pointers.values()];
     if (!a || !b) return 0;
+    this.zoomAt = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     return Math.hypot(a.x - b.x, a.y - b.y);
   }
 
@@ -180,6 +186,7 @@ export class Input {
     event.preventDefault();
     const scale = event.deltaMode === 1 ? WHEEL_LINE_PX : event.deltaMode === 2 ? this.target.clientHeight : 1;
     this.wheel += event.deltaY * scale;
+    this.zoomAt = this.local(event);
   };
 
   private readonly handleContextMenu = (event: Event): void => {

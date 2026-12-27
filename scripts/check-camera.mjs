@@ -46,6 +46,8 @@ try {
     return { seconds, way };
   };
   await wait(0.5);
+  /** Where a place on the ground is in the picture, in pixels. */
+  const onScreen = (at) => page.evaluate(({ x, z }) => window.onScreen(x, z), at);
   const start = await seen();
   const [x0, z0, x1, z1] = await page.evaluate(() => window.roam);
   expect('the game begins at its own angles', near(start.yaw, 45, 0.01) && near(start.pitch, 55, 0.01) && near(start.distance, 100, 0.01), JSON.stringify(start));
@@ -64,7 +66,7 @@ try {
 
   await hold(['-'], 6);
   const far = await seen();
-  expect('- goes out to the whole town, seen from its middle', near(far.distance, 600, 1) && near(far.x, (x0 + x1) / 2, 1) && near(far.z, (z0 + z1) / 2, 1) && near(far.pitch, 60, 0.1), JSON.stringify(far));
+  expect('- goes out to the whole town, seen from its middle', near(far.distance, 1750, 1) && near(far.x, (x0 + x1) / 2, 1) && near(far.z, (z0 + z1) / 2, 1) && near(far.pitch, 60, 0.1), JSON.stringify(far));
   await hold(['='], 8);
   const close = await seen();
   expect('+ goes in to the street', near(close.distance, 26, 0.1) && near(close.pitch, 50, 0.1), JSON.stringify(close));
@@ -74,12 +76,34 @@ try {
   const wheeled = await seen();
   expect('the wheel zooms', wheeled.distance > close.distance * 1.2, `${close.distance.toFixed(1)} m -> ${wheeled.distance.toFixed(1)} m`);
 
+  await hold(['a', 'w'], 40);
+  const corner = await seen();
   await page.keyboard.press('Home');
-  await wait(3);
+  let highest = 0;
+  for (let i = 0; i < 50; i += 1) {
+    await wait(0.1);
+    highest = Math.max(highest, (await seen()).distance);
+  }
   const home = await seen();
   expect('Home leads back to the start', near(home.x, start.x, 0.05) && near(home.z, start.z, 0.05) && near(home.distance, 100, 0.1) && near(home.yaw, 45, 0.1), JSON.stringify(home));
+  expect('from far away it rises on the way', highest > 200 && Math.hypot(corner.x - home.x, corner.z - home.z) > 400, `${Math.hypot(corner.x - home.x, corner.z - home.z).toFixed(0)} m away, up to ${highest.toFixed(0)} m`);
 
-  const [px, py] = await page.evaluate(({ x, z }) => window.onScreen(x, z), start);
+  const place = { x: start.x + 30, z: start.z - 14 };
+  const [wx, wy] = await onScreen(place);
+  await page.mouse.move(wx, wy);
+  for (const [notches, delta] of [[9, -100], [14, 100]]) {
+    for (let i = 0; i < notches; i += 1) {
+      await page.mouse.wheel(0, delta);
+      await wait(0.05);
+    }
+    await wait(1.5);
+    const [ax, ay] = await onScreen(place);
+    expect(`the wheel keeps what is under it (${(await seen()).distance.toFixed(0)} m)`, near(ax, wx, 3) && near(ay, wy, 3), `${(ax - wx).toFixed(1)} x ${(ay - wy).toFixed(1)} pixels off`);
+  }
+  await page.keyboard.press('Home');
+  await wait(3);
+
+  const [px, py] = await onScreen(start);
   await page.mouse.move(px, py);
   await page.mouse.down();
   for (let i = 1; i <= 10; i += 1) {
@@ -88,7 +112,7 @@ try {
   }
   await page.mouse.up();
   await wait(1.5);
-  const [qx, qy] = await page.evaluate(({ x, z }) => window.onScreen(x, z), start);
+  const [qx, qy] = await onScreen(start);
   expect('the ground follows a drag of 200 x 100 pixels', near(qx - px, 200, 20) && near(qy - py, 100, 12), `${(qx - px).toFixed(0)} x ${(qy - py).toFixed(0)}`);
 
   await page.keyboard.press('e');
