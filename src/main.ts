@@ -158,7 +158,12 @@ async function boot(): Promise<void> {
   const loop = new Loop(renderer);
   const assets = new Assets();
   registerPlaceholders(assets);
-  events.on('assets:progress', ({ loaded, total }) => showLoaded((0.8 * loaded) / total)); // the rest is for putting it together
+  // Half the lights are for loading, some for putting the city together, and the rest for its shaders.
+  events.on('assets:progress', ({ loaded, total }) => showLoaded((0.5 * loaded) / total));
+  const reached = (share: number): Promise<void> => {
+    showLoaded(0.5 + 0.25 * share);
+    return new Promise((go) => window.setTimeout(go, 20)); // the page needs a moment to show it
+  };
 
   // --- Scene: a quiet snowy night ---------------------------------------------------------
   const scene = new Scene();
@@ -246,7 +251,7 @@ async function boot(): Promise<void> {
     veil?.setMist(tableView.TABLE, off.has('mist') ? 0 : 1);
     moves.push(table.update);
   } else if (inCity) {
-    city = await makeCity(renderer.three, assets, dress, sources);
+    city = await makeCity(renderer.three, assets, dress, sources, reached);
     scene.add(city.root);
     ground.position.y = PLAIN;
     bounds.copy(city.bounds);
@@ -406,8 +411,8 @@ async function boot(): Promise<void> {
     endLoading(!params.has('shoot'));
     if (params.has('shoot')) loop.stop(); // nothing moves yet, so the picture is done (scripts/shoot.mjs)
   });
-  showLoaded(0.9);
-  await post?.compile();
+  await reached(1);
+  await post?.compile((share) => showLoaded(0.75 + 0.25 * share));
   loop.start();
 
   // --- Debug hook (screenshots / dev only) and dev panel ------------------------------------

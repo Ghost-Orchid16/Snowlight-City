@@ -202,11 +202,14 @@ export class Post {
     this.composer.setSize(width, height, false);
   }
 
-  /** Have the materials of the city ready before it is drawn: side by side, while the page stays awake. */
-  async compile(): Promise<void> {
+  /** Have the materials of the city ready before it is drawn: side by side, while the page stays awake. `ready`: how many of them are (0 to 1). */
+  async compile(ready: (share: number) => void): Promise<void> {
     if (!this.renderer.extensions.has('KHR_parallel_shader_compile')) return; // one after the other is what drawing does anyway
     this.renderer.setRenderTarget(this.composer.inputBuffer); // they differ for the screen itself
+    const programs = this.renderer.info.programs as unknown as readonly { isReady(): boolean }[];
+    const watch = window.setInterval(() => ready(programs.filter((program) => program.isReady()).length / programs.length), 100);
     await this.renderer.compileAsync(this.scene, this.camera);
+    window.clearInterval(watch);
     this.renderer.setRenderTarget(null);
   }
 

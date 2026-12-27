@@ -151,7 +151,8 @@ export interface City {
 
 const FAMILIES = ['rowhouses', 'houses', 'shops', 'stores', 'civic', 'landmarks', 'towers', 'skyline', 'apartments', 'flats', 'lofts', 'bridges', 'street', 'park', 'yard', 'lake', 'trees', 'vehicles', 'people'] as const;
 
-export async function makeCity(renderer: WebGLRenderer, assets: Assets, dress: (root: Object3D) => void, sources: Record<string, LoadedModel['source']>): Promise<City> {
+/** `reached`: called with the share of the work that is done (0 to 1), and waited for. */
+export async function makeCity(renderer: WebGLRenderer, assets: Assets, dress: (root: Object3D) => void, sources: Record<string, LoadedModel['source']>, reached: (share: number) => Promise<void>): Promise<City> {
   const files = [...FAMILIES.flatMap((family) => [family, `${family}_far`, `${family}_least`]), 'water'];
   const loaded = await Promise.all(files.map((file) => assets.model(file)));
   const models = new Map<string, Object3D>();
@@ -189,8 +190,10 @@ export async function makeCity(renderer: WebGLRenderer, assets: Assets, dress: (
   const placed = [...streets.filter((spot) => !isSignal(spot)), ...KERB_CARS, ...blockSpots(), ...BRIDGES, ...quays(), ...riverside(shore), ...woods()].map(put);
 
   const things = new Stock('Things', placed);
+  await reached(0.15);
   dress(things.shelve([1, 2], fromAfar));
   dress(things.shelve([0]));
+  await reached(0.35);
   // The land wears the snow of the models.
   let snow: Material | null = null;
   things.group.traverse((object) => {
@@ -201,6 +204,7 @@ export async function makeCity(renderer: WebGLRenderer, assets: Assets, dress: (
   dress(country.group);
   dress(banks.group);
   for (const low of [country, banks]) low.group.traverse((object) => (object.castShadow = false));
+  await reached(0.75);
   const smoke = makeSmoke(placed);
   const chunks = new Chunks(things, [country, banks], placed, smoke.lower);
 

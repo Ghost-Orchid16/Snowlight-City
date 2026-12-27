@@ -240,7 +240,7 @@ export class Beams {
         blendSrcAlpha: ZeroFactor,
         blendDstAlpha: OneFactor,
       });
-    const ball = new IcosahedronGeometry(1.12, 1); // its faces, too, are outside the ball that the glow fills
+    const ball = new IcosahedronGeometry(1.26, 0); // its faces, too, are outside the ball that the glow fills
     this.bodies = [
       new Bodies(ball, material('LampBells', BELL_VERTEX, BELL(pars.depth, pars.night)), bells.map((lamp) => {
         const { at, kind, way, reach } = lamp;

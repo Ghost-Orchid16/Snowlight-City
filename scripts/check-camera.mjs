@@ -22,6 +22,7 @@ try {
   await page.clock.install({ time: 0 });
   await page.goto(`${server.url}tests/camera/index.html`);
   await page.waitForFunction(() => window.seen);
+  await page.clock.pauseAt(60_000); // from here on time only passes in wait()
   const seen = () => page.evaluate(() => window.seen());
   const wait = (seconds) => page.clock.runFor(Math.round(seconds * 1000));
   const hold = async (keys, seconds) => {
