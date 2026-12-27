@@ -15,6 +15,34 @@
       "sourceBytes": 5340192,
       "sourceSha256": "9141eaa53c1b984429ed3571e87e1473e19c0b9c02bc9a67d7e7a443949fdd60"
     },
+    "apartments_least": {
+      "file": "apartments_least.glb",
+      "bytes": 98524,
+      "source": ".cache/draft/export/apartments_least.glb",
+      "sourceBytes": 406556,
+      "sourceSha256": "438305abb78b3b3fe54db9d470597b612a10cf2a8b80c9107802ab9c5e6fea8f"
+    },
+    "bridges": {
+      "file": "bridges.glb",
+      "bytes": 386620,
+      "source": ".cache/draft/export/bridges.glb",
+      "sourceBytes": 2508900,
+      "sourceSha256": "70763bd45be45ed7a7cbbdffd21d81df93813ea38b7406914846434cface139c"
+    },
+    "bridges_far": {
+      "file": "bridges_far.glb",
+      "bytes": 247028,
+      "source": ".cache/draft/export/bridges_far.glb",
+      "sourceBytes": 1602980,
+      "sourceSha256": "08578da5109a86a4781b048dc40063c60cb08ffe17fc06386641bdfd962e4c61"
+    },
+    "bridges_least": {
+      "file": "bridges_least.glb",
+      "bytes": 79736,
+      "source": ".cache/draft/export/bridges_least.glb",
+      "sourceBytes": 433532,
+      "sourceSha256": "7dbb95457e10da842a7af2470ed858164e407147b52bdd010dc9e96913265a45"
+    },
     "civic": {
       "file": "civic.glb",
       "bytes": 780212,
@@ -28,6 +56,34 @@
       "source": ".cache/draft/export/civic_far.glb",
       "sourceBytes": 2620508,
       "sourceSha256": "b9d70549856844fe00bfba6df9cd241f72bc67813affe885aee568077be0c4c4"
+    },
+    "civic_least": {
+      "file": "civic_least.glb",
+      "bytes": 92280,
+      "source": ".cache/draft/export/civic_least.glb",
+      "sourceBytes": 366404,
+      "sourceSha256": "f42621be5e391f8cd3879287fcb5801d68789f5077097fa747cecd40add0aa7d"
+    },
+    "flats": {
+      "file": "flats.glb",
+      "bytes": 1484612,
+      "source": ".cache/draft/export/flats.glb",
+      "sourceBytes": 10502232,
+      "sourceSha256": "eb24013866191816c7d29d47439bb0610cf69de14ac5ae4adf87414df0de7843"
+    },
+    "flats_far": {
+      "file": "flats_far.glb",
+      "bytes": 868692,
+      "source": ".cache/draft/export/flats_far.glb",
+      "sourceBytes": 5858784,
+      "sourceSha256": "1da848b2b03d6b2eeca64e31e50d938dfd55a676e1f4dd1401f4eecfa20d6e75"
+    },
+    "flats_least": {
+      "file": "flats_least.glb",
+      "bytes": 135348,
+      "source": ".cache/draft/export/flats_least.glb",
+      "sourceBytes": 539712,
+      "sourceSha256": "42563d67cc0f119e28f6c76e62ebafe90bd4acaf41fb98cc60c0e577c95d89cf"
     },
     "houses": {
       "file": "houses.glb",
@@ -43,6 +99,97 @@
       "sourceBytes": 2959980,
       "sourceSha256": "60682d2803bfcb824203021d849156eb3914ddba1654a585822633d1b9b03411"
     },
+    "houses_least": {
+      "file": "houses_least.glb",
+      "bytes": 59756,
+      "source": ".cache/draft/export/houses_least.glb",
+      "sourceBytes": 162008,
+      "sourceSha256": "dc3d89d11a7ca2b1f20540bd6ad84bf243c6e6b6a204f0b9b54cf704594280a4"
+    },
+    "lake": {
+      "file": "lake.glb",
+      "bytes": 209684,
+      "source": ".cache/draft/export/lake.glb",
+      "sourceBytes": 1104964,
+      "sourceSha256": "04f753dbcb60b547ba199608ad6df181d671bc26f53b39ef4f7bcc27cc72ee06"
+    },
+    "lake_far": {
+      "file": "lake_far.glb",
+      "bytes": 120480,
+      "source": ".cache/draft/export/lake_far.glb",
+      "sourceBytes": 620244,
+      "sourceSha256": "4b8be4f2bf82235d8e4375e64cf1a635d7165fed99353283d42be4d0151778d2"
+    },
+    "lake_least": {
+      "file": "lake_least.glb",
+      "bytes": 53268,
+      "source": ".cache/draft/export/lake_least.glb",
+      "sourceBytes": 174620,
+      "sourceSha256": "397ccf8e9861a1651fb96ebd2c1fd408388a0fc81c5b5aa42504561268dac329"
+    },
+    "landmarks": {
+      "file": "landmarks.glb",
+      "bytes": 1002916,
+      "source": ".cache/draft/export/landmarks.glb",
+      "sourceBytes": 7044408,
+      "sourceSha256": "5e617f501eb6749142ef00a421c66a8c9dd9c2a5aa27135475798162e140dc28"
+    },
+    "landmarks_far": {
+      "file": "landmarks_far.glb",
+      "bytes": 585108,
+      "source": ".cache/draft/export/landmarks_far.glb",
+      "sourceBytes": 3994628,
+      "sourceSha256": "05a66c4495852ccb6790ed2ebf16106d8ac015efdb4d075803134b63a63b4fa2"
+    },
+    "landmarks_least": {
+      "file": "landmarks_least.glb",
+      "bytes": 149468,
+      "source": ".cache/draft/export/landmarks_least.glb",
+      "sourceBytes": 701264,
+      "sourceSha256": "b580a99b6e22bb4b7fe2deb5c8660099fccdff4938ccfa89ae1513ef341819a3"
+    },
+    "lofts": {
+      "file": "lofts.glb",
+      "bytes": 895500,
+      "source": ".cache/draft/export/lofts.glb",
+      "sourceBytes": 6945872,
+      "sourceSha256": "cf64f433af0614bf131782ae6ab06c20e54e559f2284c74189daf5f841039717"
+    },
+    "lofts_far": {
+      "file": "lofts_far.glb",
+      "bytes": 529260,
+      "source": ".cache/draft/export/lofts_far.glb",
+      "sourceBytes": 4117932,
+      "sourceSha256": "455c187fb1c2b110c0aac1b701829d1107cb0087e4ded4fc2686b7f08871b61d"
+    },
+    "lofts_least": {
+      "file": "lofts_least.glb",
+      "bytes": 123484,
+      "source": ".cache/draft/export/lofts_least.glb",
+      "sourceBytes": 586632,
+      "sourceSha256": "a5189fa9164673c39d3193ec2b61b740cb05c12cb23c63ade6ae8d32373137e8"
+    },
+    "park": {
+      "file": "park.glb",
+      "bytes": 392280,
+      "source": ".cache/draft/export/park.glb",
+      "sourceBytes": 1655716,
+      "sourceSha256": "8471dcc9a58421fd82f80842e8ad928f9bd411152b4fa604cd2b147ef22e5fe0"
+    },
+    "park_far": {
+      "file": "park_far.glb",
+      "bytes": 233880,
+      "source": ".cache/draft/export/park_far.glb",
+      "sourceBytes": 978072,
+      "sourceSha256": "50ef53606d60e23cf3cc953edeea8b9c9d76236d3ea8b8c97fe7ee4125552d15"
+    },
+    "park_least": {
+      "file": "park_least.glb",
+      "bytes": 90988,
+      "source": ".cache/draft/export/park_least.glb",
+      "sourceBytes": 240492,
+      "sourceSha256": "2a6c4c5e720f2da87170f211c2e50171c63c19892a688e455d07655650271c65"
+    },
     "people": {
       "file": "people.glb",
       "bytes": 228536,
@@ -56,6 +203,13 @@
       "source": ".cache/draft/export/people_far.glb",
       "sourceBytes": 569492,
       "sourceSha256": "d6e6aee525cf1eb042baa7b0273374cf83ad6aad7a81e4aa2278c518f6724bf3"
+    },
+    "people_least": {
+      "file": "people_least.glb",
+      "bytes": 17296,
+      "source": ".cache/draft/export/people_least.glb",
+      "sourceBytes": 54088,
+      "sourceSha256": "451a8bd78d1a5a28017880ca751d0e19ef2cce1a0189c74fdd421d033f642bc5"
     },
     "rowhouses": {
       "file": "rowhouses.glb",
@@ -71,6 +225,13 @@
       "sourceBytes": 3298360,
       "sourceSha256": "9f8e250af9b31bb296d9239457badcd5e8941869ecd56aafb0d1be4eac53df9c"
     },
+    "rowhouses_least": {
+      "file": "rowhouses_least.glb",
+      "bytes": 94692,
+      "source": ".cache/draft/export/rowhouses_least.glb",
+      "sourceBytes": 317844,
+      "sourceSha256": "61b6e13d45c23d2e096b4c18a9762f9897511fb2621baddcb2b4ce44f258a0d0"
+    },
     "shops": {
       "file": "shops.glb",
       "bytes": 1536400,
@@ -85,19 +246,75 @@
       "sourceBytes": 5346092,
       "sourceSha256": "29707eac5dbfbcab47e7975ba7bc20342a50d989258e5be9b26852babd0fa8ef"
     },
+    "shops_least": {
+      "file": "shops_least.glb",
+      "bytes": 125436,
+      "source": ".cache/draft/export/shops_least.glb",
+      "sourceBytes": 380644,
+      "sourceSha256": "fa8558338ba1c09526a7af94d0aedf3b2c5254287056d36ccf1030cccc0b7b3e"
+    },
+    "skyline": {
+      "file": "skyline.glb",
+      "bytes": 2130204,
+      "source": ".cache/draft/export/skyline.glb",
+      "sourceBytes": 13235228,
+      "sourceSha256": "071c37f5ed5814a7a79341666456dc76ae1cbd497f42f41c87aa56b43a818329"
+    },
+    "skyline_far": {
+      "file": "skyline_far.glb",
+      "bytes": 1438452,
+      "source": ".cache/draft/export/skyline_far.glb",
+      "sourceBytes": 8612512,
+      "sourceSha256": "6aafced5d07e1cc959e50c3da67275d4c0abfbc736962f6e36f82884a2f26f6c"
+    },
+    "skyline_least": {
+      "file": "skyline_least.glb",
+      "bytes": 444408,
+      "source": ".cache/draft/export/skyline_least.glb",
+      "sourceBytes": 2152596,
+      "sourceSha256": "ecb78cc9dbbd24f51d36b3556d6f84042fa79f08cc8634be5cd35808bb89c600"
+    },
+    "stores": {
+      "file": "stores.glb",
+      "bytes": 1435132,
+      "source": ".cache/draft/export/stores.glb",
+      "sourceBytes": 10271348,
+      "sourceSha256": "d91a078dcae6de393c1bcb2b8ccf97381a716ea26677ef288372477387960e28"
+    },
+    "stores_far": {
+      "file": "stores_far.glb",
+      "bytes": 772084,
+      "source": ".cache/draft/export/stores_far.glb",
+      "sourceBytes": 5260340,
+      "sourceSha256": "a3eb44af392a5dcd3519ac9d20a3017580cfd0ad7430d9ed57f2ec8cc994b9c4"
+    },
+    "stores_least": {
+      "file": "stores_least.glb",
+      "bytes": 104424,
+      "source": ".cache/draft/export/stores_least.glb",
+      "sourceBytes": 328784,
+      "sourceSha256": "029fb6d8988febee8850a0ae37ee9f2c61dabf45b2d8c8fc4a402a8912e58534"
+    },
     "street": {
       "file": "street.glb",
-      "bytes": 719952,
+      "bytes": 1117548,
       "source": ".cache/draft/export/street.glb",
-      "sourceBytes": 3176240,
-      "sourceSha256": "e4284bfaff81e5fc4c93ab30d16cdd20859fdf0ae2d1f37f199b26508abe6bef"
+      "sourceBytes": 6765204,
+      "sourceSha256": "154ce893c858dec92ee9aa71eb48655115bdc2cc53f34d872d3dd765c02e954e"
     },
     "street_far": {
       "file": "street_far.glb",
-      "bytes": 371764,
+      "bytes": 394248,
       "source": ".cache/draft/export/street_far.glb",
-      "sourceBytes": 1336940,
-      "sourceSha256": "28e840d4dc4bbab4fce19cefcc96d0d04c7604b5ce700516738e7abb3753bf7f"
+      "sourceBytes": 1432540,
+      "sourceSha256": "cdecf26f9e68a74cb81c8fb42b8b008be9b4320886a457f2fec23c0169fbb2f0"
+    },
+    "street_least": {
+      "file": "street_least.glb",
+      "bytes": 106756,
+      "source": ".cache/draft/export/street_least.glb",
+      "sourceBytes": 184544,
+      "sourceSha256": "037495a061acd43fceb283685fbf446c7803bcb0dc0758cb5727a40dbaf77579"
     },
     "towers": {
       "file": "towers.glb",
@@ -113,6 +330,13 @@
       "sourceBytes": 2937616,
       "sourceSha256": "853d7a5cae3e82b12793a976545de2069b5ef4af12da6074561d0dc69460e435"
     },
+    "towers_least": {
+      "file": "towers_least.glb",
+      "bytes": 176100,
+      "source": ".cache/draft/export/towers_least.glb",
+      "sourceBytes": 819296,
+      "sourceSha256": "5a44f8026db698effa04e8dd7a50b7abdba388f4ed231bef8a75a69a2320ecbb"
+    },
     "trees": {
       "file": "trees.glb",
       "bytes": 1852372,
@@ -126,6 +350,13 @@
       "source": ".cache/draft/export/trees_far.glb",
       "sourceBytes": 644948,
       "sourceSha256": "7dafb5477ff74dfe6cc17a6e9858f1c3a0e21f25df256e1bb8af5445da642e51"
+    },
+    "trees_least": {
+      "file": "trees_least.glb",
+      "bytes": 63780,
+      "source": ".cache/draft/export/trees_least.glb",
+      "sourceBytes": 95904,
+      "sourceSha256": "4611bccf9820eb36b9ba58ca22b68f0380cacbe14d0aa6508e865fe4b6e9fa86"
     },
     "vehicles": {
       "file": "vehicles.glb",
@@ -141,12 +372,40 @@
       "sourceBytes": 1563028,
       "sourceSha256": "18b10bef9906daebbda19f543b4600fc14225d109db6f2c436e97da1c1dc8709"
     },
+    "vehicles_least": {
+      "file": "vehicles_least.glb",
+      "bytes": 61952,
+      "source": ".cache/draft/export/vehicles_least.glb",
+      "sourceBytes": 226564,
+      "sourceSha256": "42d49c8941ad9dfb4b339f4385ba768e6d6e26a7c68d58e7637d02ff9d680e2f"
+    },
     "water": {
       "file": "water.glb",
       "bytes": 122144,
       "source": ".cache/draft/export/water.glb",
       "sourceBytes": 337776,
       "sourceSha256": "9d288bfe0b5d6d4a651571101a5eed0f947b5ac06f9b312f3ea58f570809f6d8"
+    },
+    "yard": {
+      "file": "yard.glb",
+      "bytes": 147876,
+      "source": ".cache/draft/export/yard.glb",
+      "sourceBytes": 482568,
+      "sourceSha256": "9960040c5f5e5c9354cb0601c30d6e9d6c09d90811b16113d2bdb4535e0bbecf"
+    },
+    "yard_far": {
+      "file": "yard_far.glb",
+      "bytes": 70784,
+      "source": ".cache/draft/export/yard_far.glb",
+      "sourceBytes": 206604,
+      "sourceSha256": "17713be0541bf354c281f3e6d9c4a96a5fbc32a5405113aca9b1ccdcc1fa9551"
+    },
+    "yard_least": {
+      "file": "yard_least.glb",
+      "bytes": 20884,
+      "source": ".cache/draft/export/yard_least.glb",
+      "sourceBytes": 28296,
+      "sourceSha256": "12ad35378c775d85fe264f640a39f5721ee4fdc69cbb12e3d710cfcd2468e2d4"
     }
   }
 }
