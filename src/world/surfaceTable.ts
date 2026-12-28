@@ -5,7 +5,7 @@
 import { DataTexture, DataUtils, HalfFloatType, NearestFilter, RGBAFormat, UnsignedByteType } from 'three';
 import paletteJson from '../../blender/palette.json';
 import { RECIPES, tileOf } from './finishes';
-import { glassCode } from './windows';
+import { glassNumber } from './rooms';
 
 interface Surface {
   readonly pattern: string;
@@ -14,10 +14,6 @@ interface Surface {
   readonly roughness: number;
   /** It gives light: a lamp's globe or a bulb. */
   readonly glow?: number;
-  /** Glass only: what lies behind it, what a shop shows, and a cafe's cloth. */
-  readonly behind?: string;
-  readonly goods?: string;
-  readonly cloth?: string;
 }
 
 const SURFACES = paletteJson.surfaces.swatches as Record<string, Surface>;
@@ -35,7 +31,7 @@ let recipes: DataTexture | null = null;
 
 /**
  * One texel per colour, in the palette's own order: R its pattern, G scale, B relief, A roughness.
- * Glass has G and B from glassCode. Pattern "none" has no scale: G says how much it glows (255: 2.55).
+ * Glass has its number in G (rooms.ts). Pattern "none" has no scale: G says how much it glows (255: 2.55).
  */
 export function surfaceTable(): DataTexture {
   if (table) return table;
@@ -48,7 +44,7 @@ export function surfaceTable(): DataTexture {
     if (surface.glow && surface.pattern !== 'none') throw new Error(`palette.json: "${name}" glows, so its pattern must be "none".`);
     const [g, b] =
       surface.pattern === 'glass'
-        ? glassCode(surface.behind, surface.goods, surface.cloth)
+        ? [glassNumber(name), 0]
         : [surface.pattern === 'none' ? 100 * (surface.glow ?? 0) : (((surface.scale ?? 1) - 0.5) / 1.5) * 255, (surface.relief ?? 0) * 255];
     data.set([kind, Math.round(g), Math.round(b), Math.round(surface.roughness * 255)], 4 * index);
   });

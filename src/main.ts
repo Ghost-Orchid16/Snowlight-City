@@ -63,6 +63,7 @@ import { Life } from './world/life';
 import { applySurfaces, setSurfaceLevel } from './world/surfaces';
 import { swatchColor } from './world/palette';
 import { drawFinishes } from './world/finishes';
+import { drawRooms } from './world/rooms';
 import { layGroundShade, setWindowGlow } from './world/shade';
 import { Snowfall } from './world/snowfall';
 import { findEdges, makeSpray, setPuffView } from './world/spray';
@@ -219,7 +220,10 @@ async function boot(): Promise<void> {
   scene.add(ground);
 
   // --- Models -----------------------------------------------------------------------------
-  if (surfaces) drawFinishes(renderer.three);
+  if (surfaces) {
+    drawFinishes(renderer.three);
+    drawRooms(renderer.three);
+  }
   const sources: Record<string, LoadedModel['source']> = {};
   let ready = false;
   try {

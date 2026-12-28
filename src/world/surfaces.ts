@@ -7,7 +7,7 @@
  *   finishes.ts draws a picture of each when the game starts. The same UV that picks a colour also picks its
  *   surface (surfaceTable.ts).
  * - surfaceShader.ts lays the pictures on (look steps 2 and 5), snow.ts the snow, roads.ts the roads and
- *   windows.ts the rooms behind the glass. noise.ts draws the sheet of noise that everything is mixed from.
+ *   windows.ts the rooms behind the glass, which are pictures as well (rooms.ts). noise.ts draws the sheet of noise that everything is mixed from.
  *   moon.ts, lamps.ts and shade.ts light them, night.ts puts the air of the night over them.
  * - Patterns are laid out in the model's own space, so they stay put on it.
  */
@@ -16,7 +16,6 @@ import { MIRROR_PARS, MIRROR_UNIFORMS } from '../core/mirror';
 import { BANK_NORMAL, BANK_PARS, BANK_POINT } from './banks';
 import { FINISH_PARS, FINISH_UNIFORMS, KINDS } from './finishes';
 import { CITY_PARS, lamplit } from './lamps';
-import { maskSheet } from './masks';
 import { MOON_UNIFORMS } from './moon';
 import { MOVE_NORMAL, MOVE_PARS, MOVE_POINT, movesOf } from './movers';
 import { nightfall } from './night';
@@ -27,12 +26,13 @@ import { swatchColor } from './palette';
 import { WATER_UNIFORMS } from './water';
 import { WATER_LIGHT, WATER_MAP, WATER_NORMAL, WATER_PARS } from './waterShader';
 import { ROAD_PARS } from './roads';
+import { ROOM_UNIFORMS } from './rooms';
 import { shaded } from './shade';
 import { SNOW_LIGHT, SNOW_MAP, SNOW_PARS } from './snow';
 import { MIRROR_LIGHT, NORMAL, PALETTE_MAP, PALETTE_NORMAL, PALETTE_PARS, PALETTE_VERTEX, SHINE, SURFACE_PARS, VERTEX_MAIN, VERTEX_PARS } from './surfaceShader';
 import { recipeTable, surfaceTable } from './surfaceTable';
 import { followSwitches, setSwitches } from './switches';
-import { windowTable, WINDOW_MAP, WINDOW_PARS, WINDOW_VERTEX, WINDOW_VERTEX_PARS } from './windows';
+import { WINDOW_MAP, WINDOW_PARS, WINDOW_VERTEX, WINDOW_VERTEX_PARS } from './windows';
 
 const patched = new Set<Material>();
 
@@ -43,10 +43,10 @@ function patch(material: Material, kind: 'palette' | 'snow' | 'water'): void {
   const water = kind === 'water';
   const afar = material.userData.afar === true;
   const moves = movesOf(material);
-  followSwitches(material, { ...(afar ? { SURF_BUMP: 0, SURF_STEPS: 0 } : {}), ...(material.userData.road ? { ROAD: 1 } : {}), ...(moves ? { MOVING: 1 } : {}), ...(material.userData.bank ? { BANK: 1 } : {}) });
+  followSwitches(material, { ...(afar ? { SURF_BUMP: 0 } : {}), ...(material.userData.road ? { ROAD: 1 } : {}), ...(moves ? { MOVING: 1 } : {}), ...(material.userData.bank ? { BANK: 1 } : {}) });
   // Snow has no underside, nor have models for seeing from afar: from their back faces alone, light would shine through them.
   if (kind === 'snow' || afar) material.shadowSide = DoubleSide;
-  material.customProgramCacheKey = () => `snowlight-surfaces-17-${kind}`;
+  material.customProgramCacheKey = () => `snowlight-surfaces-18-${kind}`;
   material.onBeforeCompile = (shader) => {
     lamplit(shader, 'vSurfWorld', 'snowy', true);
     shaded(shader, 'vSurfWorld');
@@ -60,11 +60,9 @@ function patch(material: Material, kind: 'palette' | 'snow' | 'water'): void {
     if (water) Object.assign(shader.uniforms, WATER_UNIFORMS);
     if (moves) shader.uniforms.moveSheet = moves;
     if (palette) {
-      Object.assign(shader.uniforms, {
+      Object.assign(shader.uniforms, ROOM_UNIFORMS, {
         surfaceProps: { value: surfaceTable() },
         surfRecipes: { value: recipeTable() },
-        winMask: { value: maskSheet() },
-        winTable: { value: windowTable() },
         paintSheet: paintUniform(),
       });
     }
@@ -107,7 +105,7 @@ export function applySurfaces(root: Object3D): void {
   });
 }
 
-/** From the quality preset: 0 textures only (Low), 1 with relief and simple parallax (Medium), 2 with deep parallax (High). */
+/** From the quality preset: 0 without the relief of snow and roads (Low). */
 export function setSurfaceLevel(level: number): void {
-  setSwitches({ SURF_BUMP: level > 0 ? 1 : 0, SURF_STEPS: level >= 2 ? 8 : level === 1 ? 1 : 0 });
+  setSwitches({ SURF_BUMP: level > 0 ? 1 : 0 });
 }

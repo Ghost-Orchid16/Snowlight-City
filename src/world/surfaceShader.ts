@@ -30,6 +30,15 @@ vSurfView = ( cameraPosition - vSurfWorld ) * mat3( surfModel ); // turned back 
 #endif
 `;
 
+/** A number from 0 to 1 for every place, without any order. */
+export const HASH = /* glsl */ `
+float surfHash( vec2 p ) {
+  p = fract( p * vec2( 123.34, 456.21 ) );
+  p += dot( p, p + 45.32 );
+  return fract( p.x * p.y );
+}
+`;
+
 /** Declarations every surface needs. */
 export const SURFACE_PARS = /* glsl */ `
 #if MOVING > 0
@@ -41,12 +50,7 @@ varying vec3 vSurfView;
 varying vec3 vSurfWorld;
 ${SHEET_PARS}
 
-float surfHash( vec2 p ) {
-  p = fract( p * vec2( 123.34, 456.21 ) );
-  p += dot( p, p + 45.32 );
-  return fract( p.x * p.y );
-}
-
+${HASH}
 float surfNoise( vec2 p ) {
   vec2 i = floor( p );
   vec2 f = fract( p );
@@ -168,7 +172,7 @@ float surfHeight = 0.0;
     // Shovelled paving: damp in places, with a thin film of snow in others, streaked by the shovel.
     float fine = 1.4 * finish.g - 0.7;
     float damp = smoothstep( - 0.05, 0.2, - wide.r - 0.3 * fine );
-    float left = smoothstep( 0.08, 0.42, wide.r + 0.25 * fine );
+    float left = smoothstep( 0.08, 0.42, wide.r + 0.1 * fine );
     colour = mix( colour * mix( 1.0, 0.7, damp ), snowColour * 0.94, 0.85 * left );
     surfRough = mix( surfRough - 0.4 * damp, 0.95, left );
     surfWet = 0.4 * damp * ( 1.0 - left );
