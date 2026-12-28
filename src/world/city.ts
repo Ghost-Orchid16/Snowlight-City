@@ -39,6 +39,7 @@ export const CITY_VIEWS: Record<string, TableView> = {
   'city-rows': { target: [112, 5, 18], yaw: -24, pitch: 30, distance: 50, fov },
   'city-homes': { target: [-338, 0, -250], yaw, pitch: 45, distance: 110, fov },
   'city-downtown': { target: [196, 20, -176], yaw, pitch: 36, distance: 300, fov },
+  'city-towers': { target: [190, 0, -176], yaw, pitch: 57, distance: 620, fov },
   'city-rink': { target: [187, 1, -200], yaw: 12, pitch: 50, distance: 78, fov },
   'city-hall': { target: [40, 6, -190], yaw, pitch: 38, distance: 110, fov },
   'city-church': { target: [97, 6, 84], yaw, pitch: 34, distance: 76, fov },
