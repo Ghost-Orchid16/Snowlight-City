@@ -360,7 +360,7 @@ float surfMirror = 0.0;
 
 /** After the lights: metal and glossy paint mirror the sky and the ground, softly. Wet and icy ground shows the city in it. */
 export const MIRROR_LIGHT = /* glsl */ `
-#if NIGHT > 0 && LAMPS > 1
+#if NIGHT > 0
 vec3 wetUp = normalize( mix( vec3( 0.0, 1.0, 0.0 ), inverseTransformDirection( normal, viewMatrix ), 0.35 ) );
 vec3 wetLook = normalize( vSurfWorld - cameraPosition );
 float wetApart = mirrorApart( vSurfWorld, reflect( wetLook, wetUp ), 5.0 );

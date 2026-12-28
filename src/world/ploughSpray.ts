@@ -4,7 +4,7 @@
  * from where the plough is now, and the graphics card works it out.
  */
 import { BufferAttribute, BufferGeometry, Vector4, type Points } from 'three';
-import { eachLamp, LAMP_PARS } from './lamps';
+import { LAMP_PARS } from './lamps';
 import { ROAD_LEVEL } from './layout';
 import { halton, makePuffs, PUFF_FRAGMENT, PUFF_UNIFORMS } from './spray';
 
@@ -47,7 +47,7 @@ void main() {
   vec3 place = vec3( at.x + s * p.z + c * p.x, ${ROAD_LEVEL} + max( p.y, 0.04 ), at.y + c * p.z - s * p.x );
   vec3 light = spraySky;
   #if LAMPS > 0
-    ${eachLamp('place', 'light += 0.4 * lampLight;', '1')}
+    light += 0.4 * lampsAt( place );
   #endif
   vec4 seen = viewMatrix * vec4( place, 1.0 );
   vec2 streak = ( viewMatrix * vec4( - c, 0.6, s, 0.0 ) ).xy;

@@ -10,7 +10,7 @@ import { BufferAttribute, BufferGeometry, Color, CustomBlending, Matrix4, OneFac
 import { AIR_UNIFORMS, LAYER } from '../core/layers';
 import { DEPTH_PARS } from '../core/occlusion';
 import type { Placed } from './stock';
-import { eachLamp, LAMP_PARS, LAMP_UNIFORMS } from './lamps';
+import { LAMP_PARS, LAMP_UNIFORMS } from './lamps';
 import { noiseSheet, SHEET_PARS } from './noiseSheet';
 import { followSwitches } from './switches';
 import { WIND_PARS, WIND_UNIFORMS, WIND_WAY } from './wind';
@@ -132,7 +132,7 @@ void main() {
 
   vec3 light = spraySky;
   #if LAMPS > 0
-    ${eachLamp('place', 'light += 0.4 * lampLight;', '1')}
+    light += 0.4 * lampsAt( place );
   #endif
   vec4 seen = viewMatrix * vec4( place, 1.0 );
   vec2 streak = ( viewMatrix * vec4( WIND_WAY, 0.0 ) ).xy;

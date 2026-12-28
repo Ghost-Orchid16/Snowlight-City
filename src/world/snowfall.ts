@@ -12,7 +12,7 @@
 import { BufferAttribute, BufferGeometry, Color, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, Points, ShaderMaterial, Vector3, Vector4, type IUniform, type PerspectiveCamera } from 'three';
 import { AIR_UNIFORMS, LAYER } from '../core/layers';
 import { DEPTH_PARS } from '../core/occlusion';
-import { eachLamp, LAMP_PARS, LAMP_UNIFORMS } from './lamps';
+import { LAMP_PARS, LAMP_UNIFORMS } from './lamps';
 import { followSwitches } from './switches';
 import { WIND_PARS, WIND_UNIFORMS, WIND_WAY, windRun } from './wind';
 
@@ -87,7 +87,7 @@ void main() {
 
   vec3 light = snowSky;
   #if LAMPS > 0
-    if ( layer < ${N - 1} ) ${eachLamp('place', 'light += 0.42 * lampLight;', '1')}
+    if ( layer < ${N - 1} ) light += 0.42 * lampsAt( place );
   #endif
   light *= 0.82 + 0.3 * sin( cityTime * windWhole( mix( 1.1, 2.3, other ) ) + 6.2832 * lot.w ); // it turns over as it falls
 

@@ -15,7 +15,6 @@ import { RIPPLE_SLOPE } from './ripples';
 const DRIFT = 4;
 
 export const WATER_PARS = /* glsl */ `
-#define SHINY // lamps glint in it on every quality level
 uniform sampler2D waterChart; // red, green: the flow in metres a second; blue: metres from the shore; alpha: 0 a river, 0.6 to 1 a pond, 1 where people skate
 uniform vec4 waterRect; // the chart's corner (x, z), and one over its size
 uniform sampler2D waterRipples;
@@ -213,7 +212,7 @@ normal = normalize( normal + ( viewMatrix * vec4( waterTilt.x, 0.0, waterTilt.y,
  */
 export const WATER_LIGHT = /* glsl */ `
 #if NIGHT > 0
-#define WATER_LOOKS ( LAMPS > 1 ? 5 : 1 )
+#define WATER_LOOKS 5
 vec3 waterUp = inverseTransformDirection( normal, viewMatrix );
 vec3 waterLook = normalize( vSurfWorld - cameraPosition );
 float waterApart = mirrorApart( vSurfWorld, reflect( waterLook, waterUp ), 6.0 );

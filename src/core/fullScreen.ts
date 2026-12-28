@@ -12,15 +12,15 @@ void main() {
   gl_Position = vec4( position.xy, 0.0, 1.0 );
 }`;
 
-/** `target` null: the screen. A material without a vertex shader of its own gets the plain one, with `vUv`. */
-export function drawFull(renderer: WebGLRenderer, material: ShaderMaterial, target: WebGLRenderTarget | null): void {
+/** `target` null: the screen. `layer`: of a target that has some. A material without a vertex shader of its own gets the plain one, with `vUv`. */
+export function drawFull(renderer: WebGLRenderer, material: ShaderMaterial, target: WebGLRenderTarget | null, layer = 0): void {
   material.vertexShader = FULL_VERTEX;
   material.depthTest = false;
   material.depthWrite = false;
   mesh.material = material;
   const clear = renderer.autoClear;
   renderer.autoClear = false;
-  renderer.setRenderTarget(target);
+  renderer.setRenderTarget(target, layer);
   renderer.render(mesh, camera);
   renderer.autoClear = clear;
 }

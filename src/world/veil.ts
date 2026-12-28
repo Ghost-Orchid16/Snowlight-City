@@ -5,18 +5,17 @@
  * - Low mist, on Medium and High: along every line of sight, how much of it is there between the camera
  *   and the ground? It lies knee-deep in the streets and thicker over the water, in wisps. In the streets
  *   the wind moves them (wind.ts), over a river they go with the water (the flow map of shore.ts).
- * - It takes the light of the moon, and that of lamps and shop windows near it. Their light is drawn once
- *   as a map seen from above, because working it out for every step along every line would take too long.
+ * - It takes the light of the moon, and that of lamps and shop windows near it (lamps.ts).
  * - The light in the air itself comes on top: the bells of the street lamps and the shafts of the windows
  *   (beams.ts), and on High moonbeams between the roofs (moonbeams.ts).
  */
-import { Color, HalfFloatType, LinearFilter, Matrix4, NearestFilter, ShaderMaterial, Vector2, Vector3, Vector4, WebGLRenderTarget, type IUniform, type PerspectiveCamera, type Texture, type Vector4Tuple, type WebGLRenderer } from 'three';
+import { Color, HalfFloatType, Matrix4, NearestFilter, ShaderMaterial, Vector2, Vector3, Vector4, WebGLRenderTarget, type IUniform, type PerspectiveCamera, type Texture, type Vector4Tuple, type WebGLRenderer } from 'three';
 import { drawFull } from '../core/fullScreen';
 import { AIR_UNIFORMS } from '../core/layers';
 import { DEPTH_PARS } from '../core/occlusion';
 import type { AirVeil } from '../core/post';
 import { Beams } from './beams';
-import { CITY_PARS, eachLamp, LAMP_CELL, LAMP_PARS, LAMP_UNIFORMS, type Lamp } from './lamps';
+import { LAMP_PARS, LAMP_UNIFORMS, type Lamp } from './lamps';
 import { MOON_UNIFORMS } from './moon';
 import { Moonbeams } from './moonbeams';
 import { MOON_WAY, NIGHT_PARS, NIGHT_UNIFORMS } from './night';
@@ -41,8 +40,6 @@ const uniforms = {
   veilTexel: { value: new Vector2(1, 1) },
   /** Where there is mist: x and z of two corners. */
   veilField: { value: new Vector4(-1e4, -1e4, 1e4, 1e4) },
-  /** The lamps' light seen from above. */
-  veilLamps: { value: null } as IUniform<Texture | null>,
   /** What the mist makes of moon and sky. */
   veilMoon: { value: new Color(0.052, 0.074, 0.118) },
   veilThick: { value: 1 },
@@ -56,12 +53,10 @@ const VEIL = /* glsl */ `
 precision highp float;
 ${DEPTH_PARS}
 ${NIGHT_PARS}
-${CITY_PARS}
+${LAMP_PARS}
 uniform mat4 veilEye;
 uniform vec2 veilTexel;
 uniform vec4 veilField;
-uniform sampler2D veilLamps;
-uniform vec4 lampField;
 uniform vec3 veilMoon;
 uniform float veilThick;
 uniform sampler2D veilBeams;
@@ -117,7 +112,10 @@ void main() {
     for ( int i = 0; i < LOOKS; i ++ ) {
       vec3 place = from + ray * ( start + part * ( float( i ) + 0.5 ) );
       float taken = 1.0 - exp( - mistAt( place ) * part * longer );
-      vec3 lamps = textureLod( veilLamps, ( place.xz - lampField.xy ) / ( ${LAMP_CELL.toFixed(1)} * lampField.zw ), 0.0 ).rgb;
+      vec3 lamps = vec3( 0.0 );
+      #if LAMPS > 0
+        lamps = lampsAt( vec3( place.x, 0.4, place.z ) );
+      #endif
       light += left * taken * nightClear( longer * ( start + part * ( float( i ) + 0.5 ) ) ) * ( moon + 0.26 * lamps );
       left *= 1.0 - taken;
     }
@@ -129,29 +127,13 @@ void main() {
   gl_FragColor = vec4( light, left );
 }`;
 
-const LAMPS_FROM_ABOVE = /* glsl */ `
-precision highp float;
-${LAMP_PARS}
-varying vec2 vUv;
-void main() {
-  vec3 sum = vec3( 0.0 );
-  #if LAMPS > 0
-    vec3 place = vec3( lampField.x + vUv.x * lampField.z * ${LAMP_CELL.toFixed(1)}, 0.4, lampField.y + vUv.y * lampField.w * ${LAMP_CELL.toFixed(1)} );
-    ${eachLamp('place', 'sum += lampLight;', '3')}
-  #endif
-  gl_FragColor = vec4( sum, 1.0 );
-}`;
-
 export class Veil implements AirVeil {
   /** One of its texels stands for so many pixels each way. 0: no veil. */
   step = 0;
   private readonly target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false });
-  private readonly above = new WebGLRenderTarget(1, 1, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
   private readonly look = new ShaderMaterial({ name: 'Veil', fragmentShader: VEIL, uniforms, defines: { STEP: 2, LOOKS: 6, BEAMS: 0 } });
-  private readonly lamps = new ShaderMaterial({ name: 'LampsFromAbove', fragmentShader: LAMPS_FROM_ABOVE, uniforms });
   private width = 1;
   private height = 1;
-  private drawn: { list: unknown; lit: number } | null = null;
   private beams: Beams | null = null;
   private readonly moonbeams = new Moonbeams(uniforms);
   private looks = 6;
@@ -159,10 +141,8 @@ export class Veil implements AirVeil {
 
   constructor() {
     this.target.texture.name = 'Veil';
-    uniforms.veilLamps.value = this.above.texture;
     uniforms.veilBeams.value = this.moonbeams.texture;
     followSwitches(this.look);
-    followSwitches(this.lamps);
   }
 
   get texture(): Texture {
@@ -215,15 +195,6 @@ export class Veil implements AirVeil {
   /** Draw it, from the depth of the finished city. */
   render(renderer: WebGLRenderer, eye: PerspectiveCamera): void {
     if (this.step <= 0) return;
-    const list = LAMP_UNIFORMS.lampList!.value as unknown;
-    const lit = LAMP_UNIFORMS.cityLit!.value as number;
-    if (this.drawn?.list !== list || this.drawn?.lit !== lit) {
-      const field = LAMP_UNIFORMS.lampField!.value as Vector4;
-      const fine = Math.min(3 * LAMP_CELL, 2048 / Math.max(field.z, field.w));
-      this.above.setSize(Math.ceil(field.z * fine), Math.ceil(field.w * fine));
-      drawFull(renderer, this.lamps, this.above);
-      this.drawn = { list, lit };
-    }
     uniforms.veilEye.value.copy(eye.matrixWorld);
     const across = eye.getWorldDirection(new Vector3()).cross(MOON_WAY);
     if (across.lengthSq() > 1e-4) uniforms.veilAcross.value.set(...across.normalize().toArray(), uniforms.veilAcross.value.w);
@@ -238,6 +209,6 @@ export class Veil implements AirVeil {
   }
 
   dispose(): void {
-    for (const thing of [this.target, this.above, this.look, this.lamps, this.moonbeams, this.beams]) thing?.dispose();
+    for (const thing of [this.target, this.look, this.moonbeams, this.beams]) thing?.dispose();
   }
 }

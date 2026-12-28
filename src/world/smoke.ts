@@ -5,7 +5,7 @@
 import { BufferAttribute, BufferGeometry, Matrix4, Vector3, type Points } from 'three';
 import { DEPTH_PARS } from '../core/occlusion';
 import type { Placed } from './stock';
-import { eachLamp, LAMP_PARS } from './lamps';
+import { LAMP_PARS } from './lamps';
 import { chance } from './layout';
 import { SHEET_PARS } from './noiseSheet';
 import { makePuffs, PUFF_UNIFORMS } from './spray';
@@ -33,7 +33,7 @@ void main() {
   place.y += 2.6 * ( 1.0 - exp( - 0.36 * age ) ) + 0.4 * age;
   vec3 light = 1.35 * spraySky;
   #if LAMPS > 0
-    ${eachLamp('place', 'light += 0.35 * lampLight;', '1')}
+    light += 0.35 * lampsAt( place );
   #endif
   vec4 seen = viewMatrix * vec4( place, 1.0 );
   float size = ( 0.6 + 0.36 * age ) * sprayPixels / - seen.z, drawn = clamp( size, 2.0, 300.0 );

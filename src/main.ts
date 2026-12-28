@@ -53,7 +53,7 @@ import { showHint } from './ui/hint';
 import { endLoading, showLoaded } from './ui/loading';
 import { OVERVIEW_ROWS, detailBox, fitCamera, labelItems, layoutRow, layoutRows, parseCatalogueView } from './world/catalogue';
 import { applyClay, STUDIO_FLOOR, studioBackdrop, studioLights } from './world/clay';
-import { gatherLamps, layLamps, setCityTime, setLampLevel, setLitAmount } from './world/lamps';
+import { gatherLamps, layLamps, setCityTime, setLitAmount } from './world/lamps';
 import { applyCutouts } from './world/masks';
 import { moonlit, type Moon } from './world/moon';
 import { Night } from './world/night';
@@ -323,10 +323,11 @@ async function boot(): Promise<void> {
   // The studio shows things by its own light: there the city's stays off.
   const lit = studio || off.has('lights') ? 0 : MathUtils.clamp(Number(params.get('lit') ?? 1), 0, 1);
   const lamps = gatherLamps(placed);
-  layLamps(lamps);
+  layLamps(renderer.three, lamps);
   if (!off.has('volume')) veil?.setLamps(lamps);
   if (night && !city && !off.has('spray')) scene.add(makeSpray(findEdges(placed)));
   setLitAmount(lit);
+  setSwitches({ LAMPS: lit > 0 ? 1 : 0 });
   setWindowGlow(lit);
   const middle = bounds.getCenter(new Vector3());
   if (studio) renderer.onResize(() => studioBackdrop(scene, camera.position.distanceTo(middle)));
@@ -355,7 +356,6 @@ async function boot(): Promise<void> {
     city?.chunks.setReach(preset.reach);
     life?.applyPreset(preset);
     setSurfaceLevel(preset.relief);
-    setLampLevel(lit > 0 ? preset.lamps : 0);
     events.emit('quality:changed', { setting, level: preset.level });
   };
   setQuality(qualitySetting);
