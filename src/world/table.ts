@@ -13,7 +13,7 @@ import { BufferAttribute, BufferGeometry, Color, ExtrudeGeometry, Group, Matrix4
 import { CAMERA } from '../config/game';
 import type { Assets } from '../core/assets';
 import { waterInView } from '../core/mirror';
-import { bankHeight, even, layLand, lump, Shore, WATER_LEVEL, type Pond, type River } from './shore';
+import { bankHeight, layLand, lump, measure, Shore, WATER_LEVEL, type Pond, type River } from './shore';
 import { stockOf, type Placed } from './stock';
 import { Floes, type LanePlan } from './floes';
 import { swatchPlace } from './palette';
@@ -219,8 +219,7 @@ export async function makeTable(renderer: WebGLRenderer, assets: Assets, dress: 
   const street = stockOf(placed, 'Street').group;
   root.add(street);
   const [palette, snow] = ['M_Palette', 'M_Snow'].map((name) => street.getObjectByName(`Street:${name}`) as Mesh) as [Mesh, Mesh];
-  // Its triangles are 0.4 m wide, and its slopes are taken from as far to each side.
-  root.add(Object.assign(new Mesh(layLand(even(LEFT, TABLE[2], 0.4), even(BACK, TABLE[3], 0.4), [0.4, 0.4], height), snow.material), { name: 'Land' }));
+  root.add(Object.assign(new Mesh(layLand(measure(LEFT, RIGHT, BACK, FRONT, [160, 115], (x, z) => height(x, z) ?? NaN)), snow.material), { name: 'Land' }));
 
   // The base: painted boards that follow the ground along the edges, as on a museum model.
   const edge = (x: number, z: number): number => {
