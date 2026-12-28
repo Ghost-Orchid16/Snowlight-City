@@ -1,21 +1,20 @@
-// Optimise the laptop's Blender exports for the web.
+// Put the city's models into the game.
 //
-//   npm run models
+//   npm run draft && npm run models
 //
-// Reads blender/export/*.glb (committed by the laptop), writes public/models/*.glb with meshopt
-// compression and rewrites public/models/manifest.json, which the game reads to know which models
-// exist. No simplification; custom attributes, extras and marker nodes are kept (see lib/gltf.mjs).
-// Runs anywhere with Node (cloud or laptop); it does not need Blender.
+// Takes what the kit has built (.cache/draft/export), or the laptop's Blender exports (blender/export) if there
+// are any, writes public/models/*.glb with meshopt compression and rewrites public/models/manifest.json, which
+// the game reads to know which models exist. No simplification; custom attributes, extras and marker nodes are
+// kept (see lib/gltf.mjs).
 import { join } from 'node:path';
-import { buildModels, repoRelative } from './lib/gltf.mjs';
+import { buildModels, modelSource, repoRelative } from './lib/gltf.mjs';
+import { PIPELINE_ASSET } from './lib/pipeline-spec.mjs';
 import { ROOT } from './lib/vite-server.mjs';
 
-const srcDir = join(ROOT, 'blender', 'export');
+const { dir: srcDir, kit } = modelSource();
 const outDir = join(ROOT, 'public', 'models');
 
 console.log(`models: ${repoRelative(srcDir)}/*.glb -> ${repoRelative(outDir)}/`);
-const { count, manifestPath } = await buildModels({ srcDir, outDir });
-if (count === 0) {
-  console.log('models: no Blender exports yet. The game uses its in-code placeholders until the laptop build is pushed.');
-}
+const { count, manifestPath } = await buildModels({ srcDir, outDir, skip: kit ? [PIPELINE_ASSET] : [] }); // it is there for tests only
+if (count === 0) console.log('models: nothing to take. Run `npm run draft` first.');
 console.log(`models: wrote ${repoRelative(manifestPath)} (${count} model${count === 1 ? '' : 's'})`);

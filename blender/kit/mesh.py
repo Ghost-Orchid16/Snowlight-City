@@ -24,6 +24,17 @@ from contextlib import contextmanager
 
 ATTRIBUTE_SIZES = {"FLOAT": 1, "FLOAT2": 2, "FLOAT_VECTOR": 3, "FLOAT_COLOR": 4}
 EPS = 1e-9
+# Metres: what the far versions of models leave out (shapes.coarse() sets it): pieces shorter than the first
+# number, and thinner than the second. Whatever gives light stays, and so does glass.
+SMALLEST = (0.0, 0.0)
+
+
+def too_small(points):
+    """Whether a piece is left out of the model being built."""
+    if SMALLEST[0] <= 0.0:
+        return False
+    size = sorted(max(p[k] for p in points) - min(p[k] for p in points) for k in range(3))
+    return size[2] < SMALLEST[0] or size[1] < SMALLEST[1]
 
 
 # -- vectors --------------------------------------------------------------------------------------
@@ -237,6 +248,9 @@ class Mesh:
         self.materials = list(materials)  # material names, in slot order
         self.positions = []
         self.attributes = {}  # name -> (data_type, [value tuple per vertex])
+        self.corner_attributes = {}  # name -> (data_type, [value tuple per corner]); added to the finished mesh (kit/shade.py)
+        self.extras = {}  # more facts about the object, for the browser (glTF extras; Blender custom properties)
+        self.floods = []  # what floodlights shine on (Kit.floodlit): (first triangle, end, foot, reach); not exported
         self.attribute_order = []
         self.triangles = []  # (a, b, c) vertex indices, counter-clockwise seen from outside
         self.normals = []  # one unit normal per corner: 3 per triangle
@@ -280,6 +294,32 @@ class Mesh:
     def surface_area(self):
         return sum(self.triangle_area(i) for i in range(len(self.triangles)))
 
+    def keep(self, wanted):
+        """Leave out every triangle t for which wanted(t) is not true, and the points that only those used."""
+        kept = [t for t in range(len(self.triangles)) if wanted(t)]
+        count, floods = 0, []
+        before = []  # how many triangles before t stay
+        marks = set(kept)
+        for t in range(len(self.triangles) + 1):
+            before.append(count)
+            count += t in marks
+        for first, end, foot, reach in self.floods:
+            floods.append((before[first], before[end], foot, reach))
+        self.floods = floods
+        used = sorted({i for t in kept for i in self.triangles[t]})
+        place = {old: new for new, old in enumerate(used)}
+        self.positions = [self.positions[i] for i in used]
+        for name, (kind, values) in self.attributes.items():
+            self.attributes[name] = (kind, [values[i] for i in used])
+        for name, (kind, values) in self.corner_attributes.items():
+            self.corner_attributes[name] = (kind, [values[3 * t + k] for t in kept for k in range(3)])
+        self.normals = [self.normals[3 * t + k] for t in kept for k in range(3)]
+        for layer, values in self.uvs.items():
+            self.uvs[layer] = [values[3 * t + k] for t in kept for k in range(3)]
+        self.tri_material = [self.tri_material[t] for t in kept]
+        self.tri_swatch = [self.tri_swatch[t] for t in kept]
+        self.triangles = [tuple(place[i] for i in self.triangles[t]) for t in kept]
+
     def check(self):
         """Internal consistency; raises ValueError on the first problem."""
         corners = 3 * len(self.triangles)
@@ -291,6 +331,9 @@ class Mesh:
         for name, (_, values) in self.attributes.items():
             if len(values) != len(self.positions):
                 raise ValueError("%s: attribute %s has %d values for %d vertices" % (self.name, name, len(values), len(self.positions)))
+        for name, (_, values) in self.corner_attributes.items():
+            if len(values) != corners:
+                raise ValueError("%s: attribute %s has %d values for %d corners" % (self.name, name, len(values), corners))
         if len(self.tri_material) != len(self.triangles) or len(self.tri_swatch) != len(self.triangles):
             raise ValueError("%s: per-triangle data out of step" % self.name)
         for slot in self.tri_material:
@@ -385,12 +428,18 @@ class Builder:
 
     # -- adding geometry ----------------------------------------------------------------------
 
-    def add(self, piece, local_uv=None):
-        """Add a piece. local_uv(point) -> (s, t) in [0, 1] spreads UVMap across the swatch texel."""
+    def add(self, piece, local_uv=None, mask=None, keep=False):
+        """Add a piece. local_uv(point) -> (s, t) in [0, 1] spreads UVMap across the swatch texel.
+        mask: one (u, v) per point of the piece, for the UVMask layer of cut-out cards (kit/masks.py).
+        keep: far models keep it, however thin it is."""
         if self.swatch is None:
             raise ValueError("paint() a swatch before adding geometry")
         mesh = self.mesh
+        if not piece.faces:
+            return len(mesh.positions)
         matrix = self._stack[-1]
+        if not keep and local_uv is None and mask is None and not self.palette.glows(self.swatch) and too_small([m_point(matrix, p) for p in piece.points]):
+            return len(mesh.positions)
         nm = m_normal_matrix(matrix)
         flip = m_det(matrix) < 0.0
         base = len(mesh.positions)
@@ -422,5 +471,5 @@ class Builder:
                         t = min(1.0, max(0.0, t))
                         mesh.uvs["UVMap"].append((rect[0] + (rect[1] - rect[0]) * s, rect[2] + (rect[3] - rect[2]) * t))
                     for layer, value in self._uv.items():
-                        mesh.uvs[layer].append(value)
+                        mesh.uvs[layer].append(mask[corners[k]] if mask and layer == "UVMask" else value)
         return base

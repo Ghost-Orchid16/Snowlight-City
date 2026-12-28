@@ -11,7 +11,9 @@ Faces are wound counter-clockwise seen from outside; generators check this thems
 """
 
 import math
+from contextlib import contextmanager
 
+from . import mesh
 from .mesh import (
     Piece,
     newell_normal,
@@ -25,6 +27,41 @@ from .mesh import (
 )
 
 Z_UP = (0.0, 0.0, 1.0)
+COARSE = 0  # how light shapes come out, for seeing them from afar: 0 not at all, 1 light, 2 lightest (coarse())
+
+
+@contextmanager
+def coarse(smallest=(0.2, 0.03), level=1):
+    """Everything built inside this block is for a far version of a model. The same code builds all versions,
+    so they always agree.
+    level 1: no rounded edges, half the sides on round things, larger cells in the snow, and nothing tiny
+    (mesh.SMALLEST).
+    level 2, for whole districts seen at once: walls without holes, the glass lying flat on them, snow in single
+    sheets, and round things with as few sides as they can have."""
+    global COARSE
+    before, COARSE = (COARSE, mesh.SMALLEST), level
+    mesh.SMALLEST = smallest
+    try:
+        yield
+    finally:
+        COARSE, mesh.SMALLEST = before
+
+
+def _slim(size, axis):
+    """Whether a face of a box (the one across `axis`) is so narrow that nobody misses it from afar."""
+    b, k = (size[i] for i in range(3) if i != axis)
+    area, most = b * k, max(size[0] * size[1], size[1] * size[2], size[0] * size[2])
+    slim = 0.045 if COARSE == 1 else 0.25
+    return min(b, k) < slim and area < 0.5 * most or min(b, k) < 2.0 * slim and area < 0.15 * most
+
+
+def fewer(count, least=5):
+    """How many sides a round thing gets."""
+    if COARSE == 2:
+        return min(count, max(min(least, 4), int(round(0.3 * count))))
+    return count if not COARSE or count <= least else max(least, int(round(0.5 * count)))
+
+
 _FACE_KEYS = {"-x": (0, -1), "+x": (0, 1), "-y": (1, -1), "+y": (1, 1), "-z": (2, -1), "+z": (2, 1)}
 
 
@@ -53,7 +90,9 @@ def box(size, center=(0.0, 0.0, 0.0), chamfer=0.0, open_faces=()):
     """
     h = tuple(abs(float(s)) / 2.0 for s in size)
     opened = {_FACE_KEYS[key] for key in open_faces}
-    c = max(0.0, float(chamfer))
+    if COARSE:
+        opened |= {(a, s) for a in range(3) for s in (-1, 1) if _slim([2.0 * v for v in h], a)}
+    c = 0.0 if COARSE else max(0.0, float(chamfer))
     c = min(c, 0.45 * 2.0 * min(h))
     piece = Piece()
     index = {}
@@ -122,6 +161,15 @@ def quad(p0, p1, p2, p3):
     return piece
 
 
+def pane_uv(x0, x1, z0, z1):
+    """local_uv for window glass (x0, x1, z0, z1) in a facade plane. The texel stands for a pane from the
+    same foot and around the same middle, rounded up to whole decimetres: the browser works out the
+    pane's size from how the UVs run, and can round away the error (src/world/windows.ts)."""
+    width, height = (math.ceil((b - a) * 10.0 - 1e-6) / 10.0 for a, b in ((x0, x1), (z0, z1)))
+    middle = (x0 + x1) / 2.0
+    return lambda p: (0.5 + (p[0] - middle) / width, (p[2] - z0) / height)
+
+
 def wall(u0, u1, v0, v1, frame, holes=(), breaks_u=(), breaks_v=()):
     """A flat wall rectangle with rectangular holes, as a grid of quads with no T-junctions.
 
@@ -131,6 +179,8 @@ def wall(u0, u1, v0, v1, frame, holes=(), breaks_u=(), breaks_v=()):
     """
     origin, U, V = frame
     normal = v_norm(v_cross(U, V))
+    if COARSE == 2:
+        holes = breaks_u = breaks_v = ()
 
     def key(x):
         return round(float(x), 6)
@@ -176,6 +226,8 @@ def reveal(u0, u1, v0, v1, depth, frame, sides="lrtb"):
         return v_add(origin, v_add(v_scale(U, u), v_add(v_scale(V, v), v_scale(inward, d))))
 
     piece = Piece()
+    if COARSE == 2:  # there is no opening
+        return piece
     specs = {
         "l": ([(u0, v0), (u0, v1)], v_norm(U)),
         "r": ([(u1, v0), (u1, v1)], v_scale(v_norm(U), -1.0)),
@@ -430,13 +482,16 @@ def loft(rings, closed=True, caps=(None, None), smooth=True, sharp_rings=(), loo
                     unique.append(k)
             if len(unique) >= 3:
                 faces.append((unique, r))
-    # One orientation for the whole surface: faces point away from their rings' centres.
-    score = 0.0
+    # One orientation for the whole surface: faces point away from their rings' centres. A flat sheet has no such side: it faces up.
+    score = area = up = 0.0
     for face_ids, band in faces:
         pts = [piece.points[k] for k in face_ids]
         axis = v_add(centres[band], centres[(band + 1) % len(rings)])
-        score += v_dot(newell_normal(pts), v_sub(_centroid(pts), v_scale(axis, 0.5)))
-    flip = score < 0.0
+        normal = newell_normal(pts)
+        score += v_dot(normal, v_sub(_centroid(pts), v_scale(axis, 0.5)))
+        area += v_len(normal)
+        up += normal[2]
+    flip = (up if abs(score) < 1e-6 * area else score) < 0.0
 
     cap_faces = []
     for end, cap in ((0, caps[0]), (len(rings) - 1, caps[1])):
@@ -498,12 +553,14 @@ def ring(center, rx, ry, segments, z=0.0, phase=0.0, radius_fn=None):
 
 def lathe(profile, segments=12, center=(0.0, 0.0, 0.0), scale_xy=(1.0, 1.0), phase=0.0, caps=(None, None), sharp=(), smooth=True):
     """Revolve [(r, z)] around the vertical axis through `center`. r = 0 at an end makes a pole."""
+    segments = fewer(segments)
     rings = [ring(center, r * scale_xy[0], r * scale_xy[1], segments, z, phase) for r, z in profile]
     return loft(rings, closed=True, caps=caps, sharp_rings=sharp, smooth=smooth)
 
 
 def ellipsoid(center, radii, segments=12, rings_count=8, bump=None):
     """An ellipsoid; bump(i, j) -> radius factor adds lumps (pompoms, snow)."""
+    segments, rings_count = fewer(segments), fewer(rings_count, 3)
     rings = []
     for j in range(rings_count + 1):
         phi = math.pi * j / rings_count
@@ -532,6 +589,9 @@ def cone(base, radius, height, segments=8, cap="flat", smooth=True, phase=0.0):
 
 def tube(points, radius, segments=8, caps=("flat", "flat"), radii=None):
     """A round tube along a polyline (rails, scarf tails, limbs). radii: per point, optional."""
+    if COARSE == 2 and 2.0 * max(radii or [radius]) < mesh.SMALLEST[1]:  # thin, whichever way it runs
+        return Piece()
+    segments = fewer(segments, 3)
     rings = []
     a = None
     for i, p in enumerate(points):
@@ -557,6 +617,9 @@ def tube(points, radius, segments=8, caps=("flat", "flat"), radii=None):
 
 def torus(center, major, minor, segments=16, sides=8, scale=(1.0, 1.0, 1.0), bump=None):
     """A ring in the XY plane (rotate the piece for other planes). bump(i, j) -> factor on minor."""
+    if COARSE == 2 and 2.0 * minor < mesh.SMALLEST[1]:
+        return Piece()
+    segments, sides = fewer(segments, 6), fewer(sides, 3)
     rings = []
     for i in range(segments):
         a = 2.0 * math.pi * i / segments
@@ -627,14 +690,22 @@ def snow_ridge(path, outs, back, front, thickness, droop=0.0, seed=1, noise=0.2,
     path: points along the ledge centre line at the ledge top. outs: the 'front' direction per
     segment (snow overhangs and droops on that side). back/front: half widths behind and in front of
     the path. Thickness varies gently along the length; the ends round off. Open underneath.
+    The path may run either way along the ledge: the snow always comes out on top.
     """
     if not isinstance(outs[0], (tuple, list)):
         outs = [outs]
     if ups is not None and not isinstance(ups[0], (tuple, list)):
         ups = [ups]
     frames = _segment_frames(path, outs, ups)
+    if ups is None and frames[0][2][2] < 0.0:
+        path, outs, ends = path[::-1], outs[::-1], ends[::-1]
+        frames = _segment_frames(path, outs, ups)
     if step is None:  # finer on small ledges, coarser on long runs
         step = min(0.35, max(0.1, 2.2 * (back + front)))
+    if COARSE == 1:
+        step, sides = max(2.2, 5.0 * step), min(sides, 3)
+    elif COARSE == 2:  # one long wedge from corner to corner
+        step, sides = math.inf, 2
     # Sample positions along the path (with the segment index for the frame).
     samples = []
     total = 0.0
@@ -664,7 +735,7 @@ def snow_ridge(path, outs, back, front, thickness, droop=0.0, seed=1, noise=0.2,
             taper *= _smoothstep(-0.05 * taper_len, taper_len, s)
         if ends[1]:
             taper *= _smoothstep(-0.05 * taper_len, taper_len, total - s)
-        taper = 0.25 + 0.75 * taper
+        taper = 0.25 + 0.75 * taper if COARSE != 2 else 1.0
         local_t = thickness * (1.0 + noise * noise1(seed, s / 0.45)) * taper
         local_droop = droop * (0.75 + 0.5 * (0.5 + 0.5 * noise1(seed + 7, s / 0.6))) * taper
         width_scale = 0.75 + 0.25 * taper
@@ -697,6 +768,15 @@ def snow_sill(x0, x1, y_back, y_front, z, thickness, droop=0.03, seed=1, noise=0
                       sides=sides, step=step)
 
 
+def _bulge(i, j, deep):
+    """The two triangles of a grid cell, split along the diagonal where the snow lies deeper: so it bulges,
+    and no corner of a blanket is left lying flat on what is under it."""
+    a, b, c, d = (i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)
+    if deep(*a) + deep(*c) >= deep(*b) + deep(*d):
+        return (a, b, c), (a, c, d)
+    return (b, c, d), (b, d, a)
+
+
 def snow_field(x0, x1, y0, y1, z, thickness, cell=0.35, seed=3, noise=0.22, edges=None, drift=0.35, edge_width=None, shape=None, scale=0.9, skip=None):
     """A snow blanket over a rectangle, as a heightfield with rounded or drifted edges.
 
@@ -705,6 +785,11 @@ def snow_field(x0, x1, y0, y1, z, thickness, cell=0.35, seed=3, noise=0.22, edge
     shape(x, y) -> factor shapes the blanket further (tyre ruts, shovelled paths). scale: size of the
     large drifts in metres. skip(x, y) -> True leaves out the cell centred there (under a building).
     """
+    if COARSE == 2:
+        high = z + 0.7 * thickness
+        return quad((x0, y0, high), (x1, y0, high), (x1, y1, high), (x0, y1, high))
+    if COARSE:
+        cell = 2.6 * cell
     edges = dict({"-x": "soft", "+x": "soft", "-y": "soft", "+y": "soft"}, **(edges or {}))
     width = edge_width if edge_width is not None else max(0.12, 1.6 * thickness)
     nx = max(2, int(math.ceil((x1 - x0) / cell)))
@@ -741,8 +826,49 @@ def snow_field(x0, x1, y0, y1, z, thickness, cell=0.35, seed=3, noise=0.22, edge
         for i in range(nx):
             if skip is not None and skip((xs[i] + xs[i + 1]) / 2.0, (ys[j] + ys[j + 1]) / 2.0):
                 continue
-            corners = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
-            piece.add_face([ids[b][a] for a, b in corners], [normal(a, b) for a, b in corners])
+            for corners in _bulge(i, j, lambda a, b: grid[b][a]):
+                piece.add_face([ids[b][a] for a, b in corners], [normal(a, b) for a, b in corners])
+    return piece
+
+
+def snow_saddle(x0, x1, yc, z, length, pitch, thickness, cell=0.55, seed=3, noise=0.35, scale=1.2, edge=0.12, crest=0.3, rim=0.032):
+    """Snow over both slopes of a gable roof in one sheet, rounded where it goes over the ridge. The ridge
+    runs along x at (yc, z); each slope is `length` long and falls at `pitch` degrees. The snow runs out
+    to nothing at the eaves; at both ends of the ridge it lies `rim` deep against the bargeboards.
+    crest: how far down each slope the rounding reaches."""
+    a = math.radians(pitch)
+    if COARSE == 2:
+        high, wide, low = z + 0.7 * thickness, length * math.cos(a), length * math.sin(a)
+        piece = quad((x0, yc - wide, high - low), (x1, yc - wide, high - low), (x1, yc, high), (x0, yc, high))
+        piece.extend(quad((x0, yc, high), (x1, yc, high), (x1, yc + wide, high - low), (x0, yc + wide, high - low)))
+        return piece
+    if COARSE:
+        cell = 2.6 * cell
+    nx = max(2, int(math.ceil((x1 - x0) / cell)))
+    rows = max(2, int(math.ceil((length - crest) / cell)))
+    down = [length - (length - crest) * j / rows for j in range(rows + 1)] + [0.4 * crest]
+    vs = [-v for v in down] + [0.0] + down[::-1]
+    xs = [x0 + (x1 - x0) * i / nx for i in range(nx + 1)]
+
+    def place(x, v):
+        uneven = 1.0 + noise * noise2(seed, x / scale, v / scale) + 0.5 * noise * noise2(seed + 5, x / 0.35, v / 0.35)
+        deep = rim + (thickness * uneven - rim) * math.sqrt(_smoothstep(0.0, edge, min(x - x0, x1 - x)))
+        deep *= math.sqrt(_smoothstep(0.0, edge, length - abs(v)))
+        tilt = a * max(-1.0, min(1.0, v / crest))
+        return (x, yc + v * math.cos(a) + deep * math.sin(tilt), z - abs(v) * math.sin(a) + deep * math.cos(tilt)), deep
+
+    grid = [[place(x, v) for x in xs] for v in vs]
+    piece = Piece()
+    ids = [[piece.add_point(p) for p, _ in row] for row in grid]
+
+    def normal(i, j):
+        i0, i1, j0, j1 = max(0, i - 1), min(nx, i + 1), max(0, j - 1), min(len(vs) - 1, j + 1)
+        return v_norm(v_cross(v_sub(grid[j][i1][0], grid[j][i0][0]), v_sub(grid[j1][i][0], grid[j0][i][0])))
+
+    for j in range(len(vs) - 1):
+        for i in range(nx):
+            for corners in _bulge(i, j, lambda c, b: grid[b][c][1]):
+                piece.add_face([ids[b][c] for c, b in corners], [normal(c, b) for c, b in corners])
     return piece
 
 

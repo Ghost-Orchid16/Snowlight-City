@@ -32,15 +32,29 @@ def _buried(blocks, cell):
     return skip
 
 
+def snow_ring(k, x0, x1, y0, y1, z, width, seed):
+    """Snow right round a ledge or a parapet top `width` wide; the rectangle is its outer edge."""
+    t = width / 2.0
+    xm, ya, xr, yb, xl = (x0 + x1) / 2.0, y0 + t, x1 - t, y1 - t, x0 + t
+    path = [(xm, ya, z), (xr, ya, z), (xr, yb, z), (xl, yb, z), (xl, ya, z), (xm, ya, z)]
+    outs = [(0.0, -1.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (-1.0, 0.0, 0.0), (0.0, -1.0, 0.0)]
+    k.snow(shapes.snow_ridge(path, outs, t + 0.03, t + 0.05, 0.06, droop=0.02, seed=seed, ends=(False, False)))
+
+
 def flat_roof(k, x0, x1, y0, y1, z_roof, z_parapet, *, wall, coping="limestone", thick=0.25, blocks=(), seed=1,
-              snow_t=0.22, cell=None, coping_snow=True, sides="fblr", coping_sides=None):
+              snow_t=0.22, cell=None, coping_snow=True, sides="fblr", coping_sides=None, brimful=False):
     """A roof deck at z_roof inside parapets rising to z_parapet (the outer walls must reach z_parapet).
     blocks: footprints of things standing on the roof. sides: which parapets exist (f, b, l, r);
-    coping_sides: which of them get a coping (default: all; a cornice already caps the front)."""
+    coping_sides: which of them get a coping (default: all). The others get a plain flat top, since a
+    cornice (with its snow) already caps them on the outside. brimful: low parapets have vanished under
+    the snow, which lies level with their tops and right over them."""
     coping_sides = sides if coping_sides is None else coping_sides
     if cell is None:  # finer on small roofs, coarser on big ones
         cell = max(0.35, min(0.8, math.sqrt((x1 - x0) * (y1 - y0)) / 22.0))
     t = thick
+    if shapes.COARSE == 2 and brimful:
+        k.snow(shapes.snow_field(x0, x1, y0, y1, z_parapet, snow_t))
+        return
     ix0, ix1 = (x0 + t if "l" in sides else x0), (x1 - t if "r" in sides else x1)
     iy0, iy1 = (y0 + t if "f" in sides else y0), (y1 - t if "b" in sides else y1)
     inner = {
@@ -52,6 +66,14 @@ def flat_roof(k, x0, x1, y0, y1, z_roof, z_parapet, *, wall, coping="limestone",
     for side in sides:
         origin, U, (u0, u1) = inner[side]
         k.put(shapes.wall(u0, u1, z_roof, z_parapet, (origin, U, (0.0, 0.0, 1.0))), wall)
+    if shapes.COARSE == 2:
+        k.snow(shapes.snow_field(ix0, ix1, iy0, iy1, z_roof, snow_t))
+        rims = {"f": (x0, x1, y0, iy0), "b": (x0, x1, iy1, y1), "l": (x0, ix0, iy0, iy1), "r": (ix1, x1, iy0, iy1)}
+        for side in sides:
+            a, b, c, e = rims[side]
+            rim = shapes.quad((a, c, z_parapet), (b, c, z_parapet), (b, e, z_parapet), (a, e, z_parapet))
+            k.snow(rim) if coping_snow else k.put(rim, coping)
+        return
     with k.b.using(swatch=coping):
         o = 0.05
         if "f" in coping_sides:
@@ -62,6 +84,11 @@ def flat_roof(k, x0, x1, y0, y1, z_roof, z_parapet, *, wall, coping="limestone",
             k.b.add(cube((x0 - o, iy0, z_parapet), (ix0 + 0.02, iy1, z_parapet + 0.08), 0.015, ("-z", "-y", "+y")))
         if "r" in coping_sides:
             k.b.add(cube((ix1 - 0.02, iy0, z_parapet), (x1 + o, iy1, z_parapet + 0.08), 0.015, ("-z", "-y", "+y")))
+        strips = {"f": (x0, x1, y0, iy0), "b": (x0, x1, iy1, y1), "l": (x0, ix0, iy0, iy1), "r": (ix1, x1, iy0, iy1)}
+        for side in sides:
+            if side not in coping_sides:
+                a, b, c, e = strips[side]
+                k.b.add(shapes.quad((a, c, z_parapet), (b, c, z_parapet), (b, e, z_parapet), (a, e, z_parapet)))
     k.put(shapes.quad((ix0, iy0, z_roof), (ix1, iy0, z_roof), (ix1, iy1, z_roof), (ix0, iy1, z_roof)), "tar_black")
     zc = z_parapet + 0.08
     if coping_snow and coping_sides != "fblr":
@@ -72,10 +99,11 @@ def flat_roof(k, x0, x1, y0, y1, z_roof, z_parapet, *, wall, coping="limestone",
             (ax, ay), (bx, by), out = runs[side]
             k.snow(shapes.snow_ridge([(ax, ay, zc), (bx, by, zc)], out, t / 2.0 + 0.03, t / 2.0 + 0.05, 0.06, droop=0.02, seed=seed + 3 + i))
     if coping_snow and coping_sides == "fblr":
-        xm, ym, xr, yb, xl = (x0 + x1) / 2.0, y0 + t / 2.0, x1 - t / 2.0, y1 - t / 2.0, x0 + t / 2.0
-        path = [(xm, ym, zc), (xr, ym, zc), (xr, yb, zc), (xl, yb, zc), (xl, ym, zc), (xm, ym, zc)]
-        outs = [(0.0, -1.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (-1.0, 0.0, 0.0), (0.0, -1.0, 0.0)]
-        k.snow(shapes.snow_ridge(path, outs, t / 2.0 + 0.03, t / 2.0 + 0.05, 0.06, droop=0.02, seed=seed + 3, ends=(False, False)))
+        snow_ring(k, x0, x1, y0, y1, zc, t, seed + 3)
+    if brimful:
+        k.snow(shapes.snow_field(x0 + 0.03, x1 - 0.03, y0 + 0.03, y1 - 0.03, z_parapet, 0.7 * snow_t, cell=cell, seed=seed, noise=0.3, scale=1.3,
+                                 edge_width=0.4, shape=_drift_shape(list(blocks)), skip=_buried(list(blocks), cell)))
+        return
     edges = {"-x": "wall", "+x": "wall", "-y": "wall", "+y": "wall"}
     k.snow(shapes.snow_field(ix0, ix1, iy0, iy1, z_roof, snow_t, cell=cell, seed=seed, noise=0.3, scale=1.3,
                              shape=_drift_shape(list(blocks)), skip=_buried(list(blocks), cell), edges=edges))
@@ -93,6 +121,9 @@ def gable_roof(k, x0, x1, y0, y1, z_eave, pitch, *, swatch="shingle_grey", wall=
     z_ridge = z_eave + half * tan
     tv = thick / math.cos(math.radians(pitch))
     xa, xb = x0 - gable_over, x1 + gable_over
+    if shapes.COARSE == 2:
+        return _light_gable(k, (x0, x1), (xa, xb), (yc - half - overhang, yc, yc + half + overhang), (z_eave, z_eave - overhang * tan, z_ridge), tv,
+                            swatch, wall, trim, snow, lights, gable_walls, (y0, y1), seed)
     frame = ((xa, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0))
     for s in (-1.0, 1.0):
         y_e = yc + s * (half + overhang)
@@ -100,8 +131,9 @@ def gable_roof(k, x0, x1, y0, y1, z_eave, pitch, *, swatch="shingle_grey", wall=
         profile = [(y_e, z_e), (yc, z_ridge), (yc, z_ridge + tv), (y_e, z_e + tv)]
         k.put(shapes.prism(profile, xb - xa, frame, centered=False, smooth_angle=5.0), swatch)
         # Fascia board along the eave.
-        k.put(cube((xa, min(y_e, y_e - s * 0.04), z_e - 0.12), (xb, max(y_e, y_e - s * 0.04), z_e + tv), 0.0), trim)
-    k.put(cube((xa, yc - 0.07, z_ridge + tv - 0.04), (xb, yc + 0.07, z_ridge + tv + 0.06), 0.015), swatch)
+        k.put(cube((xa, min(y_e + s * 0.012, y_e - s * 0.04), z_e - 0.12), (xb, max(y_e + s * 0.012, y_e - s * 0.04), z_e + tv - 0.015), 0.0), trim)
+    if not snow:  # deep snow hides the ridge cap; only its ends would poke out
+        k.put(cube((xa, yc - 0.07, z_ridge + tv - 0.04), (xb, yc + 0.07, z_ridge + tv + 0.06), 0.015), swatch)
     # Gable ends and bargeboards.
     for end, x in ((0, x0), (1, x1)):
         outward = (-1.0 if end == 0 else 1.0, 0.0, 0.0)
@@ -121,11 +153,9 @@ def gable_roof(k, x0, x1, y0, y1, z_eave, pitch, *, swatch="shingle_grey", wall=
     length = (half + overhang) / math.cos(math.radians(pitch))
     xc = (x0 + x1) / 2.0
     hw = (xb - xa) / 2.0
+    k.snow(shapes.snow_saddle(xa + 0.01, xb - 0.01, yc, z_ridge + tv, length - 0.02, pitch, 0.16, seed=seed + 9))
     for s, turn in ((-1.0, 0.0), (1.0, 180.0)):
         with k.b.at(m_translate((xc, yc, z_ridge + tv)), m_rotate("z", turn), m_rotate("x", pitch)):
-            k.snow(shapes.snow_field(-hw + 0.03, hw - 0.03, -length + 0.02, 0.0, 0.0, 0.16, cell=0.55, seed=seed + int(s * 5) + 9,
-                                     noise=0.35, scale=1.2, edges={"-x": "soft", "+x": "soft", "-y": "soft", "+y": "open"},
-                                     edge_width=0.12))
             lip = [(-hw + 0.08, -length + 0.06, 0.0), (hw - 0.08, -length + 0.06, 0.0)]
             k.snow(shapes.snow_ridge(lip, (0.0, -1.0, 0.0), 0.1, 0.12, 0.12, droop=0.08, seed=seed + 31 + int(s), noise=0.4, step=0.5, sides=5))
         if icicles:
@@ -134,8 +164,6 @@ def gable_roof(k, x0, x1, y0, y1, z_eave, pitch, *, swatch="shingle_grey", wall=
             with k.b.at(m_translate((0.0, y_e, 0.0)), m_rotate("z", 0.0 if s < 0 else 180.0)):
                 xs = (x0, x1) if s < 0 else (-x1, -x0)
                 k.icicles(xs[0] + 0.1, xs[1] - 0.1, -0.02, z_e - 0.1, int((x1 - x0) / 0.8), 0.32, seed + 40 + int(s))
-    k.snow(shapes.snow_ridge([(xa + 0.05, yc, z_ridge + tv + 0.06), (xb - 0.05, yc, z_ridge + tv + 0.06)], (0.0, -1.0, 0.0),
-                             0.16, 0.16, 0.08, droop=0.0, seed=seed + 51, noise=0.3, step=0.35))
     if lights:
         y_e = yc - (half + overhang)
         z_e = z_eave - overhang * tan - 0.1
@@ -143,21 +171,62 @@ def gable_roof(k, x0, x1, y0, y1, z_eave, pitch, *, swatch="shingle_grey", wall=
     return z_ridge
 
 
+def _light_gable(k, walls_x, edge_x, ys, zs, thick, swatch, wall, trim, snow, lights, gable_walls, walls_y, seed):
+    """The lightest gable roof: two sheets (snow or shingles), the boards along their edges and the gable ends."""
+    (x0, x1), (xa, xb), (ya, yc, yb), (z_eave, z_low, z_ridge) = walls_x, edge_x, ys, zs
+    low, high = z_low + thick, z_ridge + thick
+    for a, b, y, z in ((xa, xb, ya, z_low), (xb, xa, yb, z_low)):
+        slope = shapes.quad((a, y, z + thick), (b, y, z + thick), (b, yc, high), (a, yc, high))
+        k.snow(slope) if snow else k.put(slope, swatch)
+        k.put(shapes.quad((a, y, z - 0.12), (b, y, z - 0.12), (b, y, low), (a, y, low)), trim)
+    for end, (x, edge) in enumerate(((x0, xa), (x1, xb))):
+        out = (-1.0 if end == 0 else 1.0, 0.0, 0.0)
+        if gable_walls[end]:
+            piece = shapes.Piece([(x, walls_y[0], z_eave), (x, walls_y[1], z_eave), (x, yc, z_ridge)])
+            shapes._emit(piece, [0, 1, 2], [out] * 3, out)
+            k.put(piece, wall)
+        for y in (ya, yb):
+            board = shapes.Piece([(edge, y, z_low - 0.06), (edge, yc, z_ridge - 0.06), (edge, yc, high + 0.05), (edge, y, low + 0.05)])
+            shapes._emit(board, [0, 1, 2, 3], [out] * 4, out)
+            k.put(board, trim)
+    if lights:
+        parts.string_lights(k, [(xa + 0.1, ya - 0.03, z_low - 0.1), (xb - 0.1, ya - 0.03, z_low - 0.1)], lights, sag=0.12, spacing=0.3, seed=seed)
+    return z_ridge
+
+
+def dome_snow(k, centre, radius, height, *, reach=38.0, thick=0.13, segments=20, seed=1):
+    """Snow on the top of a dome, down to about `reach` degrees above its foot, where it breaks off in
+    lobes. Its segments must match the dome's."""
+    rings = []
+    for t, deep in ((0.0, -0.04), (0.02, 0.6), (0.12, 1.0), (0.4, 1.0), (0.75, 0.9)):
+        ring = []
+        for j in range(segments):
+            a = 2.0 * math.pi * j / segments
+            edge = math.radians(reach + 9.0 * shapes.noise2(seed, 4.0 + 1.9 * math.cos(a), 4.0 + 1.9 * math.sin(a)) + 5.0 * math.sin(3.0 * a + seed))
+            up = edge + (0.5 * math.pi - edge) * t
+            r, h = (radius + thick * deep) * math.cos(up), (height + thick * deep) * math.sin(up)
+            ring.append((centre[0] + r * math.cos(a), centre[1] + r * math.sin(a), centre[2] + h))
+        rings.append(ring)
+    k.snow(shapes.loft(rings, closed=True, caps=(None, (centre[0], centre[1], centre[2] + height + 0.9 * thick))))
+
+
 # -- roof clutter ----------------------------------------------------------------------------------
 
 def chimney(k, x, y, w, d, z0, z1, *, swatch="brick_red", cap="limestone", pots=2, seed=1):
-    """A brick stack with a corbelled top, a stone cap, clay pots and a snow cap."""
+    """A brick stack with a corbelled top, a stone cap, clay pots and a snow cap. `smoke` in the model's
+    extras lists where smoke may rise from it (src/world/smoke.ts)."""
     xa, xb, ya, yb = x - w / 2.0, x + w / 2.0, y - d / 2.0, y + d / 2.0
     with k.b.using(swatch=swatch):
         k.b.add(cube((xa, ya, z0), (xb, yb, z1), 0.02, ("-z",)))
         k.b.add(cube((xa - 0.05, ya - 0.05, z1), (xb + 0.05, yb + 0.05, z1 + 0.1), 0.015, ("-z",)))
     k.put(cube((xa - 0.09, ya - 0.09, z1 + 0.1), (xb + 0.09, yb + 0.09, z1 + 0.17), 0.015), cap)
     top = z1 + 0.17
-    pot = [(0.1, 0.0), (0.115, 0.06), (0.09, 0.28), (0.108, 0.32), (0.108, 0.38), (0.078, 0.38), (0.078, 0.28)]
+    pot = [(0.1, 0.0), (0.115, 0.06), (0.09, 0.28), (0.108, 0.32), (0.108, 0.38), (0.078, 0.38), (0.078, 0.28), (0.0, 0.28)]
     for i in range(pots):
         t = (i + 0.5) / pots
         px, py = (xa + (xb - xa) * t, y) if w >= d else (x, ya + (yb - ya) * t)
-        k.put(shapes.lathe(pot, 8, (px, py, top - 0.02), caps=(None, "flat")), "terracotta")
+        k.put(shapes.lathe(pot, 8, (px, py, top - 0.02)), "terracotta")
+    k.b.mesh.extras.setdefault("smoke", []).append([round(x, 3), round(y, 3), round(top + 0.3, 3)])
     k.snow(shapes.snow_field(xa - 0.08, xb + 0.08, ya - 0.08, yb + 0.08, top, 0.08, cell=0.2, seed=seed))
     return (xa, xb, ya, yb)
 
@@ -174,11 +243,11 @@ def water_tower(k, x, y, z, *, radius=1.25, height=2.3, legs=2.2, seed=1):
             k.b.add(shapes.tube([(x + a[0] * lx, y + a[1] * lx, z + 0.25), (x + b[0] * lx, y + b[1] * lx, z + legs - 0.2)], 0.025, segments=4))
         k.b.add(shapes.cylinder((x, y, z + legs - 0.08), r + 0.18, 0.1, segments=16))
     tank_z = z + legs + 0.02
-    k.put(shapes.cylinder((x, y, tank_z), r, height, segments=18, caps=(None, None)), "wood_brown")
+    k.put(shapes.cylinder((x, y, tank_z), r, height, segments=18, caps=(None, None)), "wood_planks")
     for t in (0.18, 0.5, 0.82):
         k.put(shapes.torus((x, y, tank_z + height * t), r + 0.015, 0.025, segments=18, sides=4), "iron_black")
     roof = [(r + 0.12, 0.0), (r + 0.1, 0.06), (0.06, 0.95), (0.0, 0.98)]
-    k.put(shapes.lathe(roof, 18, (x, y, tank_z + height)), "wood_brown")
+    k.put(shapes.lathe(roof, 18, (x, y, tank_z + height)), "wood_planks")
     k.put(shapes.ellipsoid((x, y, tank_z + height + 1.02), (0.07, 0.07, 0.09), 6, 4), "iron_black")
     snow = [(r + 0.1, 0.07), (r * 0.7, 0.36), (r * 0.35, 0.68), (0.0, 0.99)]
     k.snow(shapes.lathe([(a, b + 0.05) for a, b in snow], 18, (x, y, tank_z + height), caps=(None, None)))
@@ -209,6 +278,11 @@ def vent(k, x, y, z, height=0.7):
     k.put(shapes.lathe([(0.0, 0.0), (0.1, 0.0), (0.08, 0.05), (0.0, 0.08)], 8, (x, y, z + height - 0.03)), "iron_black")
     k.snow(shapes.ellipsoid((x, y, z + height + 0.06), (0.08, 0.08, 0.025), 6, 3))
     return (x - 0.1, x + 0.1, y - 0.1, y + 0.1)
+
+
+def beacon(k, x, y, z):
+    """The red light on the tip of anything tall, for aeroplanes."""
+    k.put(shapes.ellipsoid((x, y, z), (0.17, 0.17, 0.17), 6, 4), "bulb_red")
 
 
 def antenna(k, x, y, z, height=2.4):

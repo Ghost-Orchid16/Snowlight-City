@@ -22,7 +22,7 @@ def build_family(ctx, family):
     meshes, markers = catalogue.build_family(cat, family, KitPalette())
     if not meshes:
         raise RuntimeError("family %s has no assets in catalogue.json" % family)
-    materials = {"M_Palette": ctx.palette_material(), "M_Snow": ctx.snow_material()}
+    materials = {"M_Palette": ctx.palette_material(), "M_Snow": ctx.snow_material(), "M_Cutout": ctx.cutout_material()}
     objects = []
     for mesh in meshes:
         objects.append(kitmesh.to_blender(mesh, materials, log))

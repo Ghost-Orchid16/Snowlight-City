@@ -1,5 +1,5 @@
-// Serve the kit's cloud drafts (.cache/draft/models, written by `npm run draft`) in place of
-// public/models, for `npm run shoot -- --draft`. Drafts are previews only: never committed or shipped.
+// Serve what the kit has just built (.cache/draft/models, written by `npm run draft`) in place of
+// public/models, for `npm run shoot -- --draft` and the checks.
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { join, normalize } from 'node:path';
 import { ROOT } from './vite-server.mjs';

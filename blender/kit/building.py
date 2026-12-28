@@ -7,7 +7,7 @@ Blender space: metres, Z up, the front faces -Y, origin at the base centre of th
 
 from contextlib import contextmanager
 
-from . import parts, shapes
+from . import masks, parts, shapes
 from .mesh import Builder, Mesh, m_rotate, m_translate
 
 SIDES = ("front", "right", "back", "left")  # counter-clockwise seen from above
@@ -55,10 +55,11 @@ class Building:
         self.seed = float(spec["seed"])
         self.iseed = int(self.seed * 10007)
         self.colours = dict(spec.get("colours", {}))
-        self.mesh = Mesh(spec["id"], ["M_Palette", "M_Snow"])
+        self.mesh = Mesh(spec["id"], ["M_Palette", "M_Snow", masks.MATERIAL])
         self.b = Builder(self.mesh, palette)
         self.b.attribute("_WINDOW", "FLOAT2", (0.0, 0.0))
         self.b.uv_layer("UVWindow", (0.0, 0.0))
+        masks.add(self.b)
         self.b.paint("concrete")
         self.k = parts.Kit(self.b)
         self.blocks = []
@@ -106,12 +107,15 @@ class Building:
         return rects
 
     def cornice(self, block, z, *, sides=("front",), profile="crown", scale=1.0, swatch="limestone", returns=0.6,
-                brackets=0.0, dentils=False, snow=True, icicles=0, bracket_sides=("front",)):
+                brackets=0.0, dentils=False, snow=True, snow_back=0.28, icicles=0, bracket_sides=("front",)):
         """A moulded cornice at height z swept round the given sides (counter-clockwise order), or "all".
-        Open ends get short returns. brackets: spacing of console brackets (0 = none)."""
+        Open ends get short returns. brackets: spacing of console brackets (0 = none). snow_back: how far
+        its snow reaches in over the wall top behind it."""
         prof = [(u * scale, v * scale) for u, v in PROFILES[profile]]
         height = max(v for _, v in prof)
         depth = max(u for u, _ in prof)
+        if shapes.COARSE == 2:
+            prof, brackets, dentils = [(0.0, 0.0), (depth, 0.0), (depth, height), (0.0, height)], 0.0, False
         x0, x1, y0, y1 = block.x0, block.x1, block.y0, block.y1
         corners = {"front": ((x0, y0), (x1, y0)), "right": ((x1, y0), (x1, y1)), "back": ((x1, y1), (x0, y1)), "left": ((x0, y1), (x0, y0))}
         outs = {"front": (0.0, -1.0, 0.0), "right": (1.0, 0.0, 0.0), "back": (0.0, 1.0, 0.0), "left": (-1.0, 0.0, 0.0)}
@@ -161,11 +165,12 @@ class Building:
         if snow:
             spath = [(px, py, z + height) for px, py in pts]
             perimeter = sum(((bx - ax) ** 2 + (by - ay) ** 2) ** 0.5 for (ax, ay), (bx, by) in zip(pts[:-1], pts[1:]))
-            self.k.snow(shapes.snow_ridge(spath, seg_outs, 0.12, depth * 0.9, 0.1 * max(1.0, scale), droop=0.05,
+            self.k.snow(shapes.snow_ridge(spath, seg_outs, snow_back, depth * 0.9, 0.1 * max(1.0, scale), droop=0.05,
                                           seed=self.iseed + 101, noise=0.3, ends=ends, sides=6 if perimeter < 30 else 5,
                                           step=0.35 if perimeter < 30 else 0.6))
         return height
 
     def finish(self):
+        masks.tidy(self.mesh)
         self.mesh.check()
         return self.mesh

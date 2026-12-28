@@ -5,9 +5,10 @@ windows and a canopy, and a stainless-steel railcar diner. Generic names only, n
 
 import math
 
-from . import letters, parts, roofs, shapes
+from . import letters, parts, roofs, shapes, trees
 from .building import PROFILES, Building
 from .mesh import m_rotate, m_translate
+from .rears import Rear
 from .shapes import box_between as cube
 
 IRON = "iron_black"
@@ -69,10 +70,11 @@ def shop(spec, palette):
     for side in ("left", "right"):
         if spec.get("side_windows", True):
             side_rects[side] = _upper_windows(B, main, side, floor_z, 2, 0.85, (0.8, 2.45))
+    rear = Rear(B, (main,), [0.35] + floor_z, 3, door=1)
     B.walls(main)
     lintel = spec.get("lintel", "flat")
     with B.facade(main, "front"):
-        parts.storefront(k, sx0, sx1, 0.05, shop_top, B.window_seed(), frame=frame, wall=wall,
+        parts.storefront(k, sx0, sx1, 0.05, shop_top, B.window_seed(), display=spec["display"], frame=frame, wall=wall,
                          door_at=spec.get("door_at", 0.5), sign=spec.get("sign"), sign_board_swatch=B.colour("sign", frame),
                          letters_swatch=B.colour("letters", "gold_trim"), sign_h=0.78,
                          awning_colours=spec.get("awning"), awning_depth=1.3, wreath_on=spec.get("wreath", True))
@@ -104,6 +106,7 @@ def shop(spec, palette):
               roofs.chimney(k, x1 - 0.55, 3.2, 0.6, 0.9, z_top - 0.2, z_par + 1.0, swatch=wall, cap=stone, seed=B.iseed + 3)]
     roofs.flat_roof(k, x0, x1, y0, y1, z_top - 0.1, z_par, wall=wall, coping=stone, blocks=blocks, seed=B.iseed,
                     coping_sides="blr")
+    rear.build(wall=wall, frame=sash, sill=stone, colour=frame, duct=spec.get("kitchen", False))
     return B.finish()
 
 
@@ -125,9 +128,10 @@ def cafe(spec, palette):
     main.hole("front", sx0, sx1, 0.05, 3.3)
     fronts = _upper_windows(B, main, "front", [4.2 + 3.0 * i for i in range(upper)], 2, 1.1, (0.6, 2.3)) if upper else []
     side = _upper_windows(B, main, "right", [0.0], 2, 1.1, (1.0, 2.7))
+    rear = Rear(B, (main,), [0.35] + [4.2 + 3.0 * i for i in range(upper)], 3, door=1, high=2.2)
     B.walls(main)
     with B.facade(main, "front"):
-        parts.storefront(k, sx0, sx1, 0.05, 3.3, B.window_seed(), frame=frame, wall=wall, mullions=3, bulkhead=0.45,
+        parts.storefront(k, sx0, sx1, 0.05, 3.3, B.window_seed(), display=spec["display"], frame=frame, wall=wall, mullions=3, bulkhead=0.45,
                          sign=spec.get("sign"), sign_board_swatch=B.colour("sign", frame), letters_swatch=B.colour("letters", "paint_white"),
                          sign_h=0.72, awning_colours=spec.get("awning", ["awning_red", "awning_cream"]), awning_depth=1.5)
         for a, c, z0, z1 in fronts:
@@ -154,8 +158,9 @@ def cafe(spec, palette):
                 k.snow(shapes.ellipsoid((tx, ty, 2.28), (0.05, 0.05, 0.03), 6, 3))
         for px in (sx0 + 0.1, sx1 - 0.1):
             k.put(shapes.cylinder((px, -0.45, 0.0), 0.24, 0.45, segments=10), "terracotta")
-            k.put(shapes.cone((px, -0.45, 0.45), 0.26, 1.0, segments=8), "pine_green")
-            k.snow(shapes.cone((px, -0.45, 0.85), 0.16, 0.65, segments=8))
+            k.snow(shapes.ellipsoid((px, -0.45, 0.45), (0.225, 0.225, 0.05), 10, 4))
+            with k.b.at(m_translate((px, -0.45, 0.43))):
+                trees.light_fir(k, 1.35, [(0.06, 0.46), (0.42, 0.36), (0.85, 0.22), (1.22, 0.07)], 4, ("fir_green", "fir_light"), B.iseed + int(10 * px))
         posts = [(x0 + 0.3, -3.6), (x1 - 0.3, -3.6)]
         for px, py in posts:
             k.put(shapes.cylinder((px, py, 0.0), 0.04, 2.9, segments=6), IRON)
@@ -164,13 +169,14 @@ def cafe(spec, palette):
         parts.string_lights(k, [(x0 + 0.3, -3.6, 2.85), (x0 + 0.6, -0.05, 3.85)], lights, sag=0.25, spacing=0.35, seed=B.iseed)
         parts.string_lights(k, [(x1 - 0.3, -3.6, 2.85), (x1 - 0.6, -0.05, 3.85)], lights, sag=0.25, spacing=0.35, seed=B.iseed + 1)
         parts.string_lights(k, [(x0 + 0.3, -3.6, 2.85), (x1 - 0.3, -3.6, 2.85)], lights, sag=0.35, spacing=0.35, seed=B.iseed + 2)
-    with B.facade(main, "right"):
+    with B.facade(main, "right"), k.panes(spec["display"]):
         for a, c, z0, z1 in side:
             parts.window(k, a, c, z0, z1, B.window_seed(), recess=0.15, bars="cross", sash_swatch=trim, reveal=trim,
                          sill_swatch=trim, lintel="cap", lintel_swatch=trim)
     B.cornice(main, z_top, sides="all", profile="simple", scale=1.0, swatch=trim, icicles=5)
     blocks = [roofs.vent(k, x1 - 1.0, 1.5, z_top - 0.1), roofs.chimney(k, x0 + 0.8, 2.0, 0.6, 0.8, z_top - 0.2, z_par + 0.9, swatch="brick_red", seed=B.iseed)]
     roofs.flat_roof(k, x0, x1, y0, y1, z_top - 0.1, z_par, wall=wall, coping=trim, blocks=blocks, seed=B.iseed, coping_sides="")
+    rear.build(wall=trim, frame=trim, sill=trim, colour=frame, duct=True)
     return B.finish()
 
 
@@ -195,6 +201,7 @@ def restaurant(spec, palette):
         else:
             main.hole("front", xc - 0.6, xc + 0.6, 0.6, 3.3)
     fronts = _upper_windows(B, main, "front", [4.2], 4, 0.95, (0.6, 2.5))
+    rears = [Rear(B, (main,), [0.35, 4.0], 4, door=2), Rear(B, (main,), [4.0], 2, side="left"), Rear(B, (main,), [4.0], 2, side="right")]
     B.walls(main)
     with B.facade(main, "front"):
         for i, xc in enumerate(arches):
@@ -213,8 +220,9 @@ def restaurant(spec, palette):
                                          edges={"+y": "wall"}))
                 k.icicles(xc - 1.1, xc + 1.1, -1.79, cz, 6, 0.22, B.iseed + 4)
             else:
-                parts.arched_window(k, xc - 0.6, xc + 0.6, 0.6, 3.3, B.window_seed(), recess=0.25, sash_swatch=accent, wall=wall,
-                                    arch_swatch=stone)
+                with k.panes("glass_cafe"):
+                    parts.arched_window(k, xc - 0.6, xc + 0.6, 0.6, 3.3, B.window_seed(), recess=0.25, sash_swatch=accent, wall=wall,
+                                        arch_swatch=stone)
         parts.band(k, x0, x1, 3.75, 0.18, 0.08, stone)
         for a, c, z0, z1 in fronts:
             parts.window(k, a, c, z0, z1, B.window_seed(), recess=0.16, bars="cross", sash_swatch="paint_white", reveal=wall,
@@ -223,6 +231,8 @@ def restaurant(spec, palette):
     blocks = [roofs.chimney(k, x1 - 0.6, 2.5, 0.7, 1.0, z_top - 0.2, z_par + 1.4, swatch=wall, cap=stone, seed=B.iseed + 1),
               roofs.vent(k, x0 + 1.0, 1.0, z_top - 0.1)]
     roofs.flat_roof(k, x0, x1, y0, y1, z_top - 0.1, z_par, wall=wall, coping=stone, blocks=blocks, seed=B.iseed, coping_sides="blr")
+    for n, rear in enumerate(rears):
+        rear.build(wall=wall, frame="paint_white", sill=stone, colour=accent, duct=n == 0, pipe=n == 0)
     return B.finish()
 
 
@@ -261,6 +271,7 @@ def diner(spec, palette):
             body.hole(side, *rect)
             rects.append((side, rect))
     B.walls(skirt_b)
+    k.put(shapes.quad((x0 - 0.05, y0 - 0.05, base_h), (x1 + 0.05, y0 - 0.05, base_h), (x1 + 0.05, y1 + 0.05, base_h), (x0 - 0.05, y1 + 0.05, base_h)), "chrome")
     B.walls(body)
     for side in ("front", "right", "back", "left"):
         u0, u1 = body.span(side)
@@ -272,7 +283,8 @@ def diner(spec, palette):
                 if s != side:
                     continue
                 k.put(shapes.reveal(a, c, z0, z1, 0.08, parts.WALL_FRAME, "lrtb"), "chrome")
-                k.glass(a, c, z0, z1, 0.08, B.window_seed())
+                with k.panes("glass_cafe"):
+                    k.glass(a, c, z0, z1, 0.08, B.window_seed())
     # Barrel roof along x, with snow following its curve.
     arc_pts = []
     r_y = d / 2.0 + 0.25

@@ -1,6 +1,6 @@
 /**
  * Quality presets (docs/SPEC.md §12). The renderer and world systems read these;
- * the settings menu (Phase 3) and the auto-quality controller (Phase 2) switch them.
+ * the settings menu (Phase 3) and the auto quality (src/main.ts) switch them.
  */
 
 export type QualityLevel = 'low' | 'medium' | 'high';
@@ -14,11 +14,24 @@ export interface QualityPreset {
   readonly pixelRatioCap: number;
   readonly shadows: boolean;
   readonly shadowMapSize: number;
+  /** Shadows blur with the distance from what throws them (src/world/moon.ts), instead of evenly. */
+  readonly softShadows: boolean;
+  /** The mirror in ice, water and wet road (src/core/mirror.ts): its size against the picture's. 0: none. */
+  readonly mirror: number;
   readonly bloom: boolean;
   readonly tiltShift: boolean;
   readonly ambientOcclusion: boolean;
-  /** Procedural surface relief (src/world/surfaces.ts): 0 off, 1 bump + simple parallax, 2 steep parallax. */
+  /**
+   * Mist and light in the air (src/world/veil.ts): one texel for so many pixels each way (0: none), looks
+   * along a line of sight, and looks for moonbeams (0: none).
+   */
+  readonly veil: readonly [step: number, looks: number, beams: number];
+  /** Lamps that a pixel looks at (src/world/lamps.ts), times four. From 2 on they also glint in what is wet. */
+  readonly lamps: 1 | 2 | 3;
+  /** Relief under the textures (src/world/surfaces.ts): 0 textures only, 1 bump + simple parallax, 2 steep parallax. */
   readonly relief: 0 | 1 | 2;
+  /** How far things are drawn in full detail (src/world/chunks.ts), against the usual distance. */
+  readonly reach: number;
   /** Falling snowflakes across all parallax layers. */
   readonly snowflakes: number;
   /** Resolution of the snow-depth mask render target. */
@@ -33,42 +46,57 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     pixelRatioCap: 1,
     shadows: false,
     shadowMapSize: 1024,
+    softShadows: false,
+    mirror: 0,
     bloom: true,
     tiltShift: false,
     ambientOcclusion: false,
+    veil: [0, 0, 0],
+    lamps: 1,
     relief: 0,
+    reach: 0.7,
     snowflakes: 1500,
-    snowMaskSize: 512,
-    maxCars: 24,
-    maxPeople: 60,
+    snowMaskSize: 1536,
+    maxCars: 200,
+    maxPeople: 500,
   },
   medium: {
     level: 'medium',
     pixelRatioCap: 1.5,
     shadows: true,
     shadowMapSize: 2048,
+    softShadows: false,
+    mirror: 1 / 3,
     bloom: true,
     tiltShift: true,
     ambientOcclusion: false,
+    veil: [3, 5, 0],
+    lamps: 2,
     relief: 1,
+    reach: 1,
     snowflakes: 4000,
-    snowMaskSize: 1024,
-    maxCars: 40,
-    maxPeople: 100,
+    snowMaskSize: 3072,
+    maxCars: 330,
+    maxPeople: 850,
   },
   high: {
     level: 'high',
     pixelRatioCap: 2,
     shadows: true,
     shadowMapSize: 4096,
+    softShadows: true,
+    mirror: 1 / 2,
     bloom: true,
     tiltShift: true,
     ambientOcclusion: true,
+    veil: [2, 8, 12],
+    lamps: 3,
     relief: 2,
+    reach: 1.3,
     snowflakes: 7000,
-    snowMaskSize: 2048,
-    maxCars: 50,
-    maxPeople: 120,
+    snowMaskSize: 5120,
+    maxCars: 420,
+    maxPeople: 1000,
   },
 };
 

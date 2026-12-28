@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { defineConfig, type Plugin } from 'vite';
 import { GAME_NAME } from './src/config/game';
 
@@ -14,8 +17,25 @@ function gameNamePlugin(): Plugin {
   };
 }
 
+/** Packs the models in the finished build: less than half as much to download, and not every server would do it. src/core/assets.ts unpacks them. */
+function packModelsPlugin(): Plugin {
+  let models = '';
+  return {
+    name: 'snowlight:pack-models',
+    apply: 'build',
+    configResolved: ({ root, build }) => {
+      models = join(root, build.outDir, 'models');
+    },
+    closeBundle() {
+      for (const file of readdirSync(models)) {
+        if (file.endsWith('.glb')) writeFileSync(join(models, file), gzipSync(readFileSync(join(models, file)), { level: 9 }));
+      }
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [gameNamePlugin()],
+  plugins: [gameNamePlugin(), packModelsPlugin()],
   build: {
     target: 'es2022',
     sourcemap: false,

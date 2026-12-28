@@ -7,12 +7,22 @@ apartments simple punched windows, with full sills and lintels on the street fro
 """
 
 import math
+from contextlib import nullcontext
 
 from . import letters, parts, roofs, shapes
 from .building import Building
+from .mesh import m_translate
 from .shapes import box_between as cube
 
 IRON = "iron_black"
+
+
+def lamp_line(k, x0, x1, y0, y1, z):
+    """A slim line of floodlights round the foot of walls (x0 to x1, y0 to y1). Put the walls inside k.floodlit()."""
+    out, high = 0.1, 0.16
+    for lo, hi, back in (((x0, y0 - out, z), (x1, y0, z + high), "+y"), ((x0, y1, z), (x1, y1 + out, z + high), "-y"),
+                         ((x0 - out, y0, z), (x0, y1, z + high), "+x"), ((x1, y0, z), (x1 + out, y1, z + high), "-x")):
+        k.put(cube(lo, hi, 0.0, (back,)), "flood_lamp")
 
 
 def simple_window(k, x0, x1, z0, z1, seed, *, recess=0.16, frame="wood_white", reveal="brick_red", sill=None):
@@ -38,6 +48,11 @@ def slots(B, block, side, z0, z1, bays, slot_w, storey, *, reveal, spandrel, mul
         for c in range(bays):
             xc = u0 + (u1 - u0) * (c + 0.5) / bays
             a, b = xc - slot_w / 2.0, xc + slot_w / 2.0
+            if shapes.COARSE == 2:
+                k.put(shapes.quad((a, -0.01, z0), (b, -0.01, z0), (b, -0.01, z1), (a, -0.01, z1)), spandrel)
+                for f in range(floors):
+                    k.glass(a, b, z0 + f * storey + 0.95, z0 + (f + 1) * storey, 0.0, B.window_seed())
+                continue
             k.put(shapes.reveal(a, b, z0, z1, recess, parts.WALL_FRAME, "lrtb"), reveal)
             for f in range(floors):
                 fz = z0 + f * storey
@@ -57,6 +72,12 @@ def curtain(B, block, side, z0, z1, storey, panel, *, spandrel="glass_spandrel",
     n = max(1, int(round((u1 - u0) / panel)))
     floors = int(round((z1 - z0) / storey))
     with B.facade(block, side):
+        if shapes.COARSE == 2:
+            k.put(shapes.quad((u0, 0.0, z0), (u1, 0.0, z0), (u1, 0.0, z1 + parapet), (u0, 0.0, z1 + parapet)), spandrel)
+            for f in range(floors):
+                for p in range(n):
+                    k.glass(u0 + (u1 - u0) * p / n, u0 + (u1 - u0) * (p + 1) / n, z0 + f * storey + band, z0 + (f + 1) * storey, 0.0, B.window_seed())
+            return
         for f in range(floors):
             fz = z0 + f * storey
             k.put(shapes.quad((u0, 0.0, fz), (u1, 0.0, fz), (u1, 0.0, fz + band), (u0, 0.0, fz + band)), spandrel)
@@ -65,16 +86,21 @@ def curtain(B, block, side, z0, z1, storey, panel, *, spandrel="glass_spandrel",
                 b = u0 + (u1 - u0) * (p + 1) / n
                 k.glass(a, b, fz + band, fz + storey, 0.0, B.window_seed())
             k.put(cube((u0, -0.07, fz + band - 0.04), (u1, 0.0, fz + band + 0.04), 0.0, ("+y", "-x", "+x")), mullion)
+            # A strip behind the joint of this floor's band with the panes below, where hairlines could show.
+            k.put(shapes.quad((u0, 0.05, fz - 0.06), (u1, 0.05, fz - 0.06), (u1, 0.05, fz + 0.06), (u0, 0.05, fz + 0.06)), spandrel)
+        k.put(shapes.quad((u0, 0.05, z1 - 0.06), (u1, 0.05, z1 - 0.06), (u1, 0.05, z1 + 0.06), (u0, 0.05, z1 + 0.06)), spandrel)
         for p in range(n + 1):
             x = u0 + (u1 - u0) * p / n
             k.put(cube((x - 0.05, -0.1, z0), (x + 0.05, 0.0, z1), 0.0, ("+y", "-z")), mullion)
-        k.put(shapes.quad((u0, 0.0, z1), (u1, 0.0, z1), (u1, 0.0, z1 + parapet), (u0, 0.0, z1 + parapet)), spandrel)
+        if parapet:
+            k.put(shapes.quad((u0, 0.0, z1), (u1, 0.0, z1), (u1, 0.0, z1 + parapet), (u0, 0.0, z1 + parapet)), spandrel)
         k.put(cube((u0 - 0.02, -0.12, z1 - 0.3), (u1 + 0.02, 0.0, z1), 0.0, ("+y",)), mullion)
 
 
 def deco_tower(spec, palette):
     B = Building(spec, palette)
     k = B.k
+    k.pane = "glass_office"
     w, d = spec["w"], spec["d"]
     base_c = B.colour("base", "limestone")
     brick = B.colour("wall", "brick_buff")
@@ -102,15 +128,15 @@ def deco_tower(spec, palette):
     B.walls(base)
     with B.facade(base, "front"):
         k.put(shapes.reveal(-2.2, 2.2, 0.0, 8.4, 0.9, parts.WALL_FRAME, "lrt"), base_c)
-        for i, (a, b) in enumerate(((-2.2, -0.75), (-0.75, 0.75), (0.75, 2.2))):
-            parts.door(k, a + 0.1, b - 0.1, 0.0, 3.0, colour=gold, wall=base_c, recess=0.9, glazed=True, seeds=(B.window_seed(),),
-                       step=False, wreath_on=(i == 1))
-        for r in range(3):
-            for c in range(4):
-                a = -2.2 + 4.4 * c / 4
-                b = -2.2 + 4.4 * (c + 1) / 4
-                k.glass(a + 0.04, b - 0.04, 3.4 + r * 1.65 + 0.04, 3.4 + (r + 1) * 1.65 - 0.04, 0.9, B.window_seed())
-        k.put(cube((-2.2, 0.75, 3.05), (2.2, 0.9, 3.4), 0.0, ("+y",)), gold)
+        with k.b.at(m_translate((0.0, 0.65, 0.0))):  # three doors between stone piers, deep in the portal
+            for i, (a, b) in enumerate(((-2.2, -0.75), (-0.75, 0.75), (0.75, 2.2))):
+                parts.door(k, a + 0.1, b - 0.1, 0.0, 3.0, colour=gold, wall=base_c, recess=0.25, glazed=True, seeds=(B.window_seed(),),
+                           step=False, wreath_on=(i == 1))
+            for a, b in ((-2.2, -2.1), (-0.85, -0.65), (0.65, 0.85), (2.1, 2.2)):
+                k.put(cube((a, 0.0, 0.0), (b, 0.25, 3.0), 0.0, ("+y", "-z", "+z")), base_c)
+        k.put(cube((-2.2, 0.6, 3.0), (2.2, 0.9, 3.4), 0.0, ("+y", "-x", "+x")), gold)
+        with k.panes("glass_hall"):
+            parts.glazed_grid(k, -2.2, 2.2, 3.4, 8.4, 4, 3, 0.9, B.window_seed(), gold)
         k.put(cube((-2.6, -0.25, 8.4), (2.6, 0.0, 9.0), 0.015, ("+y",)), trim)
         k.puts(letters.text_pieces(spec.get("sign", "1929"), 0.0, 8.5, 0.4, depth=0.03, y_face=-0.25), gold)
         k.snow(shapes.snow_sill(-2.58, 2.58, 0.0, -0.26, 9.0, 0.06, droop=0.03, seed=B.iseed + 1, sides=4, step=0.42))
@@ -134,12 +160,16 @@ def deco_tower(spec, palette):
             for c in range(bays):
                 xc = u0 + (u1 - u0) * (c + 0.5) / bays
                 blk.hole(side, xc - 0.65, xc + 0.65, z + 0.4, z1 - 0.4)
-        B.walls(blk)
-        for side in ("front", "right", "back", "left"):
-            slots(B, blk, side, z + 0.4, z1 - 0.4, bays, 1.3, (z1 - z - 0.8) / floors, reveal=brick, spandrel=trim, pier=brick)
-            u0, u1 = blk.span(side)
-            with B.facade(blk, side):
-                parts.band(k, u0 - 0.06, u1 + 0.06, z1 + 0.25, 0.35, 0.12, trim)
+        lit = n > 0 and n == len(stages) - 1  # lamps on the last setback shine up the top of the tower
+        with k.floodlit(z, z1 - z + 1.0) if lit else nullcontext():
+            B.walls(blk)
+            for side in ("front", "right", "back", "left"):
+                slots(B, blk, side, z + 0.4, z1 - 0.4, bays, 1.3, (z1 - z - 0.8) / floors, reveal=brick, spandrel=trim, pier=brick)
+                u0, u1 = blk.span(side)
+                with B.facade(blk, side):
+                    parts.band(k, u0 - 0.06, u1 + 0.06, z1 + 0.25, 0.35, 0.12, trim)
+        if lit:
+            lamp_line(k, bx0, bx1, by0, by1, z)
         next_inset = inset + (2.2 if n < len(stages) - 1 else 0.0)
         if n < len(stages) - 1:
             above = (x0 + next_inset, x1 - next_inset, y0 + next_inset, y1 - next_inset)
@@ -150,31 +180,39 @@ def deco_tower(spec, palette):
     # Crown: stepped fins round a lantern, a gold band and a spire.
     cx0, cx1, cy0, cy1 = x0 + inset, x1 - inset, y0 + inset, y1 - inset
     top = z
-    k.put(cube((cx0 + 0.3, cy0 + 0.3, top), (cx1 - 0.3, cy1 - 0.3, top + 2.6), 0.03, ("-z",)), crown_c)
-    k.put(cube((cx0 + 0.9, cy0 + 0.9, top + 2.6), (cx1 - 0.9, cy1 - 0.9, top + 4.4), 0.03, ("-z",)), crown_c)
-    k.put(cube((cx0 + 1.5, cy0 + 1.5, top + 4.4), (cx1 - 1.5, cy1 - 1.5, top + 5.6), 0.03, ("-z",)), gold)
-    for side in range(4):
-        for i in range(3):
-            t = (i + 1) / 4.0
-            if side in (0, 2):
-                x = cx0 + 0.3 + (cx1 - cx0 - 0.6) * t
-                y = cy0 + 0.1 if side == 0 else cy1 - 0.1
-                k.put(cube((x - 0.12, y - 0.2, top), (x + 0.12, y + 0.2, top + 3.6 + 0.6 * (i == 1)), 0.02), gold)
-            else:
-                y = cy0 + 0.3 + (cy1 - cy0 - 0.6) * t
-                x = cx0 + 0.1 if side == 3 else cx1 - 0.1
-                k.put(cube((x - 0.2, y - 0.12, top), (x + 0.2, y + 0.12, top + 3.6 + 0.6 * (i == 1)), 0.02), gold)
+    k.put(shapes.quad((cx0, cy0, top), (cx1, cy0, top), (cx1, cy1, top), (cx0, cy1, top)), trim)
+    roofs.snow_ring(k, cx0, cx1, cy0, cy1, top, 0.3, B.iseed + 15)
     ccx, ccy = (cx0 + cx1) / 2.0, (cy0 + cy1) / 2.0
-    k.put(shapes.lathe([(0.55, 0.0), (0.45, 3.0), (0.06, 9.0), (0.0, 9.1)], 8, (ccx, ccy, top + 5.6), smooth=False), gold)
+    for inner, foot, high, swatch in ((0.3, top, 2.6, crown_c), (0.9, top + 2.6, 1.8, crown_c), (1.5, top + 4.4, 1.2, gold)):
+        bx0, bx1, by0, by1 = cx0 + inner, cx1 - inner, cy0 + inner, cy1 - inner
+        with k.floodlit(foot, 1.7 * high):  # a line of lamps at the foot of every step
+            k.put(cube((bx0, by0, foot), (bx1, by1, foot + high), 0.03, ("-z",)), swatch)
+        lamp_line(k, bx0, bx1, by0, by1, foot + 0.1)
+    with k.floodlit(top, 5.6):
+        for side in range(4):
+            for i in range(3):
+                t = (i + 1) / 4.0
+                if side in (0, 2):
+                    x = cx0 + 0.3 + (cx1 - cx0 - 0.6) * t
+                    y = cy0 + 0.1 if side == 0 else cy1 - 0.1
+                    k.put(cube((x - 0.12, y - 0.2, top), (x + 0.12, y + 0.2, top + 3.6 + 0.6 * (i == 1)), 0.02), gold)
+                else:
+                    y = cy0 + 0.3 + (cy1 - cy0 - 0.6) * t
+                    x = cx0 + 0.1 if side == 3 else cx1 - 0.1
+                    k.put(cube((x - 0.2, y - 0.12, top), (x + 0.2, y + 0.12, top + 3.6 + 0.6 * (i == 1)), 0.02), gold)
+    with k.floodlit(top + 5.6, 10.0):
+        k.put(shapes.lathe([(0.55, 0.0), (0.45, 3.0), (0.06, 9.0), (0.0, 9.1)], 8, (ccx, ccy, top + 5.6), smooth=False), gold)
+    roofs.beacon(k, ccx, ccy, top + 14.75)
     for zz, w0 in ((top + 2.6, 0.3), (top + 4.4, 0.9), (top + 5.6, 1.5)):
-        k.snow(shapes.snow_field(cx0 + w0 - 0.25, cx1 - w0 + 0.25, cy0 + w0 - 0.25, cy1 - w0 + 0.25, zz, 0.12, cell=0.5,
-                                 seed=B.iseed + int(zz), skip=lambda x, y, w0=w0: abs(x - ccx) < (cx1 - cx0) / 2 - w0 - 0.7 and abs(y - ccy) < (cy1 - cy0) / 2 - w0 - 0.7))
+        under = None if w0 == 1.5 else lambda x, y, w0=w0: abs(x - ccx) < (cx1 - cx0) / 2 - w0 - 0.7 and abs(y - ccy) < (cy1 - cy0) / 2 - w0 - 0.7  # the next step
+        k.snow(shapes.snow_field(cx0 + w0 - 0.25, cx1 - w0 + 0.25, cy0 + w0 - 0.25, cy1 - w0 + 0.25, zz, 0.12, cell=0.5, seed=B.iseed + int(zz), skip=under))
     return B.finish()
 
 
 def office_tower(spec, palette):
     B = Building(spec, palette)
     k = B.k
+    k.pane = "glass_office"
     w, d = spec["w"], spec["d"]
     floors = spec.get("floors", 14)
     storey = 3.6
@@ -187,7 +225,7 @@ def office_tower(spec, palette):
     lobby_h = 7.0
     if podium:
         px0, px1, py0, py1 = x0 - podium, x1 + podium, y0 - podium, y1 + podium
-        pod = B.block(px0, px1, py0, py1, 0.0, 15.0, stone)
+        pod = B.block(px0, px1, py0, py1, 0.0, 15.6, stone)  # up to the top of its parapet
         pod.hole("front", -3.0, 3.0, 0.0, 5.0)
         rects = []
         for side in ("front", "right", "back", "left"):
@@ -207,9 +245,8 @@ def office_tower(spec, palette):
                 simple_window(k, *rect, B.window_seed(), recess=0.25, frame=mullion, reveal=stone, sill=stone)
         with B.facade(pod, "front"):
             k.put(shapes.reveal(-3.0, 3.0, 0.0, 5.0, 1.2, parts.WALL_FRAME, "lrt"), stone)
-            for i in range(4):
-                a = -3.0 + 6.0 * i / 4
-                k.glass(a + 0.05, a + 1.45, 0.05, 4.9, 1.2, B.window_seed())
+            with k.panes("glass_hall"):
+                parts.glazed_grid(k, -3.0, 3.0, 0.0, 5.0, 4, 2, 1.2, B.window_seed(), mullion, bar=0.1)
             k.put(cube((-3.4, -1.6, 5.0), (3.4, 0.0, 5.4), 0.02, ("+y",)), mullion)
             k.puts(letters.text_pieces(spec.get("sign", "TOWER ONE"), 0.0, 5.45, 0.42, depth=0.04, y_face=-0.2), "gold_trim")
             k.snow(shapes.snow_field(-3.38, 3.38, -1.58, -0.02, 5.4, 0.1, cell=0.35, seed=B.iseed + 3, edges={"+y": "wall"}))
@@ -227,12 +264,9 @@ def office_tower(spec, palette):
         for side in ("front", "right", "back", "left"):
             u0, u1 = lob.span(side)
             with B.facade(lob, side):
-                n = int((u1 - u0 - 0.8) / 1.6)
-                for i in range(n):
-                    a = u0 + 0.4 + (u1 - u0 - 0.8) * i / n
-                    b = u0 + 0.4 + (u1 - u0 - 0.8) * (i + 1) / n
-                    k.glass(a + 0.04, b - 0.04, 0.05, lobby_h - 0.5, 0.1, B.window_seed())
-                    k.put(cube((a - 0.04, 0.02, 0.05), (a + 0.04, 0.1, lobby_h - 0.5), 0.0, ("+y",)), mullion)
+                k.put(shapes.reveal(u0 + 0.4, u1 - 0.4, 0.05, lobby_h - 0.5, 0.1, parts.WALL_FRAME), stone)
+                with k.panes("glass_hall"):
+                    parts.glazed_grid(k, u0 + 0.4, u1 - 0.4, 0.05, lobby_h - 0.5, int((u1 - u0 - 0.8) / 1.6), 1, 0.1, B.window_seed(), mullion)
         for side_x in (x0 + 0.5, x1 - 0.5):
             for side_y in (y0 + 0.5, y1 - 0.5):
                 k.put(shapes.cylinder((side_x, side_y, 0.0), 0.45, lobby_h, segments=12, caps=(None, None)), stone)
@@ -257,6 +291,7 @@ def office_tower(spec, palette):
         k.put(cube((pen[0] - 0.05, pen[2] - 0.05, zz), (pen[1] + 0.05, pen[3] + 0.05, zz + 0.08), 0.0, ("-z", "+z")), spandrel)
     k.snow(shapes.snow_field(pen[0] - 0.03, pen[1] + 0.03, pen[2] - 0.03, pen[3] + 0.03, z_roof + 3.2, 0.14, cell=0.5, seed=B.iseed + 7))
     blocks = [pen, roofs.antenna(k, pen[1] - 0.6, pen[3] - 0.6, z_roof + 3.2, height=5.5), roofs.antenna(k, pen[0] + 0.8, pen[2] + 0.5, z_roof + 3.2, height=3.5)]
+    roofs.beacon(k, pen[1] - 0.6, pen[3] - 0.6, z_roof + 8.8)
     k.put(cube((x0, y0, z_roof - 0.02), (x1, y1, z_roof), 0.0, ("-z",)), "tar_black")
     roofs.flat_roof(k, x0, x1, y0, y1, z_roof, z_roof + 0.9, wall=mullion, coping=mullion, thick=0.2, blocks=blocks, seed=B.iseed + 9)
     return B.finish()
@@ -310,7 +345,7 @@ def apartment(spec, palette, hotel=False):
     B.walls(base)
     B.walls(main)
     for side, rect in ground_rects:
-        with B.facade(base, side):
+        with B.facade(base, side), k.panes("glass_hall" if hotel else k.pane):
             simple_window(k, *rect, B.window_seed(), recess=0.22, frame=sash, reveal=stone, sill=stone)
     for side, rect in rects:
         with B.facade(main, side):
@@ -341,8 +376,7 @@ def apartment(spec, palette, hotel=False):
         if hotel:
             bulbs = int(2 * cw / 0.3)
             for i in range(bulbs + 1):
-                bx = -cw + 2 * cw * i / bulbs
-                k.put(shapes.ellipsoid((bx, -reach - 0.04, cz + 0.03), (0.05, 0.05, 0.05), 4, 3), "bulb_warm")
+                parts.bulb(k, -cw + 2 * cw * i / bulbs, -reach - 0.04, cz + 0.03, i, (0.05, 0.05, 0.05), "bulb_warm")
         k.snow(shapes.snow_field(-cw + 0.03, cw - 0.03, -reach + 0.03, -0.03, cz + 0.45, 0.12, cell=0.35, seed=B.iseed + 3, edges={"+y": "wall"}))
         k.icicles(-cw + 0.15, cw - 0.15, -reach + 0.02, cz, 7, 0.26, B.iseed + 4)
     if spec.get("fire_escapes", 1):
@@ -376,7 +410,7 @@ def apartment(spec, palette, hotel=False):
         for px in (-tw / 2.0 + 0.4, tw / 2.0 - 0.4):
             k.put(cube((px - 0.06, yy, z_top), (px + 0.06, yy + 0.12, z_top + 2.2), 0.0), IRON)
         k.put(cube((-tw / 2.0, yy - 0.04, z_top + 2.2), (tw / 2.0, yy + 0.08, z_top + 2.3), 0.0), IRON)
-        k.puts(letters.text_pieces(text, 0.0, z_top + 2.3, hgt, depth=0.08, y_face=yy), "bulb_warm")
+        k.puts(letters.text_pieces(text, 0.0, z_top + 2.3, hgt, depth=0.08, y_face=yy, back=True), "bulb_warm")
         blocks.append((-tw / 2.0, tw / 2.0, yy - 0.1, yy + 0.2))
     roofs.flat_roof(k, x0, x1, y0, y1, z_top, z_par, wall=wall, coping=stone, blocks=blocks, seed=B.iseed, coping_sides="")
     return B.finish()

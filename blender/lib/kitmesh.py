@@ -1,6 +1,7 @@
 """Copy geometry-kit meshes (blender/kit) into Blender 1:1, so Blender exports exactly what the cloud
 draft shows: the same triangles in the same order, the kit's corner normals as custom split
-normals, its UV layers, material slots and point attributes (_WINDOW, _PART, ...). No modifiers,
+normals, its UV layers, material slots, point attributes (_WINDOW, _PART, ...), corner attributes
+(_SHADE) and extras (as custom properties). No modifiers,
 no auto smooth, no re-triangulation.
 
 Markers come as empties named MK_<type>_<nnn> with the custom property `marker`, parented to their
@@ -39,6 +40,9 @@ def to_blender(kit_mesh, materials, log=None):
         data_type, values = kit_mesh.attributes[name]
         attribute = mesh.attributes.new(name=name, type=data_type, domain="POINT")
         attribute.data.foreach_set(ATTRIBUTE_FOREACH[data_type], [float(c) for value in values for c in value])
+    for name, (data_type, values) in kit_mesh.corner_attributes.items():
+        attribute = mesh.attributes.new(name=name, type=data_type, domain="CORNER")
+        attribute.data.foreach_set(ATTRIBUTE_FOREACH[data_type], [float(c) for value in values for c in value])
     mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
     try:
         mesh.normals_split_custom_set([tuple(n) for n in kit_mesh.normals])
@@ -47,6 +51,8 @@ def to_blender(kit_mesh, materials, log=None):
             log.warn("%s: could not set the kit's normals (%s: %s)" % (kit_mesh.name, error.__class__.__name__, error))
     mesh.update()
     obj = bpy.data.objects.new(kit_mesh.name, mesh)
+    for key, value in kit_mesh.extras.items():
+        obj[key] = value
     scene_utils.link(obj)
     return obj
 

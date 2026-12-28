@@ -14,6 +14,7 @@ from kit.glb import to_gltf
 from kit.mesh import v_dot, v_len, v_norm, v_cross, v_sub
 from kit.palette import Palette
 from kit.scene import build_pipeline_test
+from kit.tests.checks import lies_upside_down, snow_pieces
 
 SPEC_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "assets", "pipeline_test.json")
 with open(SPEC_PATH, encoding="utf-8") as handle:
@@ -73,6 +74,10 @@ class TestModels(unittest.TestCase):
                         flipped += 1
             self.assertEqual(degenerate, 0, "%s: degenerate triangles" % mesh.name)
             self.assertEqual(flipped, 0, "%s: corners whose normal points into the face" % mesh.name)
+
+    def test_snow_is_the_right_way_up(self):
+        for mesh in MESHES:
+            self.assertEqual([p[0] for p in snow_pieces(mesh) if lies_upside_down(mesh, p)], [], mesh.name)
 
     def test_window_glass(self):
         mesh = BY_NAME["Brownstone"]

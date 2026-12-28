@@ -8,6 +8,8 @@ import math
 from . import letters, parts, roofs, shapes
 from .building import Building
 from .mesh import m_rotate, m_translate
+from .rears import Rear, painted_sign
+from .shade import is_lit
 from .shapes import box_between as cube
 
 IRON = "iron_black"
@@ -33,8 +35,8 @@ def portico(B, x0, x1, y_front, y_back, z_floor, col_h, count, *, stone, text, l
     for x in xs:
         column(k, x, y_front + 0.8, z_floor, col_h, r, stone, B.iseed)
     z_e = z_floor + col_h + 0.2
-    k.put(cube((x0, y_front, z_e), (x1, y_back, z_e + 0.5), 0.02, ("+y",)), stone)
-    k.put(cube((x0 - 0.05, y_front - 0.05, z_e + 0.5), (x1 + 0.05, y_back, z_e + 1.25), 0.02, ("+y",)), stone)
+    k.put(cube((x0, y_front, z_e), (x1, y_back, z_e + 0.5), 0.02), stone)
+    k.put(cube((x0 - 0.05, y_front - 0.05, z_e + 0.5), (x1 + 0.05, y_back, z_e + 1.25), 0.02), stone)
     height = 0.42
     k.puts(letters.text_pieces(text, (x0 + x1) / 2.0, z_e + 0.67, height, depth=0.04, y_face=y_front - 0.05), letters_swatch)
     crown = [(0.0, 0.0), (0.3, 0.0), (0.3, 0.08), (0.42, 0.18), (0.5, 0.3), (0.5, 0.38), (0.0, 0.38)]
@@ -47,7 +49,7 @@ def portico(B, x0, x1, y_front, y_back, z_floor, col_h, count, *, stone, text, l
         rise = half * math.tan(math.radians(pitch))
         xc = (x0 + x1) / 2.0
         tri = [(-half + 0.45, 0.0), (half - 0.45, 0.0), (0.0, rise - 0.3)]
-        k.put(shapes.prism(tri, 0.4, ((xc, y_front + 0.25, top), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, 1.0, 0.0)), centered=False, caps=(True, False)), stone)
+        k.put(shapes.prism(tri, 0.4, ((xc, y_front + 0.2, top), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, 1.0, 0.0)), centered=False, caps=(True, False)), stone)
         # Raking cornices and their snow.
         for s in (-1.0, 1.0):
             a = (xc + s * half, y_front - 0.3, top)
@@ -59,9 +61,9 @@ def portico(B, x0, x1, y_front, y_back, z_floor, col_h, count, *, stone, text, l
         with B.b.at(m_rotate("z", 90.0)):
             roofs.gable_roof(B.k, y_front + 0.25, roof_back if roof_back is not None else y_back + 6.0, -x1 - 0.2, -x0 + 0.2, top,
                              pitch, swatch="roof_slate", wall=stone,
-                             trim=stone, overhang=0.2, gable_over=0.05, seed=B.iseed + 3, gable_walls=(False, False), icicles=False)
+                             trim=stone, overhang=0.2, gable_over=0.05, seed=B.iseed + 3, icicles=False)
     else:
-        k.put(cube((x0 + 0.1, y_front + 0.1, top), (x1 - 0.1, y_back, top + 1.1), 0.02, ("+y",)), stone)
+        k.put(cube((x0 + 0.1, y_front + 0.1, top), (x1 - 0.1, y_back, top + 1.1), 0.02), stone)
         k.snow(shapes.snow_field(x0 + 0.1, x1 - 0.1, y_front + 0.1, y_back, top + 1.1, 0.14, cell=0.5, seed=B.iseed + 3))
     k.snow(shapes.snow_sill(x0 - 0.2, x1 + 0.2, y_front + 0.4, y_front - 0.5, top, 0.1, droop=0.05, seed=B.iseed + 9, sides=5, step=0.45))
     return top
@@ -80,6 +82,7 @@ def steps(k, x0, x1, y_front, z_top, swatch, seed, depth=0.36):
 def bank(spec, palette):
     B = Building(spec, palette)
     k = B.k
+    k.pane = "glass_hall"
     w, d = spec["w"], spec["d"]
     stone = B.colour("stone", "limestone")
     base_c = B.colour("base", "limestone_dark")
@@ -103,6 +106,7 @@ def bank(spec, palette):
             side_rects.append((side, rect))
     for xc in (x0 + 3.0, x1 - 3.0):
         cella.hole("front", xc - 0.75, xc + 0.75, podium + 1.4, podium + 5.0)
+    rear = Rear(B, (cella,), [podium], 3, width=1.3, low=1.4, high=5.0)
     B.walls(pod)
     B.walls(cella)
     with B.facade(cella, "front"):
@@ -115,10 +119,15 @@ def bank(spec, palette):
         with B.facade(cella, side):
             parts.arched_window(k, rect[0], rect[1], rect[2], rect[3], B.window_seed(), recess=0.3, sash_swatch=door_c, wall=stone,
                                 arch_swatch=stone)
+    k.put(shapes.quad((x0, y0, podium), (x1, y0, podium), (x1, y1, podium), (x0, y1, podium)), base_c)
     k.snow(shapes.snow_field(x0 + 0.05, x1 - 0.05, y0 + 0.05, cella_y0 - 0.05, podium, 0.06, cell=0.6, seed=B.iseed + 1,
                              shape=lambda x, y: 0.4 if abs(x) < 1.6 else 1.0, edges={"+y": "wall"}))
+    for s in (-1.0, 1.0):  # and along the ledge either side of the hall
+        path = [(s * (x1 - 0.15), cella_y0, podium), (s * (x1 - 0.15), y1 - 0.05, podium)]
+        k.snow(shapes.snow_ridge(path if s > 0 else path[::-1], (s, 0.0, 0.0), 0.15, 0.16, 0.07, droop=0.03, seed=B.iseed + 50 + int(s),
+                                 sides=5, step=0.6))
     portico(B, x0, x1, y0 + 0.1, cella_y0 + 0.4, podium, col_h, spec.get("columns", 4), stone=stone, text=spec.get("sign", "SAVINGS BANK"),
-            letters_swatch=B.colour("letters", "bronze"), pediment=spec.get("pediment", True), roof_back=y1 + 0.3)
+            letters_swatch=B.colour("letters", "bronze"), pediment=spec.get("pediment", True), roof_back=y1)
     steps(k, x0 + 1.0, x1 - 1.0, y0, podium, base_c, B.iseed + 20)
     for xc in (x0 + 0.55, x1 - 0.55):
         k.put(shapes.cylinder((xc, y0 - 0.3, podium), 0.06, 2.6, segments=8), IRON)
@@ -127,7 +136,8 @@ def bank(spec, palette):
         k.snow(shapes.ellipsoid((xc, y0 - 0.3, podium + 3.2), (0.12, 0.12, 0.04), 6, 3))
     if not spec.get("pediment", True):
         roofs.flat_roof(k, x0 + 0.3, x1 - 0.3, cella_y0, y1, z_top - 0.1, z_top, wall=stone, coping=stone, thick=0.2,
-                        seed=B.iseed + 5, sides="blr", coping_sides="blr")
+                        snow_t=0.1, seed=B.iseed + 5, sides="blr", coping_sides="blr")
+    rear.build(wall=stone, frame=door_c, sill=stone, pipe=False)
     return B.finish()
 
 
@@ -159,11 +169,13 @@ def firehouse(spec, palette):
             for z0, z1 in ((1.4, 3.6), (5.9, 8.0)):
                 side.append((s, (xc - 0.5, xc + 0.5, z0, z1)))
                 main.hole(s, xc - 0.5, xc + 0.5, z0, z1)
+    rear = Rear(B, (main,), [0.65, 5.15], 3, door=1, width=1.0, high=2.75)
     B.walls(main)
     with B.facade(main, "front"):
         for n, xc in enumerate(bays):
             a, c = xc - 1.75, xc + 1.75
             k.put(shapes.reveal(a, c, 0.05, 4.3, 0.3, parts.WALL_FRAME, "lrt"), stone)
+            k.put(shapes.quad((a, 0.3, 0.05), (c, 0.3, 0.05), (c, 0.3, 4.3), (a, 0.3, 4.3)), "iron_black")  # behind the panel joints
             for row in range(4):
                 z0 = 0.1 + row * 1.03
                 k.put(cube((a, 0.25, z0), (c, 0.3, z0 + 1.0), 0.0, ("+y",)), red)
@@ -172,7 +184,8 @@ def firehouse(spec, palette):
                     for p in range(panes):
                         pa = a + 0.15 + (c - a - 0.3) * p / panes
                         pc = a + 0.15 + (c - a - 0.3) * (p + 1) / panes
-                        k.glass(pa + 0.04, pc - 0.04, z0 + 0.2, z0 + 0.82, 0.245, B.window_seed())
+                        with k.panes("glass_plain"):
+                            k.glass(pa + 0.04, pc - 0.04, z0 + 0.2, z0 + 0.82, 0.245, B.window_seed())
                 else:
                     for p in range(4):
                         pa = a + 0.15 + (c - a - 0.3) * p / 4
@@ -217,17 +230,19 @@ def firehouse(spec, palette):
     tc = ((tx0 + tx1) / 2.0, (ty0 + ty1) / 2.0)
     k.put(cube((tx0 - 0.25, ty0 - 0.25, 17.5), (tx1 + 0.25, ty1 + 0.25, 17.75), 0.02), stone)
     k.put(shapes.pyramid((tc[0], tc[1], 17.75), 3.6, 2.2), "roof_slate")
-    k.snow(shapes.lathe([(2.4, 0.05), (1.2, 1.05), (0.0, 2.25)], 4, (tc[0], tc[1], 17.75), phase=math.radians(45.0)))
+    k.snow(shapes.lathe([(2.48, 0.04), (2.52, 0.14), (1.42, 1.1), (0.2, 2.16), (0.0, 2.3)], 4, (tc[0], tc[1], 17.75), phase=math.radians(45.0)))
     k.put(shapes.cylinder((tc[0], tc[1], 19.9), 0.04, 3.2, segments=5), "steel")
     k.put(shapes.ellipsoid((tc[0], tc[1], 23.15), (0.08, 0.08, 0.08), 6, 4), "gold_trim")
     blocks = [(tx0, tx1, ty0, ty1), roofs.ac_unit(k, 2.0, 1.0, z_top - 0.1, seed=B.iseed + 4)]
     roofs.flat_roof(k, x0, x1, y0, y1, z_top - 0.1, z_par, wall=wall, coping=stone, blocks=blocks, seed=B.iseed, coping_sides="blr")
+    rear.build(wall=wall, frame="paint_white", sill=stone, colour=red)
     return B.finish()
 
 
 def church(spec, palette):
     B = Building(spec, palette)
     k = B.k
+    k.pane = "glass_stained"
     w, d = spec["w"], spec["d"]
     stone = B.colour("wall", "granite")
     trim = B.colour("trim", "limestone")
@@ -249,6 +264,7 @@ def church(spec, palette):
             nave.hole(s, xc - 0.75, xc + 0.75, 1.6, 6.6)
     for xc in (x0 + 1.6, x1 - 1.6):
         nave.hole("front", xc - 0.7, xc + 0.7, 2.0, 6.5)
+    nave.hole("back", -1.5, 1.5, 1.9, 7.2)
     for s in ("front", "right", "back", "left"):
         u0, u1 = tower.span(s)
         tower.hole(s, (u0 + u1) / 2.0 - 0.7, (u0 + u1) / 2.0 + 0.7, 14.6, 17.6)
@@ -267,6 +283,8 @@ def church(spec, palette):
             if xb < u1 - 0.5:
                 k.put(cube((xb - 0.25, -0.6, 0.0), (xb + 0.25, 0.0, 4.5), 0.02, ("+y", "-z")), stone)
                 k.put(shapes.prism([(0.0, 0.0), (0.6, 0.0), (0.0, 1.2)], 0.5, ((xb, 0.0, 4.5), (0.0, -1.0, 0.0), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0)), skip_edges=(2,)), trim)
+    with B.facade(nave, "back"):  # over the altar
+        parts.arched_window(k, -1.5, 1.5, 1.9, 7.2, B.window_seed(), recess=0.35, sash_swatch="iron_black", wall=stone, arch_swatch=trim)
     with B.facade(tower, "front"):
         parts.door(k, -1.1, 1.1, 0.05, 4.4, colour=door_c, wall=stone, recess=0.45, leaves=2, surround="pediment", surround_swatch=trim,
                    wreath_on=True, step=True, step_swatch=trim, lanterns=True)
@@ -305,7 +323,7 @@ def church(spec, palette):
         for sy in (ty0, ty1):
             px, py = sx * (tw / 2.0), sy
             k.put(shapes.pyramid((px, py, 19.4), 0.55, 1.3), trim)
-            k.snow(shapes.ellipsoid((px, py, 20.1), (0.12, 0.12, 0.25), 6, 4))
+            k.snow(shapes.lathe([(0.24, 0.52), (0.27, 0.57), (0.04, 1.33), (0.0, 1.38)], 4, (px, py, 19.4), phase=math.radians(45.0)))
     tcy = (ty0 + ty1) / 2.0
     k.put(shapes.lathe([(1.9, 0.0), (1.9, 0.25), (0.0, 10.5)], 8, (0.0, tcy, 19.4), phase=math.radians(22.5), smooth=False), spire_c)
     k.snow(shapes.lathe([(1.96, 0.28), (1.5, 2.6)], 8, (0.0, tcy, 19.4), phase=math.radians(22.5), smooth=False))
@@ -319,6 +337,7 @@ def church(spec, palette):
 def library(spec, palette):
     B = Building(spec, palette)
     k = B.k
+    k.pane = "glass_hall"
     w, d = spec["w"], spec["d"]
     stone = B.colour("stone", "limestone")
     base_c = B.colour("base", "limestone_dark")
@@ -326,7 +345,7 @@ def library(spec, palette):
     x0, x1, y0, y1 = -w / 2.0, w / 2.0, -d / 2.0, d / 2.0
     podium = 1.0
     z_top = 10.2
-    main = B.block(x0, x1, y0 + 2.6, y1, podium, z_top + 0.4, stone)
+    main = B.block(x0, x1, y0 + 2.6, y1, podium, z_top + 0.46, stone)
     pod = B.block(x0, x1, y0, y1, 0.0, podium, base_c)
     wings = []
     for xc in (x0 + 2.0, x0 + 4.2, x1 - 4.2, x1 - 2.0):
@@ -334,6 +353,7 @@ def library(spec, palette):
             main.hole("front", xc - 0.7, xc + 0.7, z0, z1)
             wings.append((xc, z0, z1))
     main.hole("front", -1.2, 1.2, podium, podium + 4.2)
+    rears = [Rear(B, (main,), [podium, podium + 4.1], count, side=side, width=1.4, low=0.9, high=3.5) for side, count in (("left", 4), ("back", 6), ("right", 4))]
     B.walls(pod)
     B.walls(main)
     with B.facade(main, "front"):
@@ -349,28 +369,34 @@ def library(spec, palette):
         parts.band(k, u0 - 0.05, u1 + 0.05, podium + 4.3, 0.3, 0.1, stone)
     portico(B, -3.6, 3.6, y0 + 0.1, y0 + 3.0, podium, 6.6, 4, stone=stone, text=spec.get("sign", "PUBLIC LIBRARY"),
             letters_swatch=B.colour("letters", "bronze"), pediment=True, pitch=20.0)
-    B.cornice(main, z_top, sides="all", profile="crown", swatch=stone, brackets=0.0, dentils=True, icicles=0)
+    B.cornice(main, z_top, sides="all", profile="crown", swatch=stone, brackets=0.0, dentils=True, icicles=0, snow_back=0.18)
+    # The terrace in front: paving, with snow either side of the way in.
+    k.put(shapes.quad((x0, y0, podium), (x1, y0, podium), (x1, y0 + 2.6, podium), (x0, y0 + 2.6, podium)), base_c)
+    k.snow(shapes.snow_field(x0 + 0.05, x1 - 0.05, y0 + 0.05, y0 + 2.55, podium, 0.08, cell=0.6, seed=B.iseed + 1,
+                             shape=lambda x, y: 0.4 if abs(x) < 1.6 else 1.0, edges={"+y": "wall"}))
     steps(k, -3.4, 3.4, y0, podium, base_c, B.iseed + 30)
     # Drum and dome with a lantern.
     cy = 2.0
-    roofs.flat_roof(k, x0, x1, y0 + 2.6, y1, z_top + 0.2, z_top + 0.4, wall=stone, coping=stone, thick=0.15,
-                    blocks=[(-3.4, 3.4, cy - 3.4, cy + 3.4)], seed=B.iseed + 5, coping_sides="", coping_snow=False)
+    roofs.flat_roof(k, x0, x1, y0 + 2.6, y1, z_top + 0.2, z_top + 0.46, wall=stone, coping=stone, thick=0.15,
+                    blocks=[(-2.1, 2.1, cy - 2.1, cy + 2.1)], seed=B.iseed + 5, coping_sides="", coping_snow=False, brimful=True)  # inside the round drum
     k.put(shapes.cylinder((0.0, cy, z_top + 0.2), 3.0, 2.2, segments=20), stone)
     k.put(shapes.torus((0.0, cy, z_top + 2.4), 3.05, 0.12, segments=20, sides=5), stone)
     dome = [(3.0, 0.0)] + [(3.0 * math.cos(a), 3.0 * math.sin(a) * 0.9) for a in [math.pi / 2 * i / 8 for i in range(1, 8)]] + [(0.0, 2.7)]
     k.put(shapes.lathe(dome, 20, (0.0, cy, z_top + 2.4)), dome_c)
-    snow_dome = [(2.6 * math.cos(a), 2.7 * math.sin(a) * 0.95 + 0.08) for a in [math.pi / 2 * i / 6 for i in range(2, 7)]]
-    k.snow(shapes.lathe(snow_dome, 20, (0.0, cy, z_top + 2.4), caps=(None, None)))
+    roofs.dome_snow(k, (0.0, cy, z_top + 2.4), 3.0, 2.7, seed=B.iseed + 8)
     k.put(shapes.cylinder((0.0, cy, z_top + 5.0), 0.55, 1.0, segments=10), stone)
     k.put(shapes.cone((0.0, cy, z_top + 6.0), 0.7, 0.9, segments=10), dome_c)
     k.put(shapes.ellipsoid((0.0, cy, z_top + 7.0), (0.12, 0.12, 0.12), 6, 4), "gold_trim")
-    k.snow(shapes.cone((0.0, cy, z_top + 6.05), 0.6, 0.7, segments=10))
+    k.snow(shapes.lathe([(0.52, 0.2), (0.57, 0.24), (0.3, 0.6), (0.05, 0.95)], 10, (0.0, cy, z_top + 6.0)))
+    for rear in rears:
+        rear.build(wall=stone, frame="bronze", sill=stone, pipe=False)
     return B.finish()
 
 
 def cinema(spec, palette):
     B = Building(spec, palette)
     k = B.k
+    k.pane = "glass_hall"
     w, d = spec["w"], spec["d"]
     wall = B.colour("wall", "brick_buff")
     trim = B.colour("trim", "terracotta")
@@ -382,9 +408,10 @@ def cinema(spec, palette):
     for xc in (x0 + 2.2, x1 - 2.2):
         for z0, z1 in ((5.6, 7.6), (8.4, 10.2)):
             main.hole("front", xc - 0.7, xc + 0.7, z0, z1)
+    rears = [Rear(B, (main,), [0.35, 6.6], 4, door=2), Rear(B, (main,), [], 5, side="left", door=0), Rear(B, (main,), [], 5, side="right", door=4)]
     B.walls(main)
     with B.facade(main, "front"):
-        parts.storefront(k, x0 + 1.0, x1 - 1.0, 0.05, 3.4, B.window_seed(), frame=accent, wall=wall, door_w=2.2, mullions=2,
+        parts.storefront(k, x0 + 1.0, x1 - 1.0, 0.05, 3.4, B.window_seed(), display="glass_hall", frame=accent, wall=wall, door_w=2.2, mullions=2,
                          bulkhead=0.5, transom_h=0.4, sign=None)
         for xc in (x0 + 2.2, x1 - 2.2):
             for z0, z1 in ((5.6, 7.6), (8.4, 10.2)):
@@ -392,7 +419,7 @@ def cinema(spec, palette):
                              sill_swatch=trim, lintel="flat", lintel_swatch=trim)
         # Vertical piers and a stepped deco top.
         for xp in (x0 + 0.5, -1.2, 1.2, x1 - 0.5):
-            k.put(cube((xp - 0.22, -0.18, 3.9), (xp + 0.22, 0.0, z_top + 1.4), 0.015, ("+y",)), trim)
+            k.put(cube((xp - 0.22, -0.18, 3.9), (xp + 0.22, 0.0, z_top + 1.4), 0.015), trim)
             k.put(shapes.pyramid((xp, -0.09, z_top + 1.4), 0.5, 0.5), trim)
         # The marquee: a deep canopy with bulb-lit edges and letter boards.
         mz0, mz1 = 3.7, 4.9
@@ -400,14 +427,16 @@ def cinema(spec, palette):
         k.put(cube((x0 + 0.6, my, mz0), (x1 - 0.6, 0.0, mz1), 0.03, ("+y",)), accent)
         for side_x in (x0 + 0.6, x1 - 0.6):
             k.put(shapes.tube([(side_x, my + 0.2, mz1), (side_x, -0.05, mz1 + 2.2)], 0.03, segments=4), IRON)
-        board = spec.get("marquee", "HOLIDAY CLASSICS")
-        k.put(cube((x0 + 0.9, my - 0.08, mz0 + 0.18), (x1 - 0.9, my, mz1 - 0.18), 0.0, ("+y",)), "paint_white")
-        k.puts(letters.text_pieces(board, 0.0, mz0 + 0.38, 0.4, depth=0.03, y_face=my - 0.08), "iron_black")
-        bulbs = int((w - 1.2) / 0.32)
-        for i in range(bulbs + 1):
-            bx = x0 + 0.6 + (w - 1.2) * i / bulbs
-            for bz in (mz0 + 0.07, mz1 - 0.07):
-                k.put(shapes.ellipsoid((bx, my - 0.05, bz), (0.05, 0.05, 0.05), 4, 3), "bulb_warm")
+        # Boards lit from inside, on all three sides, between two rows of bulbs.
+        for turn, place, half, text in ((0.0, (0.0, my, 0.0), w / 2.0 - 0.6, spec.get("marquee", "HOLIDAY CLASSICS")),
+                                        (-90.0, (x0 + 0.6, my / 2.0, 0.0), -my / 2.0, "TONIGHT"), (90.0, (x1 - 0.6, my / 2.0, 0.0), -my / 2.0, "TONIGHT")):
+            with k.b.at(m_translate(place), m_rotate("z", turn)):
+                k.put(cube((-half + 0.3, -0.08, mz0 + 0.18), (half - 0.3, 0.0, mz1 - 0.18), 0.0, ("+y",)), "sign_lit")
+                k.puts(letters.text_pieces(text, 0.0, mz0 + 0.38, 0.4, depth=0.03, y_face=-0.08), "iron_black")
+                bulbs = int(2.0 * half / 0.32)
+                for i in range(bulbs + 1) if turn == 0.0 else range(1, bulbs):  # the corners belong to the front
+                    for bz in (mz0 + 0.07, mz1 - 0.07):
+                        parts.bulb(k, -half + 2.0 * half * i / bulbs, -0.05, bz, i, (0.05, 0.05, 0.05), "bulb_warm")
         k.snow(shapes.snow_field(x0 + 0.63, x1 - 0.63, my + 0.03, -0.03, mz1, 0.12, cell=0.4, seed=B.iseed + 3, edges={"+y": "wall"}))
         k.icicles(x0 + 0.8, x1 - 0.8, my + 0.02, mz0, 10, 0.3, B.iseed + 4)
         # Vertical blade sign over the marquee.
@@ -415,11 +444,17 @@ def cinema(spec, palette):
                          seed=B.iseed + 7)
         # Ticket booth under the marquee.
         k.put(shapes.cylinder((0.0, -1.5, 0.0), 0.75, 0.9, segments=12), accent)
-        k.glass(-0.55, 0.55, 0.95, 2.2, -2.27, B.window_seed())
+        booth = B.window_seed()
+        while not is_lit(palette.surfaces, "glass_plain", booth):  # someone sells the tickets
+            booth = B.window_seed()
+        for i in range(8):  # glazed all round, lit as one
+            with k.b.at(m_translate((0.0, -1.5, 0.0)), m_rotate("z", 45.0 * i)):
+                with k.panes("glass_plain"):
+                    k.glass(-0.29, 0.29, 0.9, 2.3, -0.7, booth)
         k.put(shapes.cylinder((0.0, -1.5, 2.3), 0.8, 0.25, segments=12), accent)
         k.put(shapes.cone((0.0, -1.5, 2.55), 0.82, 0.4, segments=12), "gold_trim")
-        for i in range(4):
-            a = math.pi * (0.25 + 0.5 * i)
+        for i in range(8):
+            a = math.pi * (0.125 + 0.25 * i)
             k.put(cube((math.cos(a) * 0.72 - 0.04, -1.5 + math.sin(a) * 0.72 - 0.04, 0.9), (math.cos(a) * 0.72 + 0.04, -1.5 + math.sin(a) * 0.72 + 0.04, 2.3), 0.0), "gold_trim")
         # Poster cases either side of the entrance.
         for xc in (x0 + 0.5, x1 - 0.5):
@@ -428,4 +463,10 @@ def cinema(spec, palette):
     B.cornice(main, z_top, sides=("front",), profile="deco", swatch=trim, returns=0.5, icicles=6)
     blocks = [roofs.ac_unit(k, x0 + 2.0, 3.0, z_top + 0.1, seed=B.iseed + 1), roofs.ac_unit(k, x1 - 2.0, 5.0, z_top + 0.1, seed=B.iseed + 2)]
     roofs.flat_roof(k, x0, x1, y0, y1, z_top + 0.1, z_top + 0.6 + 0.0, wall=wall, coping=trim, blocks=blocks, seed=B.iseed, coping_sides="blr")
+    for rear in rears:  # the hall itself has no windows: two ways out, and its name on the wall
+        rear.build(wall=wall, frame=trim, sill=trim, colour=accent)
+        if rear.side != "back":
+            with B.facade(main, rear.side):
+                painted_sign(k, spec.get("sign", "STARLIGHT"), 0.0, 7.0, 1.7, "awning_cream")
+                painted_sign(k, "MOTION PICTURES", 0.0, 5.7, 0.62, "awning_cream")
     return B.finish()

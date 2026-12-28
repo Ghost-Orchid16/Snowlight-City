@@ -1,29 +1,35 @@
 /**
- * Snowlight City entry point.
- *
- * Phase 0: an empty night scene that proves the core systems run (renderer, loop, clock, input,
- * asset loading with placeholder fallback) and shows the Blender pipeline test asset, or its
- * in-code placeholder until the laptop has built it. Phase 1 replaces this scene with the street corner.
+ * Snowlight City entry point: puts up the city (src/world/city.ts) and runs it. The review views below show
+ * single models or a small table of them instead.
  *
  * URL options:
  *   ?dev                     dev panel (dev server only, never in the production build)
  *   ?quality=low|medium|high|auto
  *   ?now=2026-12-24T23:55:00&speed=10   fake clock (see src/core/time.ts)
+ *   ?view=city-<place>       the city from a fixed place (src/world/city.ts lists them)
  *   ?view=hero|right|front|game   review views of the hero pipeline asset (no UI overlay)
  *   ?clay                    clay materials under studio light, for form reviews (src/world/clay.ts)
  *   ?view=cat-<family>-<n>   the asset catalogue: page n of a family GLB in a row (src/world/catalogue.ts);
- *                            cat-<family>-<n>-<i> frames item i of that page close up
+ *                            cat-<family>-<n>-<i> frames item i of that page close up; add yaw=, pitch= and
+ *                            fov= to look from another angle (yaw=45&pitch=55 is the game camera);
+ *                            cat-samples-<n> shows a sample of every finish (src/world/sampleBoard.ts)
+ *   ?view=table[-game|-near|-street|...]   the night table: a small diorama for the look steps 6 to 12 (src/world/table.ts)
  *   ?studio                  studio light on a review view (colours and surfaces read true)
- *   ?flat                    no surface relief (compare with look step 2)
+ *   ?flat                    plain colours: no relief or textures (to compare with look steps 2 and 5)
+ *   ?shade                   only the shade and window light that the kit has stored in the models (look step 7)
+ *   ?contact                 only the fine contact shade that High adds (night views)
+ *   ?veil                    only the mist and the light in the air, four times as bright (night views)
+ *   ?lit=0.5                 how much of the city's own light is on (0 to 1), at night
+ *   ?off=shade,lights        leave parts of the look out, for pictures with and without them: shade, contact,
+ *                            lights, bloom, tilt, reflection, flow, snowfall, spray, mist, volume
+ *   ?shoot&t=20              for scripts/shoot.mjs: draw one moment (in seconds), then stop
  */
 import './ui/fonts.css';
 import './ui/base.css';
 import {
   Box3,
-  DirectionalLight,
-  FogExp2,
-  HemisphereLight,
   MathUtils,
+  Matrix4,
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
@@ -32,27 +38,49 @@ import {
   Vector3,
   type Object3D,
 } from 'three';
-import { CAMERA, GAME_NAME } from './config/game';
-import { parseQualitySetting, resolveQuality, type QualitySetting } from './config/quality';
+import { CAMERA } from './config/game';
+import { AUTO_QUALITY, autoStartLevel, parseQualitySetting, QUALITY_LEVELS, QUALITY_PRESETS, resolveQuality, type QualitySetting } from './config/quality';
 import { Assets, type LoadedModel } from './core/assets';
+import { CameraRig, placeCamera } from './core/camera';
 import { events } from './core/events';
 import { Input } from './core/input';
 import { Loop } from './core/loop';
+import { Mirror } from './core/mirror';
+import { Post } from './core/post';
 import { Renderer, type FrameStats } from './core/renderer';
 import { GameClock } from './core/time';
+import { showHint } from './ui/hint';
+import { endLoading, showLoaded } from './ui/loading';
 import { OVERVIEW_ROWS, detailBox, fitCamera, labelItems, layoutRow, layoutRows, parseCatalogueView } from './world/catalogue';
-import { applyClay, clayLights } from './world/clay';
+import { applyClay, STUDIO_FLOOR, studioBackdrop, studioLights } from './world/clay';
+import { gatherLamps, layLamps, setCityTime, setLampLevel, setLitAmount } from './world/lamps';
+import { applyCutouts } from './world/masks';
+import { moonlit, type Moon } from './world/moon';
+import { Night } from './world/night';
+import { CITY_VIEWS, makeCity, MIST_FIELD, SHADE_FIELD, type City } from './world/city';
+import { PLAIN, ROAM } from './world/land';
+import { Life } from './world/life';
 import { applySurfaces, setSurfaceLevel } from './world/surfaces';
 import { swatchColor } from './world/palette';
+import { layGroundShade, setWindowGlow } from './world/shade';
+import { Snowfall } from './world/snowfall';
+import { findEdges, makeSpray, setPuffView } from './world/spray';
+import { stockOf, type Placed } from './world/stock';
+import { setSwitches } from './world/switches';
+import type { Table } from './world/table';
 import { registerPlaceholders } from './world/placeholders';
+import { Veil } from './world/veil';
+import { setCalm } from './world/wind';
 
-/** Read-only hook for automated screenshots (scripts/shoot.mjs) and the dev panel. */
+/** Hook for automated screenshots (scripts/shoot.mjs) and the dev panel. */
 export interface DebugHook {
   readonly ready: boolean;
   readonly frames: number;
   stats(): FrameStats;
   quality(): string;
   models(): Record<string, LoadedModel['source']>;
+  /** Stop drawing (the last frame stays on screen while its picture is taken), or go on. */
+  hold(on: boolean): void;
 }
 
 declare global {
@@ -60,9 +88,6 @@ declare global {
     __snowlight?: DebugHook;
   }
 }
-
-/** Phase 0 frames the small test asset; the city camera distance (CAMERA.defaultDistance) arrives in Phase 1. */
-const PHASE0_CAMERA_DISTANCE = 30;
 
 interface ReviewView {
   /** Look-at point in three.js space (Blender x, z, -y). */
@@ -84,16 +109,20 @@ const REVIEW_VIEWS: Record<string, ReviewView> = {
   figureback: { target: [-3.55, 1.0, 8.7], yaw: -140, pitch: 10, distance: 6.2, fov: 30 },
 };
 
-function placeCamera(camera: PerspectiveCamera, target: Vector3, yawDeg: number, pitchDeg: number, distance: number): void {
-  const yaw = MathUtils.degToRad(yawDeg);
-  const pitch = MathUtils.degToRad(pitchDeg);
-  const horizontal = Math.cos(pitch) * distance;
-  camera.position.set(
-    target.x + Math.sin(yaw) * horizontal,
-    target.y + Math.sin(pitch) * distance,
-    target.z + Math.cos(yaw) * horizontal,
-  );
-  camera.lookAt(target);
+/** The part of the ground that a camera sees: x and z of two corners. */
+function groundInView(camera: PerspectiveCamera): [number, number, number, number] {
+  camera.updateMatrixWorld();
+  const out: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+    const ray = new Vector3(x, y, 0.5).unproject(camera).sub(camera.position);
+    const far = ray.y < 0 ? Math.min(-camera.position.y / ray.y, camera.far / ray.length()) : camera.far / ray.length();
+    const at = ray.multiplyScalar(far).add(camera.position);
+    out[0] = Math.min(out[0], at.x);
+    out[1] = Math.min(out[1], at.z);
+    out[2] = Math.max(out[2], at.x);
+    out[3] = Math.max(out[3], at.z);
+  }
+  return out;
 }
 
 function enableShadows(root: Object3D): void {
@@ -108,70 +137,84 @@ function enableShadows(root: Object3D): void {
 async function boot(): Promise<void> {
   const params = new URLSearchParams(window.location.search);
   const clay = params.has('clay');
-  const view = REVIEW_VIEWS[params.get('view') ?? ''];
+  const tableView = params.get('view')?.startsWith('table') ? await import('./world/table') : null;
   const catalogue = parseCatalogueView(params.get('view'));
+  const fixed = REVIEW_VIEWS[params.get('view') ?? ''] ?? tableView?.TABLE_VIEWS[params.get('view') ?? ''];
+  /** The game itself, unless something else is asked for. */
+  const inCity = !fixed && !catalogue;
+  const view = fixed ?? (catalogue ? undefined : CITY_VIEWS[params.get('view') ?? 'city'] ?? CITY_VIEWS.city!);
   const studio = clay || params.has('studio') || (catalogue !== null && !params.has('night'));
   const surfaces = !clay && !params.has('flat');
+  const off = new Set((params.get('off') ?? '').split(','));
   let qualitySetting: QualitySetting = parseQualitySetting(params.get('quality')) ?? 'auto';
 
   const canvas = document.querySelector<HTMLCanvasElement>('#scene');
   const ui = document.querySelector<HTMLElement>('#ui');
   if (!canvas || !ui) throw new Error('index.html is missing #scene or #ui');
 
-  const renderer = new Renderer(canvas, resolveQuality(qualitySetting));
+  const renderer = new Renderer(canvas, resolveQuality(qualitySetting), studio);
   const clock = GameClock.fromParams(params);
   const input = new Input(canvas);
   const loop = new Loop(renderer);
   const assets = new Assets();
   registerPlaceholders(assets);
+  // Half the lights are for loading, some for putting the city together, and the rest for its shaders.
+  events.on('assets:progress', ({ loaded, total }) => showLoaded((0.5 * loaded) / total));
+  const reached = (share: number): Promise<void> => {
+    showLoaded(0.5 + 0.25 * share);
+    return new Promise((go) => window.setTimeout(go, 20)); // the page needs a moment to show it
+  };
 
   // --- Scene: a quiet snowy night ---------------------------------------------------------
   const scene = new Scene();
-  scene.background = swatchColor('midnight_navy');
-  scene.fog = new FogExp2(swatchColor('midnight_navy'), 0.018);
 
-  const camera = new PerspectiveCamera(view?.fov ?? CAMERA.fovDeg, 1, 0.5, 600);
+  const camera = new PerspectiveCamera(view?.fov ?? CAMERA.fovDeg, 1, 0.5, 6000);
   const target = view ? new Vector3(...view.target) : new Vector3(0.8, 1.6, 0);
   placeCamera(
     camera,
     target,
     view?.yaw ?? CAMERA.yawDeg,
     view?.pitch ?? CAMERA.pitchDeg,
-    view?.distance ?? PHASE0_CAMERA_DISTANCE,
+    view?.distance ?? 30,
   );
   renderer.onResize((width, height) => {
     camera.aspect = width / Math.max(height, 1);
     camera.updateProjectionMatrix();
   });
 
-  let moon: DirectionalLight;
-  if (studio) {
-    moon = clayLights(scene);
-  } else {
-    // Moonlit sky fill: cool slate from above, deep navy bounce from below.
-    scene.add(new HemisphereLight(swatchColor('snow_shadow'), swatchColor('midnight_navy'), 0.38));
-    moon = new DirectionalLight(swatchColor('snow_shadow'), 0.75);
-    moon.position.set(-14, 26, 18);
-    moon.target.position.copy(target);
-    moon.castShadow = true;
-    moon.shadow.mapSize.set(2048, 2048);
-    moon.shadow.camera.left = -14;
-    moon.shadow.camera.right = 14;
-    moon.shadow.camera.top = 14;
-    moon.shadow.camera.bottom = -14;
-    moon.shadow.camera.near = 1;
-    moon.shadow.camera.far = 80;
-    moon.shadow.bias = -0.0004;
-    moon.shadow.normalBias = 0.02;
-    scene.add(moon, moon.target);
-  }
+  const night = studio ? null : new Night(scene);
+  const moon: Moon = night ? night.moon : studioLights(scene);
+  const post = night ? new Post(renderer.three, scene, camera) : null; // the studio shows things as they are
+  const veil = night ? new Veil() : null;
+  if (veil) post?.hang(veil, params.has('veil'));
+  const mirror = night && (tableView || inCity) ? new Mirror() : null;
+  // Who asks their computer for less motion gets fewer flakes, and no gusts.
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  setCalm(calm);
+  /** In the game the player looks around. The views that can be asked for stand still, and so does a picture. */
+  const rig = inCity && !params.has('view') && !params.has('shoot') ? new CameraRig(camera, target, input, ROAM, calm) : null;
+  const snowfall = night && !off.has('snowfall') ? new Snowfall() : null;
+  if (snowfall) scene.add(snowfall.points);
+  renderer.onResize((width, height) => {
+    const ratio = renderer.three.getPixelRatio();
+    post?.setSize(width, height);
+    mirror?.setSize(width * ratio, height * ratio);
+  });
 
+  const wide = studio ? 400 : 3600; // at night it fades into the haze long before it ends
   const ground = new Mesh(
-    new PlaneGeometry(400, 400),
-    new MeshStandardMaterial({ color: studio ? '#a29d95' : swatchColor('snow'), roughness: 0.95, metalness: 0 }),
+    new PlaneGeometry(wide, wide).rotateX(-Math.PI / 2),
+    new MeshStandardMaterial({ color: studio ? STUDIO_FLOOR : swatchColor('snow'), roughness: 0.95, metalness: 0 }),
   );
-  ground.rotation.x = -Math.PI / 2;
+  // Models stand right on the ground: keep it behind them in depth, also at a flat angle.
+  Object.assign(ground.material, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
   ground.receiveShadow = true;
+  if (!studio && surfaces) {
+    ground.material.name = 'M_Snow';
+    applySurfaces(ground);
+  } else {
+    moonlit(ground.material);
+  }
   scene.add(ground);
 
   // --- Models -----------------------------------------------------------------------------
@@ -183,88 +226,193 @@ async function boot(): Promise<void> {
     console.error('[boot] Could not read the model manifest; every model will use its placeholder.', error);
   }
   const overview = catalogue?.family === 'all';
-  const testAsset = await assets.model(catalogue && !overview ? catalogue.family : overview ? OVERVIEW_ROWS[0] : 'pipeline_test');
-  sources[testAsset.name] = testAsset.source;
-  enableShadows(testAsset.root);
-  if (clay) applyClay(testAsset.root);
-  if (surfaces) applySurfaces(testAsset.root);
-  if (catalogue) {
+  if (catalogue?.family === 'samples') assets.registerPlaceholder('samples', (await import('./world/sampleBoard')).makeSampleBoard);
+  const dress = (root: Object3D): void => {
+    enableShadows(root);
+    if (clay) applyClay(root);
+    else applyCutouts(root);
+    if (surfaces) applySurfaces(root);
+  };
+  const bounds = new Box3();
+  let placed: readonly Placed[] = [];
+  /** What moves by itself: everything follows from the time, in seconds. */
+  const moves: ((time: number) => void)[] = [];
+  let city: City | null = null;
+  let life: Life | null = null;
+  let table: Table | null = null;
+  if (tableView) {
+    table = await tableView.makeTable(renderer.three, assets, dress, sources, off.has('flow'));
+    scene.add(table.root);
+    scene.remove(ground); // it stands on its own base
+    const [x, z, wide, deep] = tableView.TABLE;
+    bounds.set(new Vector3(x, -1, z), new Vector3(x + wide, table.top, z + deep));
+    layGroundShade(renderer.three, table.placed, tableView.TABLE);
+    placed = table.placed;
+    veil?.setMist(tableView.TABLE, off.has('mist') ? 0 : 1);
+    moves.push(table.update);
+  } else if (inCity) {
+    city = await makeCity(renderer.three, assets, dress, sources, reached);
+    scene.add(city.root);
+    ground.position.y = PLAIN;
+    bounds.copy(city.bounds);
+    placed = city.placed;
+    layGroundShade(renderer.three, placed, SHADE_FIELD);
+    veil?.setMist(MIST_FIELD, off.has('mist') ? 0 : 1);
+    moves.push(city.update);
+    setSwitches({ CITY: 1 });
+    life = new Life(renderer.three, city, resolveQuality(qualitySetting));
+    dress(life.root);
+    scene.add(life.root);
+  } else if (catalogue) {
+    const testAsset = await assets.model(overview ? OVERVIEW_ROWS[0] : catalogue.family);
+    sources[testAsset.name] = testAsset.source;
+    dress(testAsset.root);
     // A shelf of separate assets: one page of a family in a row (or every building family in rows).
     const roots = [testAsset.root];
     if (overview) {
       for (const family of OVERVIEW_ROWS.slice(1)) {
         const model = await assets.model(family);
         sources[model.name] = model.source;
-        enableShadows(model.root);
-        if (surfaces) applySurfaces(model.root);
+        dress(model.root);
         roots.push(model.root);
       }
     }
     const { group, items } = overview ? layoutRows(roots) : layoutRow(testAsset.root, catalogue.page, false, catalogue.item);
-    scene.add(group);
-    const bounds = new Box3().setFromObject(group);
+    if (items.length === 0) throw new Error(`Nothing to show for the view ${params.get('view')}`);
+    bounds.setFromObject(group);
+    if (overview && surfaces) {
+      placed = [{ model: group, matrix: new Matrix4() }];
+      group.updateMatrixWorld(true);
+      const all = stockOf(items.map(({ object }) => ({ model: object, matrix: object.matrixWorld })), 'Overview'); // as the city does: hardly more draw calls than for one building
+      enableShadows(all.group);
+      scene.add(all.group);
+    } else {
+      scene.add(group);
+    }
     ground.position.y = Math.min(0, bounds.min.y) - 0.002; // road modules sit below pavement level
-    const size = bounds.getSize(new Vector3());
-    const reach = Math.max(size.x, size.z) / 2 + 8;
-    moon.target.position.copy(bounds.getCenter(new Vector3()));
-    moon.position.copy(moon.target.position).add(new Vector3(-22, 30, 26).normalize().multiplyScalar(reach * 2.5));
-    Object.assign(moon.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, far: reach * 6 });
-    moon.shadow.camera.updateProjectionMatrix();
-    camera.aspect = window.innerWidth / Math.max(window.innerHeight, 1);
-    camera.fov = 26;
+    const angle = (name: string, fallback: number): number => (params.has(name) ? Number(params.get(name)) : fallback);
+    camera.fov = angle('fov', 26);
     camera.updateProjectionMatrix();
     const closeUp = catalogue.item !== undefined;
-    if (catalogue.detail) {
-      fitCamera(camera, items.map((item) => detailBox(item.box)), -30, 7, 0.0);
-    } else {
-      fitCamera(camera, items.map((item) => item.box), overview ? -28 : closeUp ? -32 : -24, overview ? 24 : closeUp ? 12 : 16, overview ? 0.03 : 0.06);
-      if (!overview) labelItems(ui, camera, items, window.innerWidth, window.innerHeight);
-    }
+    renderer.onResize((width, height) => {
+      if (catalogue.detail) {
+        fitCamera(camera, items.map((item) => detailBox(item.box)), angle('yaw', -30), angle('pitch', 7), 0.0);
+        return;
+      }
+      const yaw = angle('yaw', overview ? -28 : closeUp ? -32 : -24);
+      const pitch = angle('pitch', overview ? 24 : closeUp ? 12 : 16);
+      fitCamera(camera, items.map((item) => item.box), yaw, pitch, overview ? 0.03 : 0.06);
+      if (!overview) labelItems(ui, camera, items, width, height);
+    });
   } else {
+    const testAsset = await assets.model('pipeline_test');
+    sources[testAsset.name] = testAsset.source;
+    dress(testAsset.root);
+    bounds.setFromObject(testAsset.root);
     scene.add(testAsset.root);
     // The ground sits under the model's display base, so the base's painted sides show.
-    ground.position.y = Math.min(0, new Box3().setFromObject(testAsset.root).min.y) - 0.002;
+    ground.position.y = Math.min(0, bounds.min.y) - 0.002;
   }
-
-  // --- Temporary Phase 0 label ------------------------------------------------------------
-  const tag = document.createElement('header');
-  tag.className = 'scaffold-tag';
-  const title = document.createElement('p');
-  title.className = 'scaffold-tag__title';
-  title.textContent = GAME_NAME;
-  const note = document.createElement('p');
-  note.className = 'scaffold-tag__note';
-  note.textContent =
-    testAsset.source === 'glb'
-      ? 'Phase 0 · Blender pipeline test asset loaded from GLB'
-      : 'Phase 0 · in-code placeholder (waiting for the laptop Blender build)';
-  tag.append(title, note);
-  if (!view && !catalogue) ui.append(tag);
+  if (!tableView && !city) {
+    const at = [bounds.min.x - 4, bounds.min.z - 4, bounds.max.x - bounds.min.x + 8, bounds.max.z - bounds.min.z + 8] as const;
+    if (placed.length === 0) placed = scene.children.filter((model) => model !== ground).map((model) => ({ model, matrix: new Matrix4() }));
+    layGroundShade(renderer.three, placed, at);
+    veil?.setMist([at[0] - 12, at[1] - 12, at[2] + 24, at[3] + 24], off.has('mist') ? 0 : 1);
+  }
+  setSwitches({ SHADE: off.has('shade') ? 0 : params.has('shade') ? 2 : 1 });
+  // The studio shows things by its own light: there the city's stays off.
+  const lit = studio || off.has('lights') ? 0 : MathUtils.clamp(Number(params.get('lit') ?? 1), 0, 1);
+  const lamps = gatherLamps(placed);
+  layLamps(lamps);
+  if (!off.has('volume')) veil?.setLamps(lamps);
+  if (night && !city && !off.has('spray')) scene.add(makeSpray(findEdges(placed)));
+  setLitAmount(lit);
+  setWindowGlow(lit);
+  const middle = bounds.getCenter(new Vector3());
+  if (studio) renderer.onResize(() => studioBackdrop(scene, camera.position.distanceTo(middle)));
 
   // --- Quality ----------------------------------------------------------------------------
-  const setQuality = (setting: QualitySetting): void => {
+  let level = autoStartLevel();
+  const setQuality = (setting: QualitySetting, at = setting === 'auto' ? autoStartLevel() : setting): void => {
     qualitySetting = setting;
-    const preset = resolveQuality(setting);
+    level = at;
+    const preset = QUALITY_PRESETS[level];
     renderer.applyPreset(preset);
-    moon.castShadow = preset.shadows;
+    moon.applyPreset(preset);
+    post?.applyPreset(
+      {
+        ...preset,
+        ambientOcclusion: preset.ambientOcclusion && !off.has('shade') && !off.has('contact'),
+        bloom: preset.bloom && !off.has('bloom'),
+        tiltShift: preset.tiltShift && !off.has('tilt'),
+      },
+      params.has('contact'),
+    );
+    mirror?.setShare(off.has('reflection') ? 0 : preset.mirror);
+    const [step, looks, beams] = preset.veil;
+    veil?.setLevel(step, looks, off.has('volume') ? 0 : beams);
+    snowfall?.setCount(preset.snowflakes, calm ? 0.5 : 1);
+    city?.chunks.setReach(preset.reach);
+    life?.applyPreset(preset);
     setSurfaceLevel(preset.relief);
+    setLampLevel(lit > 0 ? preset.lamps : 0);
     events.emit('quality:changed', { setting, level: preset.level });
   };
   setQuality(qualitySetting);
 
   // --- Loop -------------------------------------------------------------------------------
-  loop.onUpdate(() => {
-    // Phase 0 has no camera controls yet; drain gestures so they never pile up.
-    input.consume();
+  if (rig) {
+    const steered = showHint(ui);
+    loop.onUpdate(({ dt }) => rig.update(dt) && steered());
+  }
+  if (!tableView && !city) bounds.min.y = ground.position.y;
+  // A picture for a review is always taken at the same moment.
+  const moment = params.has('shoot') ? Number(params.get('t') ?? 20) : null;
+  loop.onRender(({ dt, elapsed }) => {
+    const time = moment ?? elapsed;
+    const away = camera.position.distanceTo(view ? target : middle);
+    camera.near = 0.04 * away; // no nearer than the first flakes: snow a finger deep has to stay above its road, seen from a mile off
+    camera.updateProjectionMatrix();
+    setCityTime(time);
+    night?.update(away, time);
+    for (const move of moves) move(time);
+    life?.update(time, camera.position, target);
+    post?.setFocus(away);
+    veil?.setFocus(away);
+    const tall = renderer.three.domElement.height;
+    snowfall?.update(camera, view ? target : middle, away, time, tall);
+    setPuffView(tall, camera.fov);
+    if (city) {
+      city.chunks.update(camera.position);
+      if (rig) city.chunks.clear(camera.position, target, dt);
+      moon.follow(camera, bounds, city.chunks.top(...groundInView(camera)));
+    } else if (tableView) moon.follow(camera, bounds);
+    else moon.cover(bounds);
+    if (mirror && table) mirror.render(renderer.three, scene, camera, table.mirrorLevel(camera), dt);
+    if (mirror && city) city.chunks.simply(() => mirror.render(renderer.three, scene, camera, city!.mirrorLevel(camera), dt));
+    if (post) post.render(dt);
+    else renderer.three.render(scene, camera);
   });
-  loop.onRender(() => {
-    renderer.three.render(scene, camera);
+  // Auto quality (docs/SPEC.md 12): too slow for a while without a break, and it goes down a level.
+  let pace = 0; // seconds a frame, evened out
+  let slow = 0; // seconds
+  loop.onAfterRender(({ dt }) => {
+    pace += 0.05 * (dt - pace);
+    slow = pace > 1 / AUTO_QUALITY.fpsFloor ? slow + dt : 0;
+    if (qualitySetting !== 'auto' || level === 'low' || slow < AUTO_QUALITY.windowSeconds) return;
+    slow = 0;
+    setQuality('auto', QUALITY_LEVELS[QUALITY_LEVELS.indexOf(level) - 1]);
   });
   let frames = 0;
   loop.onAfterRender((frame) => {
     frames = frame.frame;
-    if (!ready && frames >= 3) ready = true;
+    if (ready || frames < 2) return;
+    ready = true;
+    endLoading(!params.has('shoot'));
+    if (params.has('shoot')) loop.stop(); // nothing moves yet, so the picture is done (scripts/shoot.mjs)
   });
+  await reached(1);
+  await post?.compile((share) => showLoaded(0.75 + 0.25 * share));
   loop.start();
 
   // --- Debug hook (screenshots / dev only) and dev panel ------------------------------------
@@ -279,6 +427,7 @@ async function boot(): Promise<void> {
       stats: () => renderer.stats(),
       quality: () => qualitySetting,
       models: () => ({ ...sources }),
+      hold: (on) => (on ? loop.stop() : loop.start()),
     };
   }
 
@@ -296,6 +445,7 @@ async function boot(): Promise<void> {
 
 boot().catch((error: unknown) => {
   console.error('[boot] Snowlight City failed to start.', error);
+  endLoading(false);
   const ui = document.querySelector('#ui');
   if (ui) {
     const message = document.createElement('p');

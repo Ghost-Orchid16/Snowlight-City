@@ -5,7 +5,7 @@
  * A model that is not in the manifest yet, or fails to load, falls back to its in-code
  * placeholder, so the game always runs while Blender builds are pending.
  */
-import { LoadingManager, NearestFilter, type Material, type Mesh, type Object3D } from 'three';
+import { FileLoader, LoadingManager, NearestFilter, type Material, type Mesh, type Object3D } from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { events } from './events';
@@ -36,12 +36,14 @@ const BASE = import.meta.env.BASE_URL;
 
 export class Assets {
   readonly manager = new LoadingManager();
+  private readonly files: FileLoader;
   private readonly loader: GLTFLoader;
   private manifest: ModelManifest = { version: 1, models: {} };
   private readonly placeholders = new Map<string, PlaceholderFactory>();
   private readonly gltfCache = new Map<string, Promise<GLTF>>();
 
   constructor() {
+    this.files = new FileLoader(this.manager).setResponseType('arraybuffer');
     this.loader = new GLTFLoader(this.manager);
     this.loader.setMeshoptDecoder(MeshoptDecoder);
     this.manager.onProgress = (url, loaded, total) => events.emit('assets:progress', { url, loaded, total });
@@ -90,7 +92,7 @@ export class Assets {
   private loadGltf(url: string): Promise<GLTF> {
     let pending = this.gltfCache.get(url);
     if (!pending) {
-      pending = this.loader.loadAsync(url);
+      pending = this.files.loadAsync(url).then((bytes) => unpack(bytes as ArrayBuffer)).then((glb) => this.loader.parseAsync(glb, `${BASE}models/`));
       this.gltfCache.set(url, pending);
     }
     return pending;
@@ -103,6 +105,13 @@ export class Assets {
     root.userData.placeholder = true;
     return { name, root, source: 'placeholder', gltf: null };
   }
+}
+
+/** The build packs the models with gzip (vite.config.ts); in development they come as they are. */
+async function unpack(bytes: ArrayBuffer): Promise<ArrayBuffer> {
+  const [first, second] = new Uint8Array(bytes);
+  if (first !== 0x1f || second !== 0x8b) return bytes;
+  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
 
 /**

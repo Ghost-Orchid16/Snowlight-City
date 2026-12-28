@@ -24,6 +24,7 @@ class Palette:
             data = json.load(handle)
         self.size = int(data["size"])
         self.swatches = data["swatches"]
+        self.surfaces = data["surfaces"]
         if len(self.swatches) > self.size * self.size:
             raise ValueError("palette.json has more swatches than a %dx%d texture holds" % (self.size, self.size))
         self.index = {}
@@ -37,6 +38,11 @@ class Palette:
             return self.index[name]
         except KeyError:
             raise KeyError("Unknown palette swatch '%s' (add it to blender/palette.json)" % name) from None
+
+    def glows(self, name):
+        """Whether this colour is a lamp, a bulb or a pane of glass that shines at night."""
+        surface = self.surfaces["swatches"][name]
+        return bool(surface.get("glow")) or surface["pattern"] == "glass"
 
     def srgb8(self, name):
         hex_value = self.swatches[self.index_of(name)]["hex"].lstrip("#")

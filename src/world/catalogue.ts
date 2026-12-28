@@ -4,6 +4,7 @@
  *
  *   ?view=cat-<family>-<page>   one family, `PAGE_SIZE` objects per page (page 0 first)
  *   ?view=cat-all-0             every building family, one row each, smallest in front
+ *   ?view=cat-samples-<page>    one sample of every finish (sampleBoard.ts)
  *
  * Objects keep their own origin (base centre) in the GLB; only their placement here changes.
  */
@@ -12,7 +13,7 @@ import { Box3, Group, MathUtils, PerspectiveCamera, Vector3, type Object3D } fro
 export const PAGE_SIZE = 6;
 const GAP = 2.4;
 /** Building families in the overview, front row first. */
-export const OVERVIEW_ROWS = ['houses', 'rowhouses', 'shops', 'civic', 'apartments', 'towers'];
+export const OVERVIEW_ROWS = ['houses', 'rowhouses', 'shops', 'stores', 'civic', 'landmarks', 'lofts', 'flats', 'apartments', 'towers', 'skyline'];
 const ROW_GAP = 7;
 
 export interface CatalogueView {
@@ -44,6 +45,7 @@ export function layoutRow(root: Object3D, page: number, all = false, item?: numb
   let objects = all ? [...root.children] : [...root.children].slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   if (item !== undefined) objects = objects.slice(item, item + 1);
   let x = 0;
+  let gap = GAP;
   const items: CatalogueItem[] = [];
   for (const object of objects) {
     const local = new Box3().setFromObject(object);
@@ -51,9 +53,11 @@ export function layoutRow(root: Object3D, page: number, all = false, item?: numb
     group.add(object);
     object.updateMatrixWorld(true);
     items.push({ name: object.name, object, box: new Box3().setFromObject(object) });
-    x += local.max.x - local.min.x + GAP;
+    const wide = local.max.x - local.min.x;
+    gap = root.userData.gap ? root.userData.gap * wide : GAP; // the sample board stands closer together
+    x += wide + gap;
   }
-  const width = x - GAP;
+  const width = x - gap;
   group.position.x = -width / 2;
   group.updateMatrixWorld(true);
   for (const item of items) item.box.setFromObject(item.object);
@@ -136,6 +140,7 @@ export function detailBox(box: Box3): Box3 {
 
 /** Small name labels under each object (HTML, placed once: review cameras do not move). */
 export function labelItems(container: HTMLElement, camera: PerspectiveCamera, items: CatalogueItem[], width: number, height: number): void {
+  for (const old of container.querySelectorAll('.catalogue-label')) old.remove();
   for (const item of items) {
     const anchor = new Vector3((item.box.min.x + item.box.max.x) / 2, item.box.min.y, item.box.max.z).project(camera);
     const label = document.createElement('p');

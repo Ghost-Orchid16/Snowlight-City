@@ -102,7 +102,10 @@ def _material_entries(writer, names, palette, materials):
         else:
             r, g, b = palette.linear(spec["swatch"])
             pbr["baseColorFactor"] = [r, g, b, 1.0]
-        writer.gltf["materials"].append({"name": name, "pbrMetallicRoughness": pbr})
+        entry = {"name": name, "pbrMetallicRoughness": pbr}
+        if spec.get("cutout"):
+            entry.update({"alphaMode": "MASK", "alphaCutoff": 0.5, "doubleSided": True})
+        writer.gltf["materials"].append(entry)
         index[name] = len(writer.gltf["materials"]) - 1
     return index
 
@@ -120,7 +123,8 @@ def _primitives(writer, mesh, material_index):
             for k in range(3):
                 corner = 3 * t + k
                 vertex = mesh.triangles[t][k]
-                key = (vertex, mesh.normals[corner]) + tuple(mesh.uvs[layer][corner] for layer in mesh.uv_order)
+                key = (vertex, mesh.normals[corner]) + tuple(mesh.uvs[layer][corner] for layer in mesh.uv_order) \
+                    + tuple(values[corner] for _, values in mesh.corner_attributes.values())
                 out = remap.get(key)
                 if out is None:
                     out = len(corners)
@@ -138,6 +142,8 @@ def _primitives(writer, mesh, material_index):
             data_type, values = mesh.attributes[name]
             size = len(values[0]) if values else 1
             attributes[name] = writer.accessor([values[v] for v, _ in corners], size)
+        for name, (_, values) in mesh.corner_attributes.items():
+            attributes[name] = writer.accessor([values[c] for _, c in corners], len(values[0]))
         primitives.append({"attributes": attributes, "indices": writer.indices(indices), "material": material_index[material_name], "mode": 4})
     return primitives
 
@@ -161,8 +167,13 @@ def write_glb(path, meshes, palette, materials, markers=()):
     stats = []
     node_of = {}
     for mesh in meshes:
-        writer.gltf["meshes"].append({"name": mesh.name, "primitives": _primitives(writer, mesh, material_index)})
-        writer.gltf["nodes"].append({"name": mesh.name, "mesh": len(writer.gltf["meshes"]) - 1})
+        node = {"name": mesh.name}
+        if mesh.triangles:  # a small thing may have nothing left in its lightest version
+            writer.gltf["meshes"].append({"name": mesh.name, "primitives": _primitives(writer, mesh, material_index)})
+            node["mesh"] = len(writer.gltf["meshes"]) - 1
+        if mesh.extras:
+            node["extras"] = mesh.extras
+        writer.gltf["nodes"].append(node)
         writer.gltf["scenes"][0]["nodes"].append(len(writer.gltf["nodes"]) - 1)
         node_of[mesh.name] = len(writer.gltf["nodes"]) - 1
         stats.append({"name": mesh.name, "triangles": mesh.triangle_count(), "bounds": mesh.bounds(), "area": mesh.surface_area()})

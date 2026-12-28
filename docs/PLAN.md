@@ -11,7 +11,8 @@ This replaces the earlier visual-pass Stages 2 to 4 (colour, texture, light). Ph
   - house types, tall buildings, banks, cafes and restaurants
 - **Separate assets**, to be placed on the map later: street lights, pavement, roads, buildings, lights and people.
 - **The prototype from Blender first**, before Phase 1.
-- **Then 12 look steps, in this order**, each one shown with renders and then a stop for approval:
+- **Then 12 look steps, in this order**, each one shown with renders and then a stop for approval. **All 12 are done and approved (user, 25 Dec).** The browser column is what was made; since 22 Dec nothing is built in Blender, so the Blender column stayed undone for steps 5 to 12.
+- **Steps 6 to 12 in one go (user, 24 Dec):** "do step 5 to 12 at once but dont compromise on the work take ur time". No stops between them, at full quality, then one stop for approval after step 12. The 12 steps:
 
 | # | Step | Browser (three.js) | Blender preview |
 |---|---|---|---|
@@ -30,7 +31,7 @@ This replaces the earlier visual-pass Stages 2 to 4 (colour, texture, light). Ph
 
 **How the catalogue is built**
 - **Code:** everything comes from the pure-Python geometry kit (`blender/kit`), listed in `blender/assets/catalogue.json`. The same code runs in the cloud (draft GLBs and browser renders) and in Blender on the laptop (`lib/kitmesh.py` copies meshes 1:1).
-- **Files:** one GLB per family (rowhouses, houses, shops, civic, towers, apartments, street, people). Each object keeps its own origin at its base centre, so the map can place it anywhere.
+- **Files:** one GLB per family (rowhouses, houses, shops, civic, towers, apartments, street, people, trees, trees_far, water). Each object keeps its own origin at its base centre, so the map can place it anywhere.
 - **Variety:** buildings come from archetypes (rowhouse, painted townhouse, house, shop, cafe, restaurant, diner, bank, firehouse, church, library, cinema, deco tower, office tower, apartment, hotel), each with its own measurements, details and colours.
 - **Pipeline conventions:** windows carry `_WINDOW`, people carry `_PART` and its probes, lamps carry `MK_bulb_nnn` markers as children of their object.
 - **Kept as they are:** the Phase 0 pipeline test and every one of its checks.
@@ -48,6 +49,9 @@ The kit tests enforce triangle budgets per family:
 | apartments | 26k |
 | street | 2.5k |
 | people | 4.5k |
+| trees | 21k |
+| trees_far | 1.5k |
+| water | 2k |
 
 - **City-wide limits:** SPEC 12 still holds (60 fps on Medium with integrated graphics, under about 300 draw calls, under about 15 MB initial download).
 - **Before the full city:** lighter far-zoom LODs and instancing come in Phase 2.
@@ -192,6 +196,78 @@ The repo `Ghost-Orchid16/Snowlight-City` holds only `README.md`. The user's mast
 I'll push all the Phase 1 asset families in one batch to keep round trips down, then iterate only on the families that need fixing.
 
 ## Phase 1: the street corner (by 15 Dec). The requirements are unchanged.
+
+### Approved on 25 Dec 2026, and bigger: a piece of city instead of one corner
+
+**The user's words:** "ok start phase 1 but i dont want a small city u showed in ur screenshots i want a bit city ok but not too big that its endless it should be big enough to go around a bit".
+
+So the corner below is built as planned, at full quality, but it stands in the middle of a real piece of city. **The size is that of the final city** (SPEC 5: crossing it with the keyboard takes 25 to 35 seconds), so later phases only add to it.
+
+| | |
+|---|---|
+| **Streets** | A grid of 5 streets by 4, with a ring road round the outside so that traffic can circle: 6 crossings with traffic lights, 10 junctions with stop signs, 4 bends. 12 m wide, with parking at the kerb |
+| **Blocks** | 12 (4 by 3), each 56 by 44 m inside its pavements. The town is about 320 by 210 m |
+| **North row** | Wooden houses, apartments and a hotel, and Downtown with its towers in the north-east, where they are the skyline and hide nothing |
+| **Middle row** | The park with the frozen pond, Town Square (snow and firs for now, the giant tree is Phase 3), the shops of Maple Street, painted townhouses |
+| **South row** | Wooden houses, brownstone rows, the church |
+| **South edge** | A promenade with lamps and benches along the river |
+| **Round it** | Snowy hills and fir woods that fade into the haze. The camera stops at the edge: it is not endless |
+| **The start view** | The corner of this plan, where Maple Street crosses Pine Avenue |
+
+**Two corners swap places:** the wooden house now stands at the south-west corner and the lot with the snowed-in car at the south-east one. The game looks from the south-east, so the porch, its lights and the snowman would otherwise face away from the player.
+
+**It comes earlier than planned (from Phase 2):** the street grid, more cars and people, and light far-away versions of every model, which a city of this size needs. **It still waits for its own phase:** the mini map, the regions with their lit and dark states, the playground, fireworks, the giant tree, Santa's hill, sound.
+
+**All of it is built (25 Dec) and waits for the user's approval.** What there is now stands in `docs/PROGRESS.md`. The requirements below stay as approved. This is where they stood after the 12 look steps, before Phase 1 began:
+
+| Part of Phase 1 | State |
+|---|---|
+| Brownstones, bakery, wooden house, street lamps, traffic light, signs, fences, trees, snowman | Models done |
+| Night light, lit windows, bloom, tilt-shift, colour grade, falling snow, mist | Done, judged on the night table |
+| Road and pavement | Surfaces done. The road pieces are 7.2 m wide; the 12 m below, with parking at the kerb, need wider ones |
+| People | 10 models with parts that can move. They stand still so far |
+| Car, snow-buried car, snowplough | **Missing** |
+| The map: one intersection and its four corners | **Missing** |
+| Camera: pan, zoom, rotate, Home key | Input is ready, the camera is **missing** |
+| Snow-depth map, and the plough that clears it | **Missing**. The snow on the road is a fixed picture (`roadDepth()`) |
+| Traffic light cycle, moving car, walking people, chimney smoke | **Missing** |
+
+**Order of work**
+1. **Models:** cars in several shapes and colours, a sedan buried in snow, the orange snowplough with its angled blade, amber beacon and salt spreader, wide road pieces, and a light far-away version of every building. All from the kit, with the same checks as every other model.
+2. **Map and camera:** the layout as data, the streets, the four corners and the blocks round them, then pan, zoom, rotate and Home.
+3. **Snow:** the depth map with ploughed lanes, banks at the kerb, tyre tracks, and snow that slowly comes back.
+4. **Life:** the traffic light cycle, cars that stop at red and give way, people walking and crossing, the plough on its round, chimney smoke.
+5. **Checks,** pictures at three zoom levels, a series of pictures of the plough at work, and the steps for the laptop. Then **STOP**.
+
+**What differs from the text below**
+- The kit builds all models in the cloud (user, 22 Dec), so there is no laptop build. The checkpoint shows browser renders of the models instead of Blender previews.
+- The models that the corner uses go into `public/models`. The laptop then only needs `npm ci` and `npm run dev`, and FPS can be measured for the first time.
+- Everything is drawn in batches (`src/world/batch.ts`) instead of `InstancedMesh`.
+- N8AO is not needed: our own contact shade does its job on High.
+
+**Dates:** 24 Dec has passed and 30 Dec is the next release. Which games fit until then is a question for the user after this checkpoint.
+
+### Not approved on 25 Dec 2026: ten times bigger
+
+**The user's words:** "use gamedev skills karpathy skills ui ux pro max impeccable and i dont approve phase 1 its still too small i want its to 10x the size it has now according to the screenshot you have shown without any compromisation in the content and code so make it".
+
+**What that means here** (said to the user before building): ten times the *area*, so about 120 blocks instead of 12 and well over 1,000 buildings instead of 140. Not ten times in every direction: "not too big that its endless" still holds.
+
+| | |
+|---|---|
+| **Streets** | A plan drawn in text at the top of `src/world/layout.ts`: 13 lines by 13, with long blocks, missing corners and staggered streets where a real town has them, traffic lights where main streets cross, stop signs elsewhere |
+| **Districts** | All of SPEC 6 at their proper size: Town Square, a park of six cells with playground and snowball field, Bakery Street, Downtown in the north-east, the riverside with bridges, a frozen lake in the south-west, Santa's hill in the north, and residential streets between them |
+| **What stays** | The heart round the starting crossing stays as it was made by hand. The other blocks are laid out by rules, with seeds that belong to the place, and checked by `npm run check:city` |
+| **No copies side by side** | Buildings come in several colour schemes and swapped left to right, and there are new models |
+| **Life** | Cars, people and ploughs grow with the streets, so the city is neither empty nor crowded |
+
+**Budgets stay as they are:** under about 300 draw calls, under about 15 MB before the first picture (what is far away loads after it), 60 fps on Medium with integrated graphics. That is the work: only what is near may cost time and memory.
+
+**It comes earlier than planned (Phase 2 and 3):** the full street layout, every district, the park with its playground, the bridges and the lake. **It still waits for its own phase:** the mini map, the regions with their lit and dark states, fireworks, the giant tree with its countdowns, sound, the games.
+
+**Order of work:** the map (seen from above first), drawing that scales, traffic and people, new models, camera and loading, then all checks and pictures. Then **STOP** again for the user's approval.
+
+**Built by 27 Dec:** 120 blocks, 1,338 buildings (what exactly stands in `docs/PROGRESS.md`). **Approved by the user on 28 Dec.**
 
 ### Order of work: the core look and architecture come first
 1. The layout data, the road, kerb and pavement geometry, and the camera (pan, zoom, clamp).

@@ -1,5 +1,25 @@
 {
   "about": "The asset catalogue (visual-quality pass): each entry is one separate asset - a building, a street piece or a person - built by the geometry kit (blender/kit/catalogue.py) in the cloud and in Blender alike. Assets are grouped by family, one GLB per family; each object keeps its own origin at its base centre (identity transform), so the map can place it anywhere. Blender space: metres, Z up, the front faces -Y. Seeds feed the per-window lights and small variations.",
+  "light": [
+    "rowhouses",
+    "houses",
+    "shops",
+    "civic",
+    "towers",
+    "apartments",
+    "street",
+    "people",
+    "vehicles",
+    "skyline",
+    "flats",
+    "lofts",
+    "landmarks",
+    "bridges",
+    "park",
+    "yard",
+    "lake",
+    "stores"
+  ],
   "assets": [
     {
       "id": "row_brick_keystone",
@@ -405,6 +425,7 @@
       "d": 12.0,
       "floors": 2,
       "sign": "MAPLE ST BAKERY",
+      "display": "glass_bakery",
       "awning": [
         "awning_green",
         "awning_cream"
@@ -420,7 +441,8 @@
         "letters": "gold_trim",
         "cornice": "brownstone_dark",
         "door": "door_green"
-      }
+      },
+      "kitchen": true
     },
     {
       "id": "shop_toys",
@@ -431,6 +453,7 @@
       "d": 12.0,
       "floors": 2,
       "sign": "EVERGREEN TOYS",
+      "display": "glass_toys",
       "awning": [
         "awning_yellow",
         "awning_red"
@@ -454,6 +477,7 @@
       "d": 12.0,
       "floors": 2,
       "sign": "PINE & PAGE BOOKS",
+      "display": "glass_books",
       "awning": [
         "awning_blue",
         "awning_cream"
@@ -479,6 +503,7 @@
       "d": 12.0,
       "floors": 3,
       "sign": "CORNER PHARMACY",
+      "display": "glass_jars",
       "blade": "DRUGS",
       "fire_escape": true,
       "cornice": "simple",
@@ -501,6 +526,7 @@
       "d": 11.0,
       "floors": 1,
       "sign": "FLOWERS",
+      "display": "glass_flowers",
       "awning": [
         "paint_coral",
         "paint_white"
@@ -527,6 +553,7 @@
       "d": 12.0,
       "floors": 2,
       "sign": "CORNER DELI",
+      "display": "glass_jars",
       "blade": "DELI",
       "awning": [
         "awning_red",
@@ -541,7 +568,8 @@
         "letters": "awning_yellow",
         "cornice": "steel",
         "blade": "awning_red"
-      }
+      },
+      "kitchen": true
     },
     {
       "id": "shop_barber",
@@ -552,6 +580,7 @@
       "d": 11.0,
       "floors": 2,
       "sign": "BARBER SHOP",
+      "display": "glass_jars",
       "awning": [
         "mailbox_blue",
         "paint_white"
@@ -577,6 +606,7 @@
       "d": 12.0,
       "floors": 2,
       "sign": "HARDWARE",
+      "display": "glass_jars",
       "awning": [
         "awning_green",
         "awning_yellow"
@@ -603,6 +633,7 @@
       "d": 11.0,
       "floors": 2,
       "sign": "PIZZERIA",
+      "display": "glass_cafe",
       "awning": [
         "awning_red",
         "paint_white",
@@ -619,7 +650,8 @@
         "letters": "paint_white",
         "cornice": "paint_white",
         "door": "door_green"
-      }
+      },
+      "kitchen": true
     },
     {
       "id": "cafe_snowdrop",
@@ -629,6 +661,7 @@
       "w": 7.0,
       "d": 9.0,
       "floors": 0,
+      "display": "glass_cafe_teal",
       "sign": "SNOWDROP CAFE",
       "awning": [
         "paint_teal",
@@ -650,6 +683,7 @@
       "w": 7.4,
       "d": 9.0,
       "floors": 1,
+      "display": "glass_cafe",
       "sign": "COCOA HOUSE",
       "awning": [
         "awning_red",
@@ -675,6 +709,7 @@
       "w": 6.6,
       "d": 9.0,
       "floors": 0,
+      "display": "glass_cafe_blue",
       "sign": "THE WARM CUP",
       "awning": [
         "awning_blue",
@@ -1140,8 +1175,7 @@
       "id": "traffic_light",
       "family": "street",
       "archetype": "traffic_light",
-      "seed": 0.77,
-      "sign": "MAPLE ST"
+      "seed": 0.77
     },
     {
       "id": "stop_sign",
@@ -1154,10 +1188,7 @@
       "family": "street",
       "archetype": "street_sign",
       "seed": 0.84,
-      "names": [
-        "MAPLE ST",
-        "PINE AVE"
-      ]
+      "names": []
     },
     {
       "id": "trash_can",
@@ -1194,6 +1225,485 @@
       "seed": 0.97
     },
     {
+      "id": "wall_windows_tall",
+      "family": "street",
+      "archetype": "wall_windows",
+      "seed": 0.417,
+      "columns": 2,
+      "apart": 4.2,
+      "floors": [
+        2.75,
+        6.0,
+        9.1
+      ]
+    },
+    {
+      "id": "wall_windows_low",
+      "family": "street",
+      "archetype": "wall_windows",
+      "seed": 0.683,
+      "columns": 2,
+      "apart": 4.4,
+      "floors": [
+        1.75,
+        4.95
+      ],
+      "colours": {
+        "frame": "paint_white",
+        "sill": "paint_white"
+      }
+    },
+    {
+      "id": "wall_windows_high",
+      "family": "street",
+      "archetype": "wall_windows",
+      "seed": 0.229,
+      "columns": 2,
+      "apart": 4.4,
+      "floors": [
+        1.75,
+        4.95,
+        8.15
+      ],
+      "colours": {
+        "frame": "paint_white",
+        "sill": "paint_white"
+      }
+    },
+    {
+      "id": "streetlight_snowflake",
+      "family": "street",
+      "archetype": "streetlight_snowflake",
+      "seed": 0.971,
+      "flake": "flake_star"
+    },
+    {
+      "id": "snowflake_span",
+      "family": "street",
+      "archetype": "snowflake_span",
+      "seed": 0.973,
+      "length": 12.0,
+      "height": 5.8
+    },
+    {
+      "id": "fence_iron",
+      "family": "street",
+      "archetype": "fence_iron",
+      "seed": 0.975,
+      "length": 4.0
+    },
+    {
+      "id": "fence_iron_post",
+      "family": "street",
+      "archetype": "fence_post",
+      "seed": 0.977,
+      "style": "iron"
+    },
+    {
+      "id": "gate_iron",
+      "family": "street",
+      "archetype": "gate_iron",
+      "seed": 0.979,
+      "brick": "brick_red",
+      "stone": "limestone"
+    },
+    {
+      "id": "fence_picket",
+      "family": "street",
+      "archetype": "fence_picket",
+      "seed": 0.981,
+      "length": 4.0,
+      "colour": "paint_white"
+    },
+    {
+      "id": "fence_picket_post",
+      "family": "street",
+      "archetype": "fence_post",
+      "seed": 0.983,
+      "style": "picket",
+      "colour": "paint_white"
+    },
+    {
+      "id": "pavement_long_a",
+      "family": "street",
+      "archetype": "pavement_straight",
+      "seed": 0.1417,
+      "length": 8.0,
+      "depth": 3.6
+    },
+    {
+      "id": "pavement_long_b",
+      "family": "street",
+      "archetype": "pavement_straight",
+      "seed": 0.3361,
+      "length": 8.0,
+      "depth": 3.6
+    },
+    {
+      "id": "pavement_long_c",
+      "family": "street",
+      "archetype": "pavement_straight",
+      "seed": 0.6473,
+      "length": 8.0,
+      "depth": 3.6
+    },
+    {
+      "id": "pavement_gap",
+      "family": "street",
+      "archetype": "pavement_straight",
+      "seed": 0.2719,
+      "length": 3.6,
+      "depth": 3.6,
+      "crossing": true
+    },
+    {
+      "id": "avenue_straight",
+      "family": "street",
+      "archetype": "avenue_straight",
+      "seed": 0.371,
+      "length": 8.0
+    },
+    {
+      "id": "avenue_short",
+      "family": "street",
+      "archetype": "avenue_straight",
+      "seed": 0.373,
+      "length": 4.0
+    },
+    {
+      "id": "avenue_crosswalk",
+      "family": "street",
+      "archetype": "avenue_crosswalk",
+      "seed": 0.481,
+      "length": 5.6
+    },
+    {
+      "id": "avenue_crossing",
+      "family": "street",
+      "archetype": "avenue_crossing",
+      "seed": 0.591
+    },
+    {
+      "id": "avenue_bend",
+      "family": "street",
+      "archetype": "avenue_bend",
+      "seed": 0.593
+    },
+    {
+      "id": "arch_garland",
+      "family": "street",
+      "archetype": "street_arch",
+      "seed": 0.931,
+      "dress": "garland"
+    },
+    {
+      "id": "arch_snowflakes",
+      "family": "street",
+      "archetype": "street_arch",
+      "seed": 0.937,
+      "dress": "snowflakes"
+    },
+    {
+      "id": "festoon_post",
+      "family": "street",
+      "archetype": "festoon_post",
+      "seed": 0.951
+    },
+    {
+      "id": "sign_maple",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.771,
+      "name": "MAPLE ST"
+    },
+    {
+      "id": "sign_park",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.773,
+      "name": "PARK ST"
+    },
+    {
+      "id": "sign_cedar",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.775,
+      "name": "CEDAR AVE"
+    },
+    {
+      "id": "sign_pine",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.777,
+      "name": "PINE AVE"
+    },
+    {
+      "id": "sign_elm",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.779,
+      "name": "ELM AVE"
+    },
+    {
+      "id": "sign_lantern",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.601,
+      "name": "LANTERN ST"
+    },
+    {
+      "id": "sign_church",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.603,
+      "name": "CHURCH ST"
+    },
+    {
+      "id": "sign_union",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.605,
+      "name": "UNION ST"
+    },
+    {
+      "id": "sign_library",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.607,
+      "name": "LIBRARY ST"
+    },
+    {
+      "id": "sign_river",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.609,
+      "name": "RIVER ST"
+    },
+    {
+      "id": "sign_harbor",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.611,
+      "name": "HARBOR ST"
+    },
+    {
+      "id": "sign_alder",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.613,
+      "name": "ALDER AVE"
+    },
+    {
+      "id": "sign_willow",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.615,
+      "name": "WILLOW AVE"
+    },
+    {
+      "id": "sign_oak",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.617,
+      "name": "OAK AVE"
+    },
+    {
+      "id": "sign_linden",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.619,
+      "name": "LINDEN AVE"
+    },
+    {
+      "id": "sign_juniper",
+      "family": "street",
+      "archetype": "name_sign",
+      "seed": 0.621,
+      "name": "JUNIPER AVE"
+    },
+    {
+      "id": "blade_hill",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.623,
+      "name": "HILL ST"
+    },
+    {
+      "id": "blade_holly",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.625,
+      "name": "HOLLY ST"
+    },
+    {
+      "id": "blade_lantern",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.627,
+      "name": "LANTERN ST"
+    },
+    {
+      "id": "blade_clover",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.629,
+      "name": "CLOVER ST"
+    },
+    {
+      "id": "blade_church",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.631,
+      "name": "CHURCH ST"
+    },
+    {
+      "id": "blade_union",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.633,
+      "name": "UNION ST"
+    },
+    {
+      "id": "blade_library",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.635,
+      "name": "LIBRARY ST"
+    },
+    {
+      "id": "blade_park",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.637,
+      "name": "PARK ST"
+    },
+    {
+      "id": "blade_maple",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.639,
+      "name": "MAPLE ST"
+    },
+    {
+      "id": "blade_river",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.641,
+      "name": "RIVER ST"
+    },
+    {
+      "id": "blade_harbor",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.643,
+      "name": "HARBOR ST"
+    },
+    {
+      "id": "blade_orchard",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.645,
+      "name": "ORCHARD ST"
+    },
+    {
+      "id": "blade_meadow",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.647,
+      "name": "MEADOW ST"
+    },
+    {
+      "id": "blade_birch",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.649,
+      "name": "BIRCH AVE"
+    },
+    {
+      "id": "blade_alder",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.651,
+      "name": "ALDER AVE"
+    },
+    {
+      "id": "blade_hazel",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.653,
+      "name": "HAZEL AVE"
+    },
+    {
+      "id": "blade_willow",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.655,
+      "name": "WILLOW AVE"
+    },
+    {
+      "id": "blade_aspen",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.657,
+      "name": "ASPEN AVE"
+    },
+    {
+      "id": "blade_cedar",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.659,
+      "name": "CEDAR AVE"
+    },
+    {
+      "id": "blade_pine",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.661,
+      "name": "PINE AVE"
+    },
+    {
+      "id": "blade_elm",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.663,
+      "name": "ELM AVE"
+    },
+    {
+      "id": "blade_oak",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.665,
+      "name": "OAK AVE"
+    },
+    {
+      "id": "blade_linden",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.667,
+      "name": "LINDEN AVE"
+    },
+    {
+      "id": "blade_juniper",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.669,
+      "name": "JUNIPER AVE"
+    },
+    {
+      "id": "blade_spruce",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.671,
+      "name": "SPRUCE AVE"
+    },
+    {
+      "id": "blade_laurel",
+      "family": "street",
+      "archetype": "name_blade",
+      "seed": 0.673,
+      "name": "LAUREL AVE"
+    },
+    {
       "id": "person_red_coat",
       "family": "people",
       "archetype": "person",
@@ -1203,7 +1713,7 @@
         "coat": "coat_red",
         "hat": "hat_green",
         "mittens": "hat_green",
-        "scarf": "trim_cream",
+        "scarf": "knit_cream",
         "skin": "skin_mid",
         "hair": "boot_brown"
       }
@@ -1221,8 +1731,8 @@
         "coat": "coat_blue",
         "hat": "hat_red",
         "mittens": "hat_red",
-        "scarf": "awning_yellow",
-        "knit": "paint_white",
+        "scarf": "knit_yellow",
+        "knit": "fleece_white",
         "skin": "skin_light",
         "hair": "hair_blond"
       }
@@ -1235,8 +1745,8 @@
       "hat": "beanie",
       "colours": {
         "coat": "coat_mustard",
-        "hat": "paint_navy",
-        "mittens": "paint_navy",
+        "hat": "knit_navy",
+        "mittens": "knit_navy",
         "scarf": "hat_red",
         "skin": "skin_dark",
         "hair": "hair_black",
@@ -1252,9 +1762,9 @@
       "colours": {
         "coat": "coat_green",
         "hat": "iron_black",
-        "knit": "paint_white",
-        "mittens": "paint_white",
-        "scarf": "awning_red",
+        "knit": "fleece_white",
+        "mittens": "knit_white",
+        "scarf": "knit_red",
         "skin": "skin_light",
         "hair": "hair_auburn"
       }
@@ -1270,7 +1780,7 @@
       ],
       "colours": {
         "coat": "coat_camel",
-        "hat": "wood_brown",
+        "hat": "wool_brown",
         "mittens": "boot_brown",
         "scarf": "coat_burgundy",
         "skin": "skin_mid",
@@ -1289,7 +1799,7 @@
         "hat": "hat_red",
         "mittens": "hat_red",
         "scarf": "coat_green",
-        "knit": "paint_white",
+        "knit": "fleece_white",
         "skin": "skin_dark",
         "hair": "hair_black"
       }
@@ -1305,9 +1815,9 @@
       ],
       "colours": {
         "coat": "coat_burgundy",
-        "hat": "trim_cream",
-        "mittens": "trim_cream",
-        "scarf": "gold_trim",
+        "hat": "knit_cream",
+        "mittens": "knit_cream",
+        "scarf": "knit_gold",
         "skin": "skin_light",
         "hair": "hair_blond",
         "trousers": "jeans_blue"
@@ -1321,11 +1831,11 @@
       "hat": "bobble",
       "scale": 0.68,
       "colours": {
-        "coat": "awning_yellow",
-        "hat": "awning_blue",
-        "mittens": "awning_blue",
-        "scarf": "awning_red",
-        "knit": "paint_white",
+        "coat": "wool_yellow",
+        "hat": "knit_blue",
+        "mittens": "knit_blue",
+        "scarf": "knit_red",
+        "knit": "fleece_white",
         "skin": "skin_mid",
         "hair": "hair_auburn",
         "trousers": "jeans_blue"
@@ -1339,11 +1849,11 @@
       "hat": "bobble",
       "scale": 0.64,
       "colours": {
-        "coat": "paint_teal",
+        "coat": "wool_teal",
         "hat": "hat_red",
         "mittens": "hat_red",
-        "scarf": "paint_white",
-        "knit": "paint_white",
+        "scarf": "knit_white",
+        "knit": "fleece_white",
         "skin": "skin_light",
         "hair": "hair_blond",
         "trousers": "trousers_navy"
@@ -1357,14 +1867,1474 @@
       "hat": "earmuffs",
       "scale": 0.7,
       "colours": {
-        "coat": "paint_coral",
-        "hat": "paint_white",
-        "knit": "paint_white",
-        "mittens": "paint_white",
+        "coat": "wool_coral",
+        "hat": "knit_white",
+        "knit": "fleece_white",
+        "mittens": "knit_white",
         "scarf": "hat_green",
         "skin": "skin_dark",
         "hair": "hair_black",
         "trousers": "jeans_blue"
+      }
+    },
+    {
+      "id": "tree_street",
+      "family": "trees",
+      "archetype": "tree",
+      "seed": 0.1374,
+      "species": "street",
+      "guard": true,
+      "bark": "bark_brown"
+    },
+    {
+      "id": "tree_street_lights",
+      "family": "trees",
+      "archetype": "tree",
+      "seed": 0.1785,
+      "species": "street",
+      "scale": 1.05,
+      "guard": true,
+      "bark": "bark_brown",
+      "lights": [
+        "bulb_warm"
+      ]
+    },
+    {
+      "id": "tree_plane",
+      "family": "trees",
+      "archetype": "tree",
+      "seed": 0.1748,
+      "species": "plane",
+      "guard": true,
+      "bark": "bark_grey"
+    },
+    {
+      "id": "tree_sapling",
+      "family": "trees",
+      "archetype": "tree",
+      "seed": 0.418,
+      "species": "sapling",
+      "stake": true,
+      "bark": "bark_brown"
+    },
+    {
+      "id": "tree_oak",
+      "family": "trees",
+      "archetype": "tree",
+      "seed": 0.1985,
+      "species": "oak",
+      "bark": "bark_dark"
+    },
+    {
+      "id": "tree_maple",
+      "family": "trees",
+      "archetype": "tree",
+      "seed": 0.14,
+      "species": "maple",
+      "bark": "bark_grey"
+    },
+    {
+      "id": "tree_birch",
+      "family": "trees",
+      "archetype": "tree",
+      "seed": 0.2185,
+      "species": "birch",
+      "scale": 0.9,
+      "stems": 3,
+      "bark": "birch_white",
+      "twig": "bark_dark",
+      "thin": 0.027
+    },
+    {
+      "id": "shrub_snowy",
+      "family": "trees",
+      "archetype": "shrub",
+      "seed": 0.815,
+      "bark": "bark_brown"
+    },
+    {
+      "id": "fir_garden_lights",
+      "family": "trees",
+      "archetype": "fir",
+      "seed": 0.187,
+      "height": 2.2,
+      "radius": 0.85,
+      "tiers": 8,
+      "boughs": 7,
+      "lights": [
+        "bulb_red",
+        "bulb_gold",
+        "bulb_green",
+        "bulb_blue"
+      ],
+      "star": true
+    },
+    {
+      "id": "fir_small",
+      "family": "trees",
+      "archetype": "fir",
+      "seed": 0.123,
+      "height": 2.7,
+      "radius": 1.0,
+      "tiers": 8,
+      "boughs": 7
+    },
+    {
+      "id": "fir_medium",
+      "family": "trees",
+      "archetype": "fir",
+      "seed": 0.246,
+      "height": 4.9,
+      "radius": 1.6,
+      "tiers": 11,
+      "boughs": 8
+    },
+    {
+      "id": "fir_tall",
+      "family": "trees",
+      "archetype": "fir",
+      "seed": 0.369,
+      "height": 8.2,
+      "radius": 2.25,
+      "tiers": 15,
+      "boughs": 9
+    },
+    {
+      "id": "fir_town",
+      "family": "trees",
+      "archetype": "fir",
+      "seed": 0.482,
+      "height": 11.0,
+      "radius": 3.0,
+      "tiers": 15,
+      "boughs": 9,
+      "lights": [
+        "bulb_warm",
+        "bulb_gold",
+        "bulb_red",
+        "bulb_warm",
+        "bulb_green",
+        "bulb_blue"
+      ],
+      "star": true
+    },
+    {
+      "id": "tree_street_far",
+      "family": "trees_far",
+      "far_of": "tree_street"
+    },
+    {
+      "id": "tree_street_lights_far",
+      "family": "trees_far",
+      "far_of": "tree_street_lights"
+    },
+    {
+      "id": "tree_plane_far",
+      "family": "trees_far",
+      "far_of": "tree_plane"
+    },
+    {
+      "id": "tree_sapling_far",
+      "family": "trees_far",
+      "far_of": "tree_sapling"
+    },
+    {
+      "id": "tree_oak_far",
+      "family": "trees_far",
+      "far_of": "tree_oak"
+    },
+    {
+      "id": "tree_maple_far",
+      "family": "trees_far",
+      "far_of": "tree_maple"
+    },
+    {
+      "id": "tree_birch_far",
+      "family": "trees_far",
+      "far_of": "tree_birch"
+    },
+    {
+      "id": "shrub_snowy_far",
+      "family": "trees_far",
+      "far_of": "shrub_snowy"
+    },
+    {
+      "id": "fir_garden_lights_far",
+      "family": "trees_far",
+      "far_of": "fir_garden_lights"
+    },
+    {
+      "id": "fir_small_far",
+      "family": "trees_far",
+      "far_of": "fir_small"
+    },
+    {
+      "id": "fir_medium_far",
+      "family": "trees_far",
+      "far_of": "fir_medium"
+    },
+    {
+      "id": "fir_tall_far",
+      "family": "trees_far",
+      "far_of": "fir_tall"
+    },
+    {
+      "id": "fir_town_far",
+      "family": "trees_far",
+      "far_of": "fir_town"
+    },
+    {
+      "id": "quay_straight",
+      "family": "water",
+      "archetype": "quay_straight",
+      "seed": 0.37,
+      "length": 4.0
+    },
+    {
+      "id": "ice_floe_a",
+      "family": "water",
+      "archetype": "ice_floe",
+      "seed": 0.12,
+      "size": [
+        2.6,
+        1.9
+      ],
+      "corners": 8
+    },
+    {
+      "id": "ice_floe_b",
+      "family": "water",
+      "archetype": "ice_floe",
+      "seed": 0.27,
+      "size": [
+        1.9,
+        1.5
+      ],
+      "corners": 7
+    },
+    {
+      "id": "ice_floe_c",
+      "family": "water",
+      "archetype": "ice_floe",
+      "seed": 0.44,
+      "size": [
+        1.35,
+        1.0
+      ],
+      "corners": 6
+    },
+    {
+      "id": "ice_floe_d",
+      "family": "water",
+      "archetype": "ice_floe",
+      "seed": 0.58,
+      "size": [
+        0.9,
+        0.8
+      ],
+      "corners": 6
+    },
+    {
+      "id": "ice_floe_e",
+      "family": "water",
+      "archetype": "ice_floe",
+      "seed": 0.83,
+      "size": [
+        0.55,
+        0.45
+      ],
+      "corners": 5
+    },
+    {
+      "id": "rock_single",
+      "family": "water",
+      "archetype": "rocks",
+      "seed": 0.19,
+      "stones": [
+        [
+          0.0,
+          0.0,
+          0.16,
+          0.75,
+          0.58,
+          0.5
+        ]
+      ]
+    },
+    {
+      "id": "rock_pair",
+      "family": "water",
+      "archetype": "rocks",
+      "seed": 0.36,
+      "stones": [
+        [
+          -0.32,
+          0.05,
+          0.12,
+          0.6,
+          0.5,
+          0.42
+        ],
+        [
+          0.5,
+          -0.12,
+          0.06,
+          0.36,
+          0.32,
+          0.27
+        ]
+      ]
+    },
+    {
+      "id": "rock_group",
+      "family": "water",
+      "archetype": "rocks",
+      "seed": 0.71,
+      "stones": [
+        [
+          -0.2,
+          0.18,
+          0.2,
+          0.85,
+          0.62,
+          0.6
+        ],
+        [
+          0.72,
+          -0.05,
+          0.08,
+          0.45,
+          0.4,
+          0.33
+        ],
+        [
+          -0.55,
+          -0.5,
+          0.05,
+          0.3,
+          0.26,
+          0.22
+        ]
+      ]
+    },
+    {
+      "id": "reeds_tuft",
+      "family": "water",
+      "archetype": "reeds",
+      "seed": 0.29,
+      "stems": 15,
+      "spread": 0.45
+    },
+    {
+      "id": "reeds_wide",
+      "family": "water",
+      "archetype": "reeds",
+      "seed": 0.66,
+      "stems": 24,
+      "spread": 0.8
+    },
+    {
+      "id": "car_sedan_red",
+      "family": "vehicles",
+      "archetype": "sedan",
+      "seed": 0.11,
+      "paint": "car_red",
+      "roof": "car_cream"
+    },
+    {
+      "id": "car_sedan_teal",
+      "family": "vehicles",
+      "archetype": "sedan",
+      "seed": 0.23,
+      "paint": "car_teal"
+    },
+    {
+      "id": "car_sedan_blue",
+      "family": "vehicles",
+      "archetype": "sedan",
+      "seed": 0.37,
+      "paint": "car_blue",
+      "roof": "car_cream"
+    },
+    {
+      "id": "car_sedan_cream",
+      "family": "vehicles",
+      "archetype": "sedan",
+      "seed": 0.42,
+      "paint": "car_cream",
+      "roof": "car_green"
+    },
+    {
+      "id": "car_sedan_silver",
+      "family": "vehicles",
+      "archetype": "sedan",
+      "seed": 0.58,
+      "paint": "car_silver"
+    },
+    {
+      "id": "car_taxi",
+      "family": "vehicles",
+      "archetype": "sedan",
+      "seed": 0.64,
+      "paint": "taxi_yellow",
+      "taxi": true
+    },
+    {
+      "id": "car_wagon_tree",
+      "family": "vehicles",
+      "archetype": "wagon",
+      "seed": 0.17,
+      "paint": "car_green",
+      "roof": "car_cream",
+      "wood": true,
+      "tree": true
+    },
+    {
+      "id": "car_wagon_blue",
+      "family": "vehicles",
+      "archetype": "wagon",
+      "seed": 0.29,
+      "paint": "car_blue"
+    },
+    {
+      "id": "car_wagon_red",
+      "family": "vehicles",
+      "archetype": "wagon",
+      "seed": 0.71,
+      "paint": "car_red"
+    },
+    {
+      "id": "car_pickup_red",
+      "family": "vehicles",
+      "archetype": "pickup",
+      "seed": 0.35,
+      "paint": "car_red"
+    },
+    {
+      "id": "car_pickup_teal",
+      "family": "vehicles",
+      "archetype": "pickup",
+      "seed": 0.83,
+      "paint": "car_teal"
+    },
+    {
+      "id": "car_van_green",
+      "family": "vehicles",
+      "archetype": "van",
+      "seed": 0.47,
+      "paint": "car_green",
+      "trim": "trim_cream"
+    },
+    {
+      "id": "car_van_red",
+      "family": "vehicles",
+      "archetype": "van",
+      "seed": 0.52,
+      "paint": "car_red",
+      "trim": "paint_white"
+    },
+    {
+      "id": "car_snowed_in",
+      "family": "vehicles",
+      "archetype": "sedan",
+      "seed": 0.66,
+      "paint": "car_blue",
+      "roof": "car_cream",
+      "snowed_in": true
+    },
+    {
+      "id": "school_bus",
+      "family": "vehicles",
+      "archetype": "school_bus",
+      "seed": 0.74,
+      "paint": "bus_yellow"
+    },
+    {
+      "id": "snowplough",
+      "family": "vehicles",
+      "archetype": "snowplough",
+      "seed": 0.88,
+      "paint": "plough_orange"
+    },
+    {
+      "id": "skyline_meridian",
+      "family": "skyline",
+      "archetype": "pier_tower",
+      "seed": 0.118,
+      "w": 27.0,
+      "d": 19.0,
+      "sign": "MERIDIAN",
+      "steps": [
+        [
+          1.2,
+          1.2,
+          12
+        ],
+        [
+          4.4,
+          1.8,
+          7
+        ],
+        [
+          7.6,
+          2.4,
+          8
+        ]
+      ],
+      "colours": {
+        "wall": "limestone",
+        "trim": "limestone_dark",
+        "spandrel": "glass_spandrel",
+        "gold": "gold_trim"
+      }
+    },
+    {
+      "id": "skyline_union",
+      "family": "skyline",
+      "archetype": "pier_tower",
+      "seed": 0.247,
+      "w": 22.0,
+      "d": 20.0,
+      "sign": "UNION TRUST",
+      "steps": [
+        [
+          0.0,
+          0.0,
+          6
+        ],
+        [
+          2.0,
+          2.0,
+          9
+        ],
+        [
+          4.2,
+          3.6,
+          6
+        ]
+      ],
+      "colours": {
+        "wall": "brick_buff",
+        "trim": "limestone",
+        "spandrel": "terracotta",
+        "gold": "copper"
+      }
+    },
+    {
+      "id": "skyline_summit",
+      "family": "skyline",
+      "archetype": "deco_tower",
+      "seed": 0.329,
+      "w": 23.0,
+      "d": 21.0,
+      "stages": [
+        13,
+        7,
+        5
+      ],
+      "sign": "1932",
+      "colours": {
+        "base": "granite",
+        "wall": "limestone",
+        "trim": "granite",
+        "crown": "steel",
+        "gold": "chrome"
+      }
+    },
+    {
+      "id": "skyline_copper",
+      "family": "skyline",
+      "archetype": "pyramid_tower",
+      "seed": 0.436,
+      "w": 20.0,
+      "floors": 17,
+      "roof": 1.55,
+      "sign": "GUILDHALL",
+      "colours": {
+        "base": "limestone",
+        "wall": "brick_brown",
+        "trim": "limestone",
+        "crown": "copper_green",
+        "gold": "gold_trim"
+      }
+    },
+    {
+      "id": "skyline_chimes",
+      "family": "skyline",
+      "archetype": "pyramid_tower",
+      "seed": 0.541,
+      "w": 17.6,
+      "floors": 12,
+      "roof": 1.2,
+      "sign": "CHIMES",
+      "colours": {
+        "base": "sandstone",
+        "wall": "brick_cream",
+        "trim": "terracotta",
+        "crown": "roof_slate",
+        "gold": "gold_trim"
+      }
+    },
+    {
+      "id": "skyline_aurora",
+      "family": "skyline",
+      "archetype": "round_tower",
+      "seed": 0.657,
+      "w": 20.0,
+      "lengths": [
+        8,
+        8,
+        7
+      ],
+      "sign": "AURORA",
+      "colours": {
+        "mullion": "chrome",
+        "spandrel": "glass_spandrel",
+        "base": "granite"
+      }
+    },
+    {
+      "id": "skyline_glacier",
+      "family": "skyline",
+      "archetype": "slant_tower",
+      "seed": 0.768,
+      "w": 19.0,
+      "d": 17.0,
+      "floors": 19,
+      "more": 5,
+      "sign": "GLACIER",
+      "colours": {
+        "mullion": "steel",
+        "spandrel": "cold_slate",
+        "base": "limestone"
+      }
+    },
+    {
+      "id": "skyline_terrace",
+      "family": "skyline",
+      "archetype": "terrace_tower",
+      "seed": 0.873,
+      "w": 24.0,
+      "d": 21.0,
+      "sign": "THE TERRACES",
+      "boxes": [
+        [
+          0.0,
+          0.0,
+          24.0,
+          21.0,
+          6
+        ],
+        [
+          -1.6,
+          1.4,
+          17.5,
+          15.5,
+          6
+        ],
+        [
+          0.6,
+          0.2,
+          12.5,
+          11.5,
+          6
+        ]
+      ],
+      "colours": {
+        "mullion": "steel",
+        "spandrel": "limestone",
+        "base": "granite"
+      }
+    },
+    {
+      "id": "court_linden",
+      "family": "flats",
+      "archetype": "courtyard",
+      "seed": 0.127,
+      "w": 25.0,
+      "d": 17.0,
+      "floors": 6,
+      "sign": "LINDEN COURT",
+      "water_tower": true,
+      "colours": {
+        "wall": "brick_red",
+        "stone": "limestone",
+        "door": "bronze",
+        "board": "pine_green"
+      }
+    },
+    {
+      "id": "court_belmont",
+      "family": "flats",
+      "archetype": "courtyard",
+      "seed": 0.283,
+      "w": 28.0,
+      "d": 18.0,
+      "floors": 5,
+      "wing": 8.4,
+      "court": 8.0,
+      "sign": "THE BELMONT",
+      "colours": {
+        "wall": "brick_cream",
+        "stone": "sandstone",
+        "door": "wood_brown",
+        "board": "paint_navy",
+        "cornice": "terracotta"
+      }
+    },
+    {
+      "id": "walkup_juniper",
+      "family": "flats",
+      "archetype": "walkup",
+      "seed": 0.361,
+      "w": 15.0,
+      "d": 13.0,
+      "floors": 4,
+      "colours": {
+        "wall": "brick_brown",
+        "stone": "sandstone",
+        "trim": "sandstone",
+        "door": "door_green"
+      }
+    },
+    {
+      "id": "walkup_larch",
+      "family": "flats",
+      "archetype": "walkup",
+      "seed": 0.479,
+      "w": 17.0,
+      "d": 13.0,
+      "floors": 4,
+      "lintel": "hood",
+      "sign": "1911",
+      "bays_at": 0.25,
+      "colours": {
+        "wall": "brick_buff",
+        "stone": "limestone",
+        "trim": "copper_green",
+        "door": "door_red",
+        "cornice": "copper_green"
+      }
+    },
+    {
+      "id": "trade_keystone",
+      "family": "flats",
+      "archetype": "office_house",
+      "seed": 0.587,
+      "w": 20.0,
+      "d": 17.0,
+      "floors": 7,
+      "sign": "KEYSTONE",
+      "awning": [
+        "awning_green",
+        "awning_cream"
+      ],
+      "colours": {
+        "wall": "brick_buff",
+        "base": "limestone",
+        "trim": "terracotta",
+        "frame": "bronze"
+      }
+    },
+    {
+      "id": "trade_mercantile",
+      "family": "flats",
+      "archetype": "office_house",
+      "seed": 0.694,
+      "w": 24.5,
+      "d": 17.0,
+      "floors": 5,
+      "sign": "MERCANTILE",
+      "awning": [
+        "awning_red",
+        "awning_cream"
+      ],
+      "colours": {
+        "wall": "brick_red",
+        "base": "sandstone",
+        "trim": "limestone",
+        "frame": "iron_black"
+      }
+    },
+    {
+      "id": "loft_mitten",
+      "family": "lofts",
+      "archetype": "loft",
+      "seed": 0.143,
+      "w": 24.0,
+      "d": 17.0,
+      "floors": 5,
+      "bays": 6,
+      "deep": 4,
+      "dock": 1,
+      "sign": "MITTEN MILL",
+      "colours": {
+        "wall": "brick_red",
+        "stone": "limestone_dark",
+        "frame": "iron_black",
+        "gate": "paint_teal",
+        "letters": "bulb_warm"
+      }
+    },
+    {
+      "id": "loft_cocoa",
+      "family": "lofts",
+      "archetype": "loft",
+      "seed": 0.268,
+      "w": 20.0,
+      "d": 16.0,
+      "floors": 4,
+      "bays": 5,
+      "deep": 4,
+      "dock": 1,
+      "stack": 15.0,
+      "sign": "COCOA WORKS",
+      "colours": {
+        "wall": "brick_brown",
+        "stone": "sandstone",
+        "frame": "paint_white",
+        "gate": "paint_barn",
+        "letters": "bulb_red"
+      }
+    },
+    {
+      "id": "loft_lantern",
+      "family": "lofts",
+      "archetype": "loft",
+      "seed": 0.392,
+      "w": 28.0,
+      "d": 18.0,
+      "floors": 3,
+      "bays": 7,
+      "deep": 4,
+      "dock": 2,
+      "sign": "LANTERN COMPANY",
+      "colours": {
+        "wall": "brick_buff",
+        "stone": "limestone",
+        "frame": "paint_navy",
+        "gate": "paint_navy",
+        "letters": "bulb_gold"
+      }
+    },
+    {
+      "id": "loft_sledge",
+      "family": "lofts",
+      "archetype": "loft",
+      "seed": 0.517,
+      "w": 26.0,
+      "d": 18.0,
+      "floors": 2,
+      "bays": 6,
+      "deep": 4,
+      "dock": 1,
+      "sawtooth": true,
+      "stack": 24.0,
+      "sign": "SLEDGE FACTORY",
+      "colours": {
+        "wall": "brick_orange",
+        "stone": "limestone_dark",
+        "frame": "pine_green",
+        "gate": "pine_green"
+      }
+    },
+    {
+      "id": "landmark_city_hall",
+      "family": "landmarks",
+      "archetype": "city_hall",
+      "seed": 0.173,
+      "w": 44.0,
+      "d": 24.0,
+      "sign": "CITY HALL",
+      "colours": {
+        "wall": "limestone",
+        "base": "granite",
+        "trim": "limestone_dark",
+        "dome": "copper_green",
+        "gold": "gold_trim",
+        "frame": "bronze"
+      }
+    },
+    {
+      "id": "landmark_school",
+      "family": "landmarks",
+      "archetype": "school",
+      "seed": 0.312,
+      "w": 42.0,
+      "d": 17.0,
+      "sign": "SNOWLIGHT SCHOOL",
+      "colours": {
+        "wall": "brick_red",
+        "stone": "limestone",
+        "roof": "shingle_grey",
+        "door": "door_green",
+        "cupola": "copper_green"
+      }
+    },
+    {
+      "id": "landmark_chapel",
+      "family": "landmarks",
+      "archetype": "chapel",
+      "seed": 0.447,
+      "w": 10.4,
+      "d": 18.0,
+      "colours": {
+        "wall": "siding_white",
+        "trim": "wood_white",
+        "roof": "shingle_grey",
+        "spire": "shingle_grey",
+        "door": "door_red"
+      }
+    },
+    {
+      "id": "landmark_playhouse",
+      "family": "landmarks",
+      "archetype": "playhouse",
+      "seed": 0.582,
+      "w": 22.0,
+      "d": 27.0,
+      "sign": "PLAYHOUSE",
+      "marquee": "THE SNOW WALTZ",
+      "colours": {
+        "wall": "brick_brown",
+        "stone": "limestone",
+        "trim": "terracotta",
+        "accent": "paint_barn",
+        "gold": "gold_trim"
+      }
+    },
+    {
+      "id": "landmark_market",
+      "family": "landmarks",
+      "archetype": "market_hall",
+      "seed": 0.716,
+      "w": 34.0,
+      "d": 18.0,
+      "sign": "WINTER MARKET",
+      "colours": {
+        "wall": "brick_orange",
+        "stone": "limestone",
+        "iron": "pine_green"
+      }
+    },
+    {
+      "id": "bridge_stone",
+      "family": "bridges",
+      "archetype": "bridge_stone",
+      "seed": 0.221,
+      "stone": "limestone"
+    },
+    {
+      "id": "bridge_truss",
+      "family": "bridges",
+      "archetype": "bridge_truss",
+      "seed": 0.438,
+      "colour": "pine_green",
+      "sign": "RIVER BRIDGE"
+    },
+    {
+      "id": "bridge_cables",
+      "family": "bridges",
+      "archetype": "bridge_cables",
+      "seed": 0.659,
+      "stone": "brownstone",
+      "trim": "limestone",
+      "colour": "paint_navy"
+    },
+    {
+      "id": "swings",
+      "family": "park",
+      "archetype": "swings",
+      "seed": 0.121
+    },
+    {
+      "id": "slide",
+      "family": "park",
+      "archetype": "slide",
+      "seed": 0.234
+    },
+    {
+      "id": "seesaw",
+      "family": "park",
+      "archetype": "seesaw",
+      "seed": 0.317
+    },
+    {
+      "id": "climber",
+      "family": "park",
+      "archetype": "climber",
+      "seed": 0.402
+    },
+    {
+      "id": "roundabout",
+      "family": "park",
+      "archetype": "roundabout",
+      "seed": 0.488
+    },
+    {
+      "id": "snow_fort",
+      "family": "park",
+      "archetype": "snow_fort",
+      "seed": 0.533
+    },
+    {
+      "id": "sledge",
+      "family": "park",
+      "archetype": "sledge",
+      "seed": 0.571
+    },
+    {
+      "id": "picnic_table",
+      "family": "park",
+      "archetype": "picnic_table",
+      "seed": 0.612
+    },
+    {
+      "id": "kiosk_cocoa",
+      "family": "park",
+      "archetype": "cocoa_kiosk",
+      "seed": 0.654,
+      "sign": "HOT COCOA",
+      "colours": {
+        "wall": "paint_barn",
+        "trim": "wood_white"
+      }
+    },
+    {
+      "id": "kiosk_chestnuts",
+      "family": "park",
+      "archetype": "cocoa_kiosk",
+      "seed": 0.689,
+      "sign": "ROAST CHESTNUTS",
+      "colours": {
+        "wall": "pine_green",
+        "trim": "trim_cream"
+      }
+    },
+    {
+      "id": "bandstand",
+      "family": "park",
+      "archetype": "bandstand",
+      "seed": 0.718
+    },
+    {
+      "id": "fountain_frozen",
+      "family": "park",
+      "archetype": "fountain_frozen",
+      "seed": 0.763
+    },
+    {
+      "id": "street_clock",
+      "family": "park",
+      "archetype": "street_clock",
+      "seed": 0.809
+    },
+    {
+      "id": "carousel",
+      "family": "park",
+      "archetype": "carousel",
+      "seed": 0.856
+    },
+    {
+      "id": "rink",
+      "family": "park",
+      "archetype": "rink",
+      "seed": 0.891,
+      "w": 26.0,
+      "d": 13.0
+    },
+    {
+      "id": "hoop",
+      "family": "yard",
+      "archetype": "hoop",
+      "seed": 0.133
+    },
+    {
+      "id": "shed",
+      "family": "yard",
+      "archetype": "shed",
+      "seed": 0.246
+    },
+    {
+      "id": "fence_board",
+      "family": "yard",
+      "archetype": "fence_board",
+      "seed": 0.329,
+      "length": 4.0
+    },
+    {
+      "id": "air_snowman",
+      "family": "yard",
+      "archetype": "air_snowman",
+      "seed": 0.417
+    },
+    {
+      "id": "air_penguin",
+      "family": "yard",
+      "archetype": "air_penguin",
+      "seed": 0.493
+    },
+    {
+      "id": "deer_standing",
+      "family": "yard",
+      "archetype": "deer_lights",
+      "seed": 0.561
+    },
+    {
+      "id": "deer_grazing",
+      "family": "yard",
+      "archetype": "deer_lights",
+      "seed": 0.627,
+      "grazing": true
+    },
+    {
+      "id": "candy_canes",
+      "family": "yard",
+      "archetype": "candy_canes",
+      "seed": 0.703
+    },
+    {
+      "id": "woodpile",
+      "family": "yard",
+      "archetype": "woodpile",
+      "seed": 0.788
+    },
+    {
+      "id": "cabin_skates",
+      "family": "lake",
+      "archetype": "cabin",
+      "seed": 0.142,
+      "sign": "SKATES"
+    },
+    {
+      "id": "cabin_lakeside",
+      "family": "lake",
+      "archetype": "cabin",
+      "seed": 0.277,
+      "w": 5.6,
+      "d": 4.6,
+      "colours": {
+        "wall": "bark_brown",
+        "trim": "trim_cream",
+        "door": "door_green"
+      }
+    },
+    {
+      "id": "pier_wood",
+      "family": "lake",
+      "archetype": "pier_wood",
+      "seed": 0.391,
+      "length": 15.0
+    },
+    {
+      "id": "ice_hut",
+      "family": "lake",
+      "archetype": "ice_hut",
+      "seed": 0.458
+    },
+    {
+      "id": "boat",
+      "family": "lake",
+      "archetype": "boat",
+      "seed": 0.566
+    },
+    {
+      "id": "lantern_post",
+      "family": "lake",
+      "archetype": "lantern_post",
+      "seed": 0.674
+    },
+    {
+      "id": "store_records",
+      "family": "stores",
+      "archetype": "shop",
+      "seed": 0.137,
+      "w": 6.8,
+      "d": 12.0,
+      "floors": 3,
+      "bays": 2,
+      "sign": "RECORDS",
+      "display": "glass_toys",
+      "blade": "VINYL",
+      "awning": [
+        "awning_blue",
+        "awning_cream"
+      ],
+      "cornice": "deco",
+      "lintel": "flat",
+      "colours": {
+        "wall": "brick_buff",
+        "stone": "limestone",
+        "frame": "paint_plum",
+        "letters": "paint_butter",
+        "cornice": "limestone",
+        "door": "paint_plum",
+        "blade": "paint_plum"
+      }
+    },
+    {
+      "id": "store_department",
+      "family": "stores",
+      "archetype": "shop",
+      "seed": 0.206,
+      "w": 14.0,
+      "d": 13.0,
+      "floors": 3,
+      "bays": 5,
+      "sign": "FROST AND SONS",
+      "display": "glass_flowers",
+      "awning": [
+        "awning_red",
+        "awning_cream"
+      ],
+      "cornice": "crown",
+      "brackets": true,
+      "dentils": true,
+      "lintel": "keystone",
+      "colours": {
+        "wall": "limestone",
+        "stone": "sandstone",
+        "frame": "bronze",
+        "letters": "gold_trim",
+        "cornice": "limestone_dark",
+        "door": "bronze",
+        "sign": "pine_green"
+      }
+    },
+    {
+      "id": "store_skis",
+      "family": "stores",
+      "archetype": "shop",
+      "seed": 0.291,
+      "w": 9.6,
+      "d": 12.0,
+      "floors": 2,
+      "bays": 3,
+      "sign": "SKIS AND SKATES",
+      "display": "glass_toys",
+      "awning": [
+        "awning_blue",
+        "paint_white"
+      ],
+      "cornice": "simple",
+      "lintel": "flat",
+      "colours": {
+        "wall": "siding_sky",
+        "stone": "wood_white",
+        "frame": "paint_navy",
+        "letters": "paint_white",
+        "cornice": "wood_white",
+        "door": "door_red",
+        "sash": "wood_white"
+      }
+    },
+    {
+      "id": "store_tailor",
+      "family": "stores",
+      "archetype": "shop",
+      "seed": 0.378,
+      "w": 6.4,
+      "d": 12.0,
+      "floors": 4,
+      "bays": 2,
+      "sign": "TAILOR",
+      "display": "glass_books",
+      "awning": [
+        "awning_green",
+        "awning_cream"
+      ],
+      "cornice": "crown",
+      "brackets": true,
+      "lintel": "hood",
+      "fire_escape": true,
+      "colours": {
+        "wall": "brownstone",
+        "stone": "sandstone",
+        "frame": "iron_black",
+        "letters": "gold_trim",
+        "cornice": "brownstone_dark",
+        "door": "wood_brown"
+      }
+    },
+    {
+      "id": "store_grocer",
+      "family": "stores",
+      "archetype": "shop",
+      "seed": 0.449,
+      "w": 10.4,
+      "d": 12.0,
+      "floors": 1,
+      "bays": 4,
+      "sign": "GREEN GROCER",
+      "display": "glass_jars",
+      "awning": [
+        "awning_green",
+        "paint_white"
+      ],
+      "cornice": "simple",
+      "boxes": true,
+      "upstairs_door": false,
+      "kitchen": true,
+      "colours": {
+        "wall": "paint_sage",
+        "stone": "paint_white",
+        "frame": "pine_green",
+        "letters": "paint_white",
+        "cornice": "paint_white",
+        "door": "pine_green"
+      }
+    },
+    {
+      "id": "store_candy",
+      "family": "stores",
+      "archetype": "shop",
+      "seed": 0.523,
+      "w": 7.2,
+      "d": 11.0,
+      "floors": 2,
+      "bays": 3,
+      "sign": "SWEET SHOP",
+      "display": "glass_bakery",
+      "blade": "CANDY",
+      "awning": [
+        "awning_red",
+        "paint_white"
+      ],
+      "cornice": "crown",
+      "lintel": "cap",
+      "colours": {
+        "wall": "paint_mint",
+        "stone": "paint_white",
+        "frame": "paint_coral",
+        "letters": "paint_white",
+        "cornice": "paint_white",
+        "door": "paint_coral",
+        "blade": "awning_red",
+        "shutters": "paint_coral"
+      }
+    },
+    {
+      "id": "store_clocks",
+      "family": "stores",
+      "archetype": "shop",
+      "seed": 0.604,
+      "w": 7.8,
+      "d": 12.0,
+      "floors": 3,
+      "bays": 3,
+      "sign": "CLOCKMAKER",
+      "display": "glass_books",
+      "awning": [
+        "awning_yellow",
+        "awning_cream"
+      ],
+      "cornice": "crown",
+      "dentils": true,
+      "lintel": "keystone",
+      "bars": "6/6",
+      "colours": {
+        "wall": "brick_cream",
+        "stone": "brownstone",
+        "frame": "paint_teal",
+        "letters": "gold_trim",
+        "cornice": "copper_green",
+        "door": "paint_teal"
+      }
+    },
+    {
+      "id": "store_wool",
+      "family": "stores",
+      "archetype": "shop",
+      "seed": 0.671,
+      "w": 8.8,
+      "d": 12.0,
+      "floors": 2,
+      "bays": 3,
+      "sign": "WOOL AND YARN",
+      "display": "glass_toys",
+      "awning": [
+        "awning_yellow",
+        "awning_red"
+      ],
+      "cornice": "simple",
+      "boxes": true,
+      "lintel": "flat",
+      "colours": {
+        "wall": "paint_butter",
+        "stone": "paint_white",
+        "frame": "paint_barn",
+        "letters": "paint_white",
+        "cornice": "paint_white",
+        "door": "paint_barn",
+        "shutters": "paint_barn"
+      }
+    },
+    {
+      "id": "store_lamps",
+      "family": "stores",
+      "archetype": "shop",
+      "seed": 0.748,
+      "w": 11.6,
+      "d": 12.0,
+      "floors": 3,
+      "bays": 4,
+      "sign": "LAMPS AND LIGHTS",
+      "display": "glass_jars",
+      "awning": [
+        "awning_blue",
+        "awning_yellow"
+      ],
+      "cornice": "deco",
+      "lintel": "flat",
+      "bars": "1/1",
+      "colours": {
+        "wall": "brick_red",
+        "stone": "sandstone",
+        "frame": "paint_navy",
+        "letters": "paint_butter",
+        "cornice": "terracotta",
+        "door": "paint_navy"
+      }
+    },
+    {
+      "id": "store_tea",
+      "family": "stores",
+      "archetype": "cafe",
+      "seed": 0.829,
+      "w": 8.2,
+      "d": 9.6,
+      "floors": 1,
+      "display": "glass_cafe_teal",
+      "sign": "TEA ROOM",
+      "awning": [
+        "awning_green",
+        "awning_cream"
+      ],
+      "lights": [
+        "bulb_warm",
+        "bulb_green"
+      ],
+      "colours": {
+        "wall": "paint_sage",
+        "trim": "paint_white",
+        "frame": "paint_teal",
+        "letters": "gold_trim",
+        "parasol": "awning_green"
+      }
+    },
+    {
+      "id": "store_bistro",
+      "family": "stores",
+      "archetype": "restaurant",
+      "seed": 0.913,
+      "w": 11.4,
+      "d": 12.0,
+      "sign": "BISTRO",
+      "colours": {
+        "wall": "brick_cream",
+        "stone": "limestone",
+        "accent": "paint_navy",
+        "letters": "gold_trim"
       }
     }
   ]
