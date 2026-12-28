@@ -21,7 +21,7 @@ import { PARKED } from './paints';
 import { WATER_LEVEL, type Shore } from './shore';
 import { makeSmoke } from './smoke';
 import { Stock, type Copy, type Kind, type Placed } from './stock';
-import { fromAfar } from './surfaces';
+import { cityMade } from './surfaces';
 import type { TableView } from './table';
 import { makeWater } from './water';
 
@@ -192,8 +192,8 @@ export async function makeCity(renderer: WebGLRenderer, assets: Assets, dress: (
 
   const things = new Stock('Things', placed);
   await reached(0.15);
-  dress(things.shelve([1, 2], fromAfar));
-  dress(things.shelve([0]));
+  dress(things.shelve([1, 2], (material, flat) => cityMade(material, true, flat)));
+  dress(things.shelve([0], (material, flat) => cityMade(material, false, flat)));
   await reached(0.35);
   // The land wears the snow of the models.
   let snow: Material | null = null;

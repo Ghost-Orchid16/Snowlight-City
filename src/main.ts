@@ -62,6 +62,7 @@ import { PLAIN, ROAM } from './world/land';
 import { Life } from './world/life';
 import { applySurfaces, setSurfaceLevel } from './world/surfaces';
 import { swatchColor } from './world/palette';
+import { drawFinishes } from './world/finishes';
 import { layGroundShade, setWindowGlow } from './world/shade';
 import { Snowfall } from './world/snowfall';
 import { findEdges, makeSpray, setPuffView } from './world/spray';
@@ -218,6 +219,7 @@ async function boot(): Promise<void> {
   scene.add(ground);
 
   // --- Models -----------------------------------------------------------------------------
+  if (surfaces) drawFinishes(renderer.three);
   const sources: Record<string, LoadedModel['source']> = {};
   let ready = false;
   try {
@@ -259,7 +261,7 @@ async function boot(): Promise<void> {
     layGroundShade(renderer.three, placed, SHADE_FIELD);
     veil?.setMist(MIST_FIELD, off.has('mist') ? 0 : 1);
     moves.push(city.update);
-    setSwitches({ CITY: 1 });
+    setSwitches({ CITY: 1, ROAD: 0 }); // only its streets have road on them (city.ts)
     life = new Life(renderer.three, city, resolveQuality(qualitySetting));
     dress(life.root);
     scene.add(life.root);

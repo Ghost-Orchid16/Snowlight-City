@@ -342,19 +342,20 @@ export class Stock {
     }
   }
 
-  /** Put the shapes of some looks into memory, in meshes of their own. `remake` gives the materials that they are drawn with. */
-  shelve(looks: readonly Look[], remake: (material: Material) => Material = (material) => material): Group {
+  /** Put the shapes of some looks into memory, in meshes of their own. `remake` gives the materials that they are drawn with. What lies flat has a palette mesh to itself: only there are roads. */
+  shelve(looks: readonly Look[], remake: (material: Material, flat: boolean) => Material = (material) => material): Group {
     const { kinds, shelfOf, mirrored, kindOf } = this;
     const flips = new Set([...kindOf.keys()].filter((i) => mirrored[i]).map((i) => kindOf[i]!));
-    const by = new Map<string, { material: Material; shapes: { shape: BufferGeometry; twice: boolean; slot: number }[] }>();
+    const by = new Map<string, { material: Material; flat: boolean; shapes: { shape: BufferGeometry; twice: boolean; slot: number }[] }>();
     kinds.forEach((kind, k) => {
       for (const look of looks) {
         const model = kind.looks[look];
         const slot = 6 * k + 2 * look;
         if (!model || shelfOf[slot]! >= 0) continue;
         for (const { mesh, key } of parts(model)) {
-          const all = by.get(key) ?? { material: mesh.material as Material, shapes: [] };
-          by.set(key, all);
+          const flat = kind.flat === true && key === 'M_Palette';
+          const all = by.get(flat ? `${key}:flat` : key) ?? { material: mesh.material as Material, flat, shapes: [] };
+          by.set(flat ? `${key}:flat` : key, all);
           all.shapes.push({ shape: tidy(mesh.geometry, key, this.moving), twice: flips.has(k), slot });
         }
         shelfOf[slot] = shelfOf[slot + 1] = this.shelves.length;
@@ -365,9 +366,10 @@ export class Stock {
     if (!by.size) return group;
     const shelf: Shelf = { meshes: [], first: [], count: [] };
     this.shelves.push(shelf);
-    for (const [key, { material, shapes }] of by) {
-      const layer = new Layer(this.table, pack(shapes), remake(material));
+    for (const [key, { material, flat, shapes }] of by) {
+      const layer = new Layer(this.table, pack(shapes), remake(material, flat));
       layer.name = `${this.name}:${key}`;
+      layer.renderOrder = flat ? 1 : 0; // most of it is hidden by what stands on it
       const [first, count] = [new Int32Array(shelfOf.length), new Int32Array(shelfOf.length)];
       let at = 0;
       for (const { shape, twice, slot } of shapes) {
@@ -513,7 +515,7 @@ export class Stock {
         many += 1;
       }
     }
-    // What lies flat comes last: most of it is hidden by what stands on it.
+    // What lies flat comes last here too.
     const flat = (slot: number): boolean => kinds[Math.floor(slot / 6)]!.flat === true;
     const sorted = [...found.filter((slot) => !flat(slot)), ...found.filter(flat)];
     this.shelves.forEach((shelf, s) => {

@@ -324,6 +324,29 @@ vec3 lampsFrom( vec3 place ) { return 2.0 * textureLod( lampWays, lampPlace( pla
 #endif
 `;
 
+/**
+ * How a surface takes light, in place of what three.js has for it: matt, with a glint where it is smooth.
+ * What nobody would see here is left out (light that bounces about inside a rough surface, coats, sheen).
+ */
+const PLAIN = /* glsl */ `
+#undef RE_Direct
+#undef RE_IndirectDiffuse
+#undef RE_IndirectSpecular
+#define RE_Direct( light, at, normal, view, coat, material, sum ) plainLight( light, normal, view, material, sum )
+#define RE_IndirectDiffuse( light, at, normal, view, coat, material, sum ) sum.indirectDiffuse += ( light ) * BRDF_Lambert( material.diffuseColor )
+// The mirror image of a light on a surface: the wider, the rougher that is (a: its roughness, squared).
+float plainGlint( vec3 facing, vec3 light, vec3 view, float a ) {
+  vec3 between = normalize( light + view );
+  float a2 = a * a, nh = max( dot( facing, between ), 0.0 ), lh = max( dot( light, between ), 0.0 ), d = nh * nh * ( a2 - 1.0 ) + 1.0;
+  return ( 0.04 + 0.96 * pow( 1.0 - lh, 5.0 ) ) * a2 / ( d * d * max( lh * lh, 0.1 ) * ( 4.0 * a + 2.0 ) );
+}
+void plainLight( IncidentLight light, vec3 facing, vec3 view, PhysicalMaterial material, inout ReflectedLight sum ) {
+  vec3 falls = light.color * ( RECIPROCAL_PI * max( dot( facing, light.direction ), 0.0 ) );
+  sum.directDiffuse += falls * material.diffuseColor;
+  sum.directSpecular += falls * plainGlint( facing, light.direction, view, material.roughness * material.roughness );
+}
+`;
+
 /** On a surface: soft light, and glints where it is wet or icy. `snow`: how much of the pixel is snow, `glints`: its crystals. */
 const ON_SURFACE = (world: string, snow: string, glints: string): string => /* glsl */ `
 #if LAMPS > 0
@@ -338,16 +361,12 @@ const ON_SURFACE = (world: string, snow: string, glints: string): string => /* g
     // The last bit comes back from the snow around.
     vec3 lampSum = lampLight * ( lampSure * max( turned + soak, 0.0 ) / ( 1.0 + soak ) + 0.3 * ( 1.0 - lampSure ) + 0.05 );
     if ( material.roughness < 0.8 && turned > 0.0 ) {
-      // The mirror image of the lamps, spread out by the roughness and by how far they are apart.
-      vec3 between = normalize( lampBest + normalize( cameraPosition - ${world} ) );
-      float a = min( material.roughness * material.roughness + 0.05 + 0.4 * ( 1.0 - lampSure ), 1.0 ), a2 = a * a;
-      float nh = max( dot( lampNormal, between ), 0.0 ), lh = max( dot( lampBest, between ), 0.0 );
-      float d = nh * nh * ( a2 - 1.0 ) + 1.0;
-      float mirrored = 0.04 + 0.96 * pow( 1.0 - lh, 5.0 );
-      reflectedLight.directSpecular += lampLight * ( lampSure * turned * mirrored * a2 / ( d * d * max( lh * lh, 0.1 ) * ( 4.0 * a + 2.0 ) ) );
+      // The farther the lamps are apart, the more their mirror image is spread out.
+      float a = min( material.roughness * material.roughness + 0.05 + 0.4 * ( 1.0 - lampSure ), 1.0 );
+      reflectedLight.directSpecular += lampLight * ( lampSure * turned * plainGlint( lampNormal, lampBest, normalize( cameraPosition - ${world} ), a ) );
     }
     ${glints}
-    reflectedLight.directDiffuse += lampSum * material.diffuseContribution;
+    reflectedLight.directDiffuse += lampSum * material.diffuseColor;
   }
   ${roadLit(world, 'lampNormal')}
 }
@@ -365,5 +384,6 @@ export function lamplit(shader: WebGLProgramParametersWithUniforms, world: strin
     : '';
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>\n${LAMP_PARS}\n${ROAD_LIGHT_PARS}`)
+    .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${PLAIN}`)
     .replace('#include <aomap_fragment>', `${ON_SURFACE(world, snow, glints)}\n#include <aomap_fragment>`);
 }
