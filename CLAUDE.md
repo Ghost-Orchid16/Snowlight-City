@@ -101,7 +101,7 @@ A snowy American city at night, seen like a tilt-shift miniature diorama, with 8
 
 - **Before Phase 1 (user, 22 Dec):** the 12 look steps in `docs/PLAN.md`. All of them are done and approved (user, 25 Dec).
 - **Phase 1:** done and approved (user, 28 Dec), in its second round: the first city of 12 blocks was too small, now it has 120 (see "Not approved on 25 Dec 2026" in `docs/PLAN.md`).
-- **Now:** a pull request with Phase 1 (user, 28 Dec: "first create pr dont start with phase 2"). **STOP** after it: Phase 2 waits for the user's word.
+- **Now:** Phase 1 is in `main` (pull request 2, merged by the user on 28 Dec). **STOP:** Phase 2 waits for the user's word (28 Dec: "dont start with phase 2").
 
 ## Definition of done (every phase)
 

@@ -4,7 +4,7 @@ Updated at the end of every work session. Newest entries first.
 
 ## Status: 28 Dec 2026, Phase 1, second round: ten times bigger (approved)
 
-**Approved by the user on 28 Dec:** "phase 1 approved but first create pr dont start with phase 2". **Next:** [pull request 2](https://github.com/Ghost-Orchid16/Snowlight-City/pull/2) into `main` is open, and merging it is the user's call. Phase 2 does not start before the user says so.
+**Approved by the user on 28 Dec:** "phase 1 approved but first create pr dont start with phase 2". The user merged [pull request 2](https://github.com/Ghost-Orchid16/Snowlight-City/pull/2) into `main` on 28 Dec, so all of Phase 1 is there. **Next:** Phase 2, but not before the user says so.
 
 **Netlify is connected to the repository now:** it builds a preview of every pull request (`https://deploy-preview-<number>--snowlight-city.netlify.app`), and may publish `main` when something is merged.
 
