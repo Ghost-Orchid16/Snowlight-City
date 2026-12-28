@@ -100,8 +100,8 @@ A snowy American city at night, seen like a tilt-shift miniature diorama, with 8
 ## Checkpoints
 
 - **Before Phase 1 (user, 22 Dec):** the 12 look steps in `docs/PLAN.md`. All of them are done and approved (user, 25 Dec).
-- **Now: Phase 1, second round** (user, 25 Dec): the first city of 12 blocks was too small. It is ten times bigger now, 120 blocks, without any loss of quality (see "Not approved on 25 Dec 2026" in `docs/PLAN.md`), and waits for the user's approval.
-- **After Phase 1 (hard stop):** send screenshots at three zoom levels, the Blender previews, the laptop test steps and the list of simplifications. **STOP** until the user approves.
+- **Phase 1:** done and approved (user, 28 Dec), in its second round: the first city of 12 blocks was too small, now it has 120 (see "Not approved on 25 Dec 2026" in `docs/PLAN.md`).
+- **Now:** a pull request with Phase 1 (user, 28 Dec: "first create pr dont start with phase 2"). **STOP** after it: Phase 2 waits for the user's word.
 
 ## Definition of done (every phase)
 

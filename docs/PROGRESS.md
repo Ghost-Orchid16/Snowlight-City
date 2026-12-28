@@ -2,9 +2,11 @@
 
 Updated at the end of every work session. Newest entries first.
 
-## Status: 27 Dec 2026, Phase 1, second round: ten times bigger (waiting for the user's approval)
+## Status: 28 Dec 2026, Phase 1, second round: ten times bigger (approved)
 
-The user did not approve the first round: "its still too small i want its to 10x the size it has now … without any compromisation in the content and code so make it". **Next:** nothing before the user's approval. Then Phase 2.
+**Approved by the user on 28 Dec:** "phase 1 approved but first create pr dont start with phase 2". **Next:** the pull request into `main`. Phase 2 does not start before the user says so.
+
+The user did not approve the first round: "its still too small i want its to 10x the size it has now … without any compromisation in the content and code so make it".
 
 ### Ten times the city (done)
 
@@ -680,6 +682,7 @@ Then open http://localhost:5173/?dev. The FPS panel is at the top left.
 - **26 Dec, our own drawing class** (`stock.ts`) in place of three's `BatchedMesh`: each copy needs its own look, colours and curtains, and shadows need another choice of looks than the picture. It uses the same browser feature.
 - **26 Dec, blocks by rules, landmarks by hand:** what everybody passes is made by hand, the streets between follow rules with seeds that belong to the place, so the city is the same on every computer.
 - **27 Dec, packed models:** the build gzips every GLB. Meshopt alone left 30 MB.
+- **28 Dec, Phase 1 approved (user):** first a pull request into `main`, and no Phase 2 before the user says so.
 - **25 Dec, how code is written (user):** "use karpathy skills plugin and follow it too". The four rules (think first, keep it simple, change only what the task needs, give every step a check that can fail) stand in `CLAUDE.md`. The plugin is not on the user's account; its text comes from github.com/multica-ai/andrej-karpathy-skills (MIT).
 - **25 Dec, high-rises sink out of the view** instead of fading: see-through walls would show that buildings are hollow, and they would need sorting.
 - **25 Dec, the game begins at 100 m instead of 70:** from 70 m the first picture was mostly road.
