@@ -2,9 +2,9 @@
  * The veil (look steps 10 and 11): what the air over the city shows by itself. It is worked out at a part
  * of the picture's size, and post.ts lays it over the city.
  *
- * - Low mist, on Medium and High: along every line of sight, how much of it is there between the camera
- *   and the ground? It lies knee-deep in the streets and thicker over the water, in wisps. In the streets
- *   the wind moves them (wind.ts), over a river they go with the water (the flow map of shore.ts).
+ * - Low mist: along every line of sight, how much of it is there between the camera and the ground? It lies
+ *   knee-deep in the streets and thicker over the water, in wisps. In the streets the wind moves them (wind.ts),
+ *   over a river they go with the water (the flow map of shore.ts).
  * - It takes the light of the moon, and that of lamps and shop windows near it (lamps.ts).
  * - Above it hangs a thin haze between the houses. The street lamps light it from below: from high above, that
  *   is how one sees the streets glow.
