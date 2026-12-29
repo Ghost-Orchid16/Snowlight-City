@@ -395,6 +395,7 @@ export function layLand({ xs, zs, y }: Heights, every = 1, skirt = 0): BufferGeo
       hang((nx + 1) * (j + 1) + nx, (nx + 1) * j + nx); // east
     }
   } else n = inner;
+  for (let v = 1; v < 3 * inner; v += 3) positions[v] ||= 0; // points without any ground are not drawn, but three.js wants numbers
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(positions.subarray(0, 3 * n), 3));
   geometry.setAttribute('normal', new BufferAttribute(normals.subarray(0, 3 * n), 3));

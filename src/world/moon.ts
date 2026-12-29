@@ -1,14 +1,15 @@
 /**
  * The moon (look step 6): the one light that throws shadows. (The studio's key light is one too.)
  *
- * - Its shadow map covers what the camera sees and moves along with it, in whole steps of the map's own
- *   texels, so that no edge crawls while the city slides by.
+ * - Its shadow map covers what the camera sees and some more round it. It is only drawn again when the view
+ *   leaves that (follow()), in whole steps of the map's own texels, so that no edge crawls. In the city what
+ *   moves has a second map, with little in it, that is drawn for every picture (throwMoving()).
  * - Shadows are soft. On High they are sharp where a thing touches the ground and blur with the distance
  *   from it, as under the big soft lamp over a model table. On Medium they are evenly soft.
  * - The filter replaces the one in three.js for every material. It follows the slope of the surface that
  *   the shadow falls on, so that folds in the snow and thin cables do not break up into dots.
  */
-import { DirectionalLight, Matrix4, ShaderChunk, ShaderLib, Vector3, Vector4, type Box3, type IUniform, type Material, type PerspectiveCamera, type Texture } from 'three';
+import { DepthTexture, DirectionalLight, LessEqualCompare, LinearFilter, Matrix4, ShaderChunk, ShaderLib, UnsignedIntType, Vector3, Vector4, WebGLRenderTarget, type Box3, type Camera, type IUniform, type Material, type PerspectiveCamera, type Texture, type WebGLRenderer } from 'three';
 import type { QualityPreset } from '../config/quality';
 import { shaded } from './shade';
 import { followSwitches, setSwitches } from './switches';
@@ -20,6 +21,9 @@ const SHARPEST = 0.022;
 const SOFTEST = 0.4;
 /** The shadow box grows and shrinks in steps of this much, so that a slow zoom does not make edges swim. */
 const STEP = 1.1;
+/** How much larger than the view it is made, and from how much on it is too large. */
+const ROOM = 1.25;
+const LOOSE = 1.9;
 
 const uniforms = {
   /** The shadow map as a picture, read with moonMeets(). */
@@ -28,6 +32,9 @@ const uniforms = {
   moonMatrix: { value: new Matrix4() },
   /** Metres from the front to the back of the shadow box, then blur per metre, least and most (shares of its width). */
   moonSoft: { value: new Vector4(1, 0, 0, 0) },
+  /** The shadow map of what moves, and whether there is anything in it. */
+  moonMoving: { value: null } as IUniform<DepthTexture | null>,
+  moonMoves: { value: false },
 };
 
 /** Every material that shadows fall on needs these (in onBeforeCompile). */
@@ -51,6 +58,22 @@ const FILTER = /* glsl */ `
   uniform vec4 moonSoft;
   ${MOON_DEPTH}
 #endif
+#if CITY > 0
+  uniform highp sampler2DShadow moonMoving;
+  uniform bool moonMoves;
+#endif
+
+// A smooth tent over 3 by 3 texels in four looks (after Ignacio Castano's shadow filter).
+float moonTent( highp sampler2DShadow map, vec3 at, vec2 slope, vec2 size ) {
+  vec2 uv = at.xy * size + 0.5, base = floor( uv ), s = uv - base;
+  vec4 wide = vec4( 3.0 - 2.0 * s, 1.0 + 2.0 * s );
+  vec4 spot = ( base.xyxy - 0.5 + vec4( ( 2.0 - s ) / wide.xy - 1.0, s / wide.zw + 1.0 ) ) / size.xyxy;
+  vec4 to = ( spot - at.xyxy ) * slope.xyxy;
+  return ( wide.x * wide.y * textureLod( map, vec3( spot.xy, at.z + to.x + to.y ), 0.0 )
+    + wide.z * wide.y * textureLod( map, vec3( spot.zy, at.z + to.z + to.y ), 0.0 )
+    + wide.x * wide.w * textureLod( map, vec3( spot.xw, at.z + to.x + to.w ), 0.0 )
+    + wide.z * wide.w * textureLod( map, vec3( spot.zw, at.z + to.z + to.w ), 0.0 ) ) / 16.0;
+}
 
 float getShadow( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord ) {
   vec3 at = shadowCoord.xyz / shadowCoord.w;
@@ -63,6 +86,9 @@ float getShadow( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadowInte
 
   float rim = smoothstep( 0.0, 0.05, min( min( at.x, 1.0 - at.x ), min( at.y, 1.0 - at.y ) ) );
   if ( rim <= 0.0 || at.z >= 1.0 || at.z <= 0.0 ) return 1.0;
+  #ifndef DOUBLE_SIDED
+    if ( dot( vNormal, directionalLights[ 0 ].direction ) <= 0.0 ) return 0.0; // it looks away from the moon
+  #endif
 
   float lit = 0.0;
   #if MOON_TAPS > 0
@@ -77,25 +103,14 @@ float getShadow( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadowInte
     float blur = clamp( above / max( found, 1.0 ) * moonSoft.x * moonSoft.y, moonSoft.z, moonSoft.w );
     for ( int i = 0; i < MOON_TAPS; i ++ ) {
       vec2 off = vogelDiskSample( i, MOON_TAPS, phi ) * blur;
-      lit += texture( shadowMap, vec3( at.xy + off, at.z + dot( off, slope ) ) );
+      lit += textureLod( shadowMap, vec3( at.xy + off, at.z + dot( off, slope ) ), 0.0 );
     }
     lit /= float( MOON_TAPS );
   #else
-    // A smooth tent over 5 by 5 texels in nine looks (after Ignacio Castano's shadow filter).
-    vec2 texel = 1.0 / shadowMapSize;
-    vec2 uv = at.xy * shadowMapSize + 0.5;
-    vec2 base = floor( uv ), s = uv - base;
-    base = ( base - 0.5 ) * texel;
-    vec3 wx = vec3( 4.0 - 3.0 * s.x, 7.0, 1.0 + 3.0 * s.x ), wy = vec3( 4.0 - 3.0 * s.y, 7.0, 1.0 + 3.0 * s.y );
-    vec3 px = vec3( ( 3.0 - 2.0 * s.x ) / wx.x - 2.0, ( 3.0 + s.x ) / 7.0, s.x / wx.z + 2.0 ) * texel.x;
-    vec3 py = vec3( ( 3.0 - 2.0 * s.y ) / wy.x - 2.0, ( 3.0 + s.y ) / 7.0, s.y / wy.z + 2.0 ) * texel.y;
-    for ( int j = 0; j < 3; j ++ ) {
-      for ( int i = 0; i < 3; i ++ ) {
-        vec2 spot = base + vec2( px[ i ], py[ j ] );
-        lit += wx[ i ] * wy[ j ] * texture( shadowMap, vec3( spot, at.z + dot( spot - at.xy, slope ) ) );
-      }
-    }
-    lit /= 144.0;
+    lit = moonTent( shadowMap, at, slope, shadowMapSize );
+  #endif
+  #if CITY > 0
+    if ( moonMoves ) lit = min( lit, moonTent( moonMoving, at, slope, shadowMapSize ) );
   #endif
   return mix( 1.0, lit, shadowIntensity * rim );
 }
@@ -123,7 +138,10 @@ export class Moon {
   private readonly toward: Vector3;
   private readonly right: Vector3;
   private readonly up: Vector3;
-  private shadows = true;
+  /** What the shadow map covers: from the city to the moon's own right, up and forward. */
+  private readonly low = new Vector3();
+  private readonly high = new Vector3();
+  private readonly moving = new WebGLRenderTarget(1, 1);
 
   constructor(light: DirectionalLight, toward: Vector3, private readonly spread = 1) {
     this.light = light;
@@ -133,11 +151,12 @@ export class Moon {
     light.castShadow = true;
     light.position.copy(this.toward); // without shadows it stays there: only the direction counts
     uniforms.moonMatrix.value = light.shadow.matrix; // three keeps it up to date
+    const depth = new DepthTexture(1, 1, UnsignedIntType);
+    Object.assign(depth, { name: 'MovingShadows', compareFunction: LessEqualCompare, minFilter: LinearFilter, magFilter: LinearFilter });
+    this.moving.depthTexture = depth;
   }
 
   applyPreset(preset: QualityPreset): void {
-    this.shadows = preset.shadows;
-    this.light.castShadow = preset.shadows;
     const { shadow } = this.light;
     if (shadow.mapSize.x !== preset.shadowMapSize) {
       shadow.mapSize.set(preset.shadowMapSize, preset.shadowMapSize);
@@ -150,10 +169,10 @@ export class Moon {
   /**
    * Cover what the camera sees of the world. `world` is all there is of it, from its lowest ground to the
    * highest thing that throws a shadow. `top`: the highest thing in view, if that is lower: a tight box makes
-   * finer shadows. Call it whenever the camera has moved, before drawing.
+   * finer shadows. Call it whenever the camera has moved, before drawing. It says whether the shadow map has
+   * to be drawn again.
    */
-  follow(camera: PerspectiveCamera, world: Box3, top = world.max.y): void {
-    if (!this.shadows) return;
+  follow(camera: PerspectiveCamera, world: Box3, top = world.max.y): boolean {
     camera.updateMatrixWorld();
     const points: Vector3[] = [];
     for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
@@ -165,7 +184,20 @@ export class Moon {
         points.push(world.clampPoint(point.setY(height), point));
       }
     }
-    this.fit(points, world);
+    return this.fit(points, world);
+  }
+
+  /** The shadows of what moves, for this picture. `draw`: draws how deep they are for a camera. null: nobody could see them from here. */
+  throwMoving(renderer: WebGLRenderer, draw: ((camera: Camera) => void) | null): void {
+    const { moving, light: { shadow } } = this;
+    uniforms.moonMoves.value = draw !== null;
+    uniforms.moonMoving.value = draw && moving.depthTexture;
+    if (!draw) return;
+    moving.setSize(shadow.mapSize.x, shadow.mapSize.y);
+    const before = renderer.getRenderTarget();
+    renderer.setRenderTarget(moving);
+    draw(shadow.camera);
+    renderer.setRenderTarget(before);
   }
 
   /** Cover everything there is. */
@@ -174,8 +206,8 @@ export class Moon {
     this.fit([...Array(8).keys()].map((i) => new Vector3(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z)), world);
   }
 
-  /** Fit the shadow box round places where shadows fall. */
-  private fit(points: readonly Vector3[], { min: { y: ground }, max: { y: top } }: Box3): void {
+  /** Fit the shadow box round places where shadows fall, if they are not in it already. */
+  private fit(points: readonly Vector3[], { min: { y: ground }, max: { y: top } }: Box3): boolean {
     const { light, right, up, toward } = this;
     const low = new Vector3(Infinity, Infinity, Infinity);
     const high = new Vector3(-Infinity, -Infinity, -Infinity);
@@ -185,7 +217,13 @@ export class Moon {
       low.min(at.setZ(at.z - (top - ground) / toward.y)); // to where the shadow ends on the ground
     }
     const { shadow } = light;
-    const wide = STEP ** Math.ceil(Math.log(Math.max(high.x - low.x, high.y - low.y) * 1.06) / Math.log(STEP));
+    uniforms.moonDepth.value = shadow.map?.texture ?? null;
+    const need = Math.max(high.x - low.x, high.y - low.y);
+    const inside = (['x', 'y', 'z'] as const).every((k) => low[k] >= this.low[k] && high[k] <= this.high[k]);
+    if (shadow.map && inside && this.high.x - this.low.x < LOOSE * need) return false;
+    low.z -= 0.1 * need;
+    high.z += 0.1 * need;
+    const wide = STEP ** Math.ceil(Math.log(need * ROOM) / Math.log(STEP));
     const texel = wide / shadow.mapSize.x;
     const snap = (v: number): number => Math.round(v / texel) * texel;
     const front = high.z + 1;
@@ -200,13 +238,19 @@ export class Moon {
     shadow.camera.updateProjectionMatrix();
     shadow.normalBias = 0.6 * texel;
     shadow.bias = (-0.6 * texel) / deep;
-    uniforms.moonDepth.value = shadow.map?.texture ?? null;
+    light.updateMatrixWorld();
+    light.target.updateMatrixWorld();
+    shadow.updateMatrices(light);
+    const safe = 0.48 * wide; // at its rim the shadows fade out
+    this.low.set(light.target.position.dot(right) - safe, light.target.position.dot(up) - safe, low.z);
+    this.high.set(light.target.position.dot(right) + safe, light.target.position.dot(up) + safe, high.z);
     uniforms.moonSoft.value.set(
       deep,
       (this.spread * SPREAD) / wide,
       Math.max(SHARPEST, 1.2 * texel) / wide,
       Math.max(SOFTEST * this.spread, 2 * texel) / wide,
     );
+    return true;
   }
 }
 

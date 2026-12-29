@@ -39,7 +39,7 @@ import {
   type Object3D,
 } from 'three';
 import { CAMERA } from './config/game';
-import { AUTO_QUALITY, autoStartLevel, parseQualitySetting, QUALITY_LEVELS, QUALITY_PRESETS, resolveQuality, type QualitySetting } from './config/quality';
+import { AUTO_QUALITY, parseQualitySetting, QUALITY_PRESETS, resolveQuality, stepsOf, type QualitySetting } from './config/quality';
 import { Assets, type LoadedModel } from './core/assets';
 import { CameraRig, placeCamera } from './core/camera';
 import { events } from './core/events';
@@ -110,6 +110,9 @@ const REVIEW_VIEWS: Record<string, ReviewView> = {
   figure: { target: [-3.55, 1.0, 8.7], yaw: -28, pitch: 7, distance: 6.2, fov: 30 },
   figureback: { target: [-3.55, 1.0, 8.7], yaw: -140, pitch: 10, distance: 6.2, fov: 30 },
 };
+
+/** Metres: from further off nobody could see the shadows of people and cars. */
+const SHADOWS_SEEN = 260;
 
 /** The part of the ground that a camera sees: x and z of two corners. */
 function groundInView(camera: PerspectiveCamera): [number, number, number, number] {
@@ -186,7 +189,7 @@ async function boot(): Promise<void> {
 
   const night = studio ? null : new Night(scene);
   const moon: Moon = night ? night.moon : studioLights(scene);
-  const post = night ? new Post(renderer.three, scene, camera) : null; // the studio shows things as they are
+  const post = night ? new Post(renderer.three, scene, camera, { tilt: !off.has('tilt'), bloom: !off.has('bloom') }) : null; // the studio shows things as they are
   const veil = night ? new Veil() : null;
   if (veil) post?.hang(veil, params.has('veil'));
   const mirror = night && (tableView || inCity) ? new Mirror() : null;
@@ -268,7 +271,9 @@ async function boot(): Promise<void> {
     setSwitches({ CITY: 1, ROAD: 0 }); // only its streets have road on them (city.ts)
     life = new Life(renderer.three, city, resolveQuality(qualitySetting));
     dress(life.root);
+    life.root.traverse((object) => (object.castShadow = false)); // they have a shadow map of their own
     scene.add(life.root);
+    renderer.three.shadowMap.autoUpdate = false;
   } else if (catalogue) {
     const testAsset = await assets.model(overview ? OVERVIEW_ROWS[0] : catalogue.family);
     sources[testAsset.name] = testAsset.source;
@@ -339,29 +344,22 @@ async function boot(): Promise<void> {
   if (studio) renderer.onResize(() => studioBackdrop(scene, camera.position.distanceTo(middle)));
 
   // --- Quality ----------------------------------------------------------------------------
-  let level = autoStartLevel();
-  const setQuality = (setting: QualitySetting, at = setting === 'auto' ? autoStartLevel() : setting): void => {
+  let step = 0; // of stepsOf(qualitySetting)
+  const setQuality = (setting: QualitySetting, at = 0): void => {
     qualitySetting = setting;
-    level = at;
+    step = at;
+    const [level, scale] = stepsOf(setting)[step]!;
     const preset = QUALITY_PRESETS[level];
-    renderer.applyPreset(preset);
+    renderer.applyPreset(preset, scale);
     moon.applyPreset(preset);
-    post?.applyPreset(
-      {
-        ...preset,
-        ambientOcclusion: preset.ambientOcclusion && !off.has('shade') && !off.has('contact'),
-        bloom: preset.bloom && !off.has('bloom'),
-        tiltShift: preset.tiltShift && !off.has('tilt'),
-      },
-      params.has('contact'),
-    );
+    post?.setContact(preset.ambientOcclusion && !off.has('shade') && !off.has('contact'), params.has('contact'));
     mirror?.setShare(off.has('reflection') ? 0 : preset.mirror);
-    const [step, looks, beams] = preset.veil;
-    veil?.setLevel(step, looks, off.has('volume') ? 0 : beams);
+    const [texel, looks, beams] = preset.veil;
+    veil?.setLevel(texel, looks, off.has('volume') ? 0 : beams);
     snowfall?.setCount(preset.snowflakes, calm ? 0.5 : 1);
     city?.chunks.setReach(preset.reach);
     life?.applyPreset(preset);
-    events.emit('quality:changed', { setting, level: preset.level });
+    events.emit('quality:changed', { setting, level });
   };
   setQuality(qualitySetting);
 
@@ -389,8 +387,9 @@ async function boot(): Promise<void> {
     setPuffView(tall, camera.fov);
     if (city) {
       city.chunks.update(camera.position);
-      if (rig) city.chunks.clear(camera.position, target, dt);
-      moon.follow(camera, bounds, city.chunks.top(...groundInView(camera)));
+      const sinking = rig !== null && city.chunks.clear(camera.position, target, dt);
+      if (moon.follow(camera, bounds, city.chunks.top(...groundInView(camera))) || sinking) renderer.three.shadowMap.needsUpdate = true;
+      moon.throwMoving(renderer.three, away < SHADOWS_SEEN ? (from) => life!.drawDepth(from) : null);
     } else if (tableView) moon.follow(camera, bounds);
     else moon.cover(bounds);
     if (mirror && table) mirror.render(renderer.three, scene, camera, table.mirrorLevel(camera), dt);
@@ -398,15 +397,16 @@ async function boot(): Promise<void> {
     if (post) post.render(dt);
     else renderer.three.render(scene, camera);
   });
-  // Auto quality (docs/SPEC.md 12): too slow for a while without a break, and it goes down a level.
+  // Auto quality (docs/SPEC.md 12): too slow for a while without a break, and it goes a step down.
   let pace = 0; // seconds a frame, evened out
   let slow = 0; // seconds
   loop.onAfterRender(({ dt }) => {
     pace += 0.05 * (dt - pace);
     slow = pace > 1 / AUTO_QUALITY.fpsFloor ? slow + dt : 0;
-    if (qualitySetting !== 'auto' || level === 'low' || slow < AUTO_QUALITY.windowSeconds) return;
+    const last = stepsOf(qualitySetting).length - 1;
+    if (step === last || slow < AUTO_QUALITY.windowSeconds) return;
     slow = 0;
-    setQuality('auto', QUALITY_LEVELS[QUALITY_LEVELS.indexOf(level) - 1]);
+    setQuality(qualitySetting, Math.min(last, step + (pace > 2 / AUTO_QUALITY.fpsFloor ? 2 : 1)));
   });
   let frames = 0;
   loop.onAfterRender((frame) => {

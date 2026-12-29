@@ -11,7 +11,7 @@
  *   30-32      snowplough        blade, salt spinner, wave of snow    a.w: how much snow  b.z: blade up, in metres
  *   40-46      traffic lights    lamps, on or off                     a.x: one bit for each
  */
-import { DataTexture, FloatType, Matrix4, MeshDepthMaterial, RGBAFormat, type Group, type IUniform, type Material, type Mesh, type Vector3, type WebGLProgramParametersWithUniforms } from 'three';
+import { DataTexture, FloatType, Matrix4, MeshDepthMaterial, RGBAFormat, type Camera, type Group, type IUniform, type Material, type Mesh, type Vector3, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
 import { Stock, type Copy } from './stock';
 
 /** Copies to a row of the table, two texels each. */
@@ -85,9 +85,9 @@ export const MOVE_POINT = /* glsl */ `
 /** Materials of models that move have their table here (surfaces.ts puts it into the shader). */
 export const movesOf = (material: Material): IUniform<DataTexture> | undefined => material.userData.moves as IUniform<DataTexture> | undefined;
 
-/** Shadows move along. */
+/** Shadows move along. Only the depth counts (moon.ts). */
 function depthMaterial(moves: IUniform<DataTexture>): MeshDepthMaterial {
-  const material = new MeshDepthMaterial();
+  const material = new MeshDepthMaterial({ colorWrite: false });
   material.defines = { MOVING: 1 };
   material.customProgramCacheKey = () => 'snowlight-moving-depth-2';
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
@@ -103,6 +103,7 @@ export class Movers {
   private readonly stock: Stock;
   private readonly data: Float32Array;
   private readonly moves: IUniform<DataTexture>;
+  private readonly depth: MeshDepthMaterial;
   private reach = 1;
 
   /** The copies, in the order of their numbers. All of them are hidden at first. */
@@ -113,21 +114,31 @@ export class Movers {
     texture.name = 'Moves';
     this.moves = { value: texture };
     this.stock = new Stock('Moving', copies, true);
-    const depth = depthMaterial(this.moves);
+    this.depth = depthMaterial(this.moves);
     for (const afar of [true, false]) {
-      const layers = this.stock.shelve(afar ? [1, 2] : [0], (material) => {
+      this.stock.shelve(afar ? [1, 2] : [0], (material) => {
         if (material.name === 'M_Cutout') return material; // cards never sit on a part that moves
         const own = material.clone();
         own.userData = { ...material.userData, moves: this.moves, afar };
         return own;
       });
-      for (const mesh of layers.children as Mesh[]) if ((mesh.material as Material).name !== 'M_Cutout') mesh.customDepthMaterial = depth;
     }
     copies.forEach((_, n) => this.hide(n));
   }
 
   get group(): Group {
     return this.stock.group;
+  }
+
+  /** Draw how deep they are, for their shadows. */
+  drawDepth(renderer: WebGLRenderer, camera: Camera): void {
+    const looks = this.group.children.flatMap((shelf) => shelf.children as Mesh[]).map((mesh) => ({ mesh, material: mesh.material as Material }));
+    for (const { mesh, material } of looks) {
+      if (material.name === 'M_Cutout') mesh.visible = false; // hardly anything on them has any
+      else mesh.material = this.depth;
+    }
+    renderer.render(this.group, camera);
+    for (const { mesh, material } of looks) Object.assign(mesh, { visible: true, material });
   }
 
   /** From the quality preset: 1 as usual, less to go over to light versions sooner. */

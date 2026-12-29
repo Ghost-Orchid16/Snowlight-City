@@ -7,7 +7,7 @@
  *
  * At its usual distance the game shows step 1, and step 2 for trees. With the whole city in view a house is only
  * a few hundred triangles. stock.ts draws them all, city.ts says from where on which step does. The mirror in
- * ice and wet road (core/mirror.ts) gets by with step 2.
+ * ice and wet road (core/mirror.ts) gets by with step 3, and without the ground.
  *
  * And a tall house that stands between the camera and the place that it looks at, or right before the lens, sinks
  * into the snow, and comes up again when it is out of the way: some towers are taller than the camera is high.
@@ -64,20 +64,23 @@ export class Chunks {
     for (const stock of [this.things, ...this.ground]) stock.look(eye, this.reach);
   }
 
-  /** Let tall houses sink that stand between a camera and the place on the ground that it looks at. `dt`: seconds. */
-  clear(eye: Vector3, target: Vector3, dt: number): void {
+  /** Let tall houses sink that stand between a camera and the place on the ground that it looks at. `dt`: seconds. It says whether any of them has moved. */
+  clear(eye: Vector3, target: Vector3, dt: number): boolean {
     const far = eye.distanceTo(target);
+    let moved = false;
     sight.set(target, spot.subVectors(eye, target).normalize());
     for (const high of this.high) {
       const { box, index, matrix } = high;
       const inTheWay = box.distanceToPoint(eye) < LENS * far || (far < CLOSE && sight.intersectBox(box, spot) !== null && spot.y < eye.y && !box.containsPoint(target));
       if (high.sunk === Number(inTheWay)) continue;
+      moved = true;
       high.sunk = MathUtils.damp(high.sunk, Number(inTheWay), SINK, dt);
       if (Math.abs(high.sunk - Number(inTheWay)) < 0.002) high.sunk = Number(inTheWay);
       const by = high.sunk * (box.max.y + 1);
       this.things.put(index, down.makeTranslation(0, -by, 0).multiply(matrix));
       this.lower(index, by);
     }
+    return moved;
   }
 
   /** The highest thing in a part of the ground (x and z of two corners), in metres. */
@@ -89,9 +92,10 @@ export class Chunks {
 
   /** Draw everything in a simpler form while `draw` runs (for the mirror). */
   simply(draw: () => void): void {
-    const all = [this.things, ...this.ground];
-    for (const stock of all) stock.least = 1;
+    this.things.least = 2;
+    for (const { group } of this.ground) group.visible = false;
     draw();
-    for (const stock of all) stock.least = 0;
+    this.things.least = 0;
+    for (const { group } of this.ground) group.visible = true;
   }
 }

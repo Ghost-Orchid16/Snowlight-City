@@ -3,7 +3,7 @@
  * lights, and the snow on the roads that they go through. traffic.ts, walkers.ts and skaters.ts work out who
  * is where, and here they are put on the stage (movers.ts). The game loop calls update() once a frame.
  */
-import { Group, MathUtils, Matrix4, type Vector3, type WebGLRenderer } from 'three';
+import { Group, MathUtils, Matrix4, type Camera, type Vector3, type WebGLRenderer } from 'three';
 import { QUALITY_PRESETS, type QualityPreset } from '../config/quality';
 import type { City } from './city';
 import { Clearing } from './clearing';
@@ -49,7 +49,7 @@ export class Life {
   private time = 0;
 
   constructor(
-    renderer: WebGLRenderer,
+    private readonly renderer: WebGLRenderer,
     private readonly city: City,
     preset: QualityPreset,
   ) {
@@ -104,6 +104,11 @@ export class Life {
     this.glow.look(focus.x, focus.z, MathUtils.clamp(2.3 * eye.distanceTo(focus), 110, 1100));
     this.shine(time);
     this.glow.draw();
+  }
+
+  /** Draw how deep they are, for their shadows. */
+  drawDepth(camera: Camera): void {
+    this.movers.drawDepth(this.renderer, camera);
   }
 
   /** Brake lights and the snow before a blade do not jump. */

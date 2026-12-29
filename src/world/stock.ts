@@ -252,7 +252,7 @@ const eyeAt = new Vector3();
 
 export class Stock {
   readonly group = new Group();
-  /** Draw nothing in a finer look than this: for the mirror. */
+  /** Draw nothing in a finer look than this, and nothing that lies flat unless it is 0: for the mirror. */
   least: Look = 0;
   private readonly table: DataTexture;
   private readonly data: Float32Array;
@@ -472,9 +472,10 @@ export class Stock {
       this.views.set(camera, view);
     }
     seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    if (view.version !== this.version || view.least !== this.least || !view.seen.equals(seen)) {
+    const least = shadow ? 0 : this.least; // three draws the shadows during the first picture that needs them, and that may be the mirror's
+    if (view.version !== this.version || view.least !== least || !view.seen.equals(seen)) {
       view.version = this.version;
-      view.least = this.least;
+      view.least = least;
       view.seen.copy(seen);
       this.pick(view, camera, shadow);
     }
@@ -490,8 +491,8 @@ export class Stock {
   }
 
   /** Look for everything that a camera sees, and put it into lists. */
-  private pick({ lists }: View, camera: Camera, shadow: boolean): void {
-    const { balls, order, chosen, slots, tally, cursor, kinds, shelfOf, least } = this;
+  private pick({ lists, least }: View, camera: Camera, shadow: boolean): void {
+    const { balls, order, chosen, slots, tally, cursor, kinds, shelfOf } = this;
     frustum.setFromProjectionMatrix(seen);
     const { planes } = frustum;
     eyeAt.setFromMatrixPosition(camera.matrixWorld);
@@ -507,7 +508,7 @@ export class Stock {
         const [x, y, z, r] = [balls[4 * i]!, balls[4 * i + 1]!, balls[4 * i + 2]!, balls[4 * i + 3]!];
         for (const { normal, constant } of planes) if (normal.x * x + normal.y * y + normal.z * z + constant < -r) continue copies;
         const slot = this.slot(i, least, shadow);
-        if (slot < 0 || (shadow && kinds[this.kindOf[i]!]!.flat)) continue;
+        if (slot < 0 || ((shadow || least > 0) && kinds[this.kindOf[i]!]!.flat)) continue;
         if (tally[slot]! === 0) found.push(slot);
         tally[slot]! += 1;
         chosen[many] = i;

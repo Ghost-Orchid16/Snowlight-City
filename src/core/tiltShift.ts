@@ -7,8 +7,9 @@
  * half the size, from a copy with smaller levels, so few looks are enough and nothing breaks up into dots.
  */
 import { Effect, EffectAttribute } from 'postprocessing';
-import { HalfFloatType, LinearFilter, LinearMipmapLinearFilter, ShaderMaterial, Uniform, Vector2, Vector3, WebGLRenderTarget, type Texture, type WebGLRenderer } from 'three';
+import { LinearFilter, LinearMipmapLinearFilter, ShaderMaterial, Uniform, Vector2, Vector3, WebGLRenderTarget, type Texture, type WebGLRenderer } from 'three';
 import { drawFull } from './fullScreen';
+import { GRAIN, LIGHT } from './layers';
 
 /** The sharp band across the middle: how far it reaches up and down (shares of half the height). */
 const SHARP = 0.4;
@@ -25,11 +26,12 @@ float tiltWidth( float y, vec3 tilt ) {
 const HALVE = /* glsl */ `
 uniform sampler2D picture;
 varying vec2 vUv;
+${GRAIN}
 void main() {
   vec2 texel = 1.0 / vec2( textureSize( picture, 0 ) );
   vec3 sum = vec3( 0.0 );
   for ( int i = 0; i < 4; i ++ ) sum += textureLod( picture, vUv + texel * ( vec2( i & 1, i >> 1 ) - 0.5 ) * 1.5, 0.0 ).rgb;
-  gl_FragColor = vec4( min( 0.25 * sum, vec3( 24.0 ) ), 1.0 );
+  gl_FragColor = vec4( lightGrain( min( 0.25 * sum, vec3( 24.0 ) ) ), 1.0 );
 }`;
 
 const GATHER = /* glsl */ `
@@ -37,6 +39,7 @@ uniform sampler2D small;
 uniform vec3 tilt; // widest disc (share of the height), width over height of the picture, the middle of the sharp band
 varying vec2 vUv;
 ${BLUR}
+${GRAIN}
 void main() {
   float wide = tiltWidth( vUv.y, tilt );
   float pixels = wide * float( textureSize( small, 0 ).y );
@@ -52,7 +55,7 @@ void main() {
     sum += reach * textureLod( small, vUv + off, level ).rgb;
     weight += reach;
   }
-  gl_FragColor = vec4( sum / weight, 1.0 );
+  gl_FragColor = vec4( lightGrain( sum / weight ), 1.0 );
 }`;
 
 const PUT = /* glsl */ `
@@ -66,8 +69,8 @@ void mainImage( const in vec4 inputColor, const in vec2 uv, out vec4 outputColor
 
 export class TiltShift extends Effect {
   private readonly tilt = new Vector3(0, 1, 0.5);
-  private readonly small = new WebGLRenderTarget(1, 1, { type: HalfFloatType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false });
-  private readonly blurred = new WebGLRenderTarget(1, 1, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
+  private readonly small = new WebGLRenderTarget(1, 1, { ...LIGHT, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false });
+  private readonly blurred = new WebGLRenderTarget(1, 1, { ...LIGHT, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
   private readonly halve = new ShaderMaterial({ name: 'TiltHalve', fragmentShader: HALVE, uniforms: { picture: { value: null as Texture | null } } });
   private readonly gather = new ShaderMaterial({ name: 'TiltGather', fragmentShader: GATHER, uniforms: { small: { value: this.small.texture }, tilt: { value: this.tilt } } });
 

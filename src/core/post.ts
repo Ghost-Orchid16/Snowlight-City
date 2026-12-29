@@ -2,18 +2,17 @@
  * From the drawn city to the picture on the screen (docs/SPEC.md 4). In this order:
  *
  * 1. The city, in linear light and without an upper limit, with four samples to a pixel (the cut-out twigs
- *    and railings need them for smooth edges).
+ *    and railings need them for smooth edges). LIGHT says how it is stored: half as large as usual.
  * 2. The fine contact shade on it (occlusion.ts, High only), then mist and the light in it (world/veil.ts),
  *    and then what flies through the air (layers.ts).
  * 3. The lens: a glow round what is brighter than snow can be, and the tilted focus (tiltShift.ts).
  * 4. The look of the photograph (grade.ts).
  */
-import { BlendFunction, BloomEffect, EffectComposer, EffectPass, Pass, RenderPass, type Effect } from 'postprocessing';
-import { HalfFloatType, MathUtils, ShaderMaterial, type PerspectiveCamera, type Scene, type Texture, type WebGLRenderer, type WebGLRenderTarget } from 'three';
-import type { QualityPreset } from '../config/quality';
+import { BlendFunction, BloomEffect, EffectComposer, EffectPass, Pass } from 'postprocessing';
+import { DepthTexture, FloatType, HalfFloatType, MathUtils, ShaderMaterial, WebGLRenderTarget, type PerspectiveCamera, type Scene, type Texture, type WebGLRenderer } from 'three';
 import { drawFull } from './fullScreen';
 import { Grade } from './grade';
-import { AIR_UNIFORMS, LAYER } from './layers';
+import { AIR_UNIFORMS, LAYER, LIGHT } from './layers';
 import { DEPTH_PARS, lensOf, Occlusion, OCCLUSION_PARS } from './occlusion';
 import { TiltShift } from './tiltShift';
 
@@ -77,8 +76,9 @@ void main() {
   gl_FragColor = vec4( colour, 1.0 );
 }`;
 
-/** Everything between the solid city and the lens. */
-class AirPass extends Pass {
+/** The solid city, and everything between it and the lens. */
+class CityPass extends Pass {
+  readonly solid = new WebGLRenderTarget(1, 1, { ...LIGHT, samples: 4, depthTexture: new DepthTexture(1, 1, FloatType) });
   private readonly occlusion = new Occlusion();
   private readonly material = new ShaderMaterial({
     name: 'Air',
@@ -91,8 +91,10 @@ class AirPass extends Pass {
   private veil: AirVeil | null = null;
 
   constructor(private readonly city: Scene, private readonly eye: PerspectiveCamera) {
-    super('AirPass');
-    this.needsDepthTexture = true;
+    super('CityPass');
+    this.solid.texture.name = 'City';
+    AIR_UNIFORMS.depthMap.value = this.solid.depthTexture;
+    this.material.uniforms.picture!.value = this.solid.texture;
   }
 
   /** `alone`: show nothing but the shade (?contact). */
@@ -109,18 +111,18 @@ class AirPass extends Pass {
     this.material.needsUpdate = true;
   }
 
-  override setDepthTexture(depth: Texture | null): void {
-    AIR_UNIFORMS.depthMap.value = depth;
-  }
-
   override setSize(width: number, height: number): void {
     this.tall = height;
+    this.solid.setSize(width, height);
     this.occlusion.setSize(width, height);
     this.veil?.setSize(width, height);
   }
 
-  override render(renderer: WebGLRenderer, from: WebGLRenderTarget, to: WebGLRenderTarget | null): void {
+  override render(renderer: WebGLRenderer, _from: WebGLRenderTarget, to: WebGLRenderTarget | null): void {
     const { eye } = this;
+    renderer.setRenderTarget(this.solid);
+    renderer.clear();
+    renderer.render(this.city, eye);
     lensOf(eye, AIR_UNIFORMS.depthLens.value);
     if (this.contact) this.occlusion.render(renderer, AIR_UNIFORMS.depthMap.value!, eye, this.tall);
     const step = this.veil?.step ?? 0;
@@ -132,7 +134,6 @@ class AirPass extends Pass {
       this.material.defines.VEIL = step;
       this.material.needsUpdate = true;
     }
-    this.material.uniforms.picture!.value = from.texture;
     drawFull(renderer, this.material, to);
     // Now the air itself, straight onto that picture.
     const { autoClear, shadowMap } = renderer;
@@ -149,6 +150,7 @@ class AirPass extends Pass {
   }
 
   override dispose(): void {
+    this.solid.dispose();
     this.occlusion.dispose();
     this.material.dispose();
     super.dispose();
@@ -157,40 +159,31 @@ class AirPass extends Pass {
 
 export class Post {
   private readonly composer: EffectComposer;
-  private readonly air: AirPass;
+  private readonly city: CityPass;
   private readonly tilt = new TiltShift();
   /** Snow under a lamp stays below the threshold: only what gives light itself is brighter. */
   private readonly bloom = new BloomEffect({ blendFunction: BlendFunction.ADD, mipmapBlur: true, luminanceThreshold: 1.25, luminanceSmoothing: 1.4, intensity: 0.62, radius: 0.72, levels: 7 });
-  private readonly grade = new Grade();
-  private look: EffectPass | null = null;
-  private parts = '';
 
-  constructor(private readonly renderer: WebGLRenderer, private readonly scene: Scene, private readonly camera: PerspectiveCamera) {
-    this.composer = new EffectComposer(renderer, { multisampling: 4, frameBufferType: HalfFloatType });
-    this.composer.outputBuffer.samples = 0; // only full-screen pictures go in there
-    this.air = new AirPass(scene, camera);
+  /** `tilt`, `bloom`: with that part of the lens. */
+  constructor(private readonly renderer: WebGLRenderer, private readonly scene: Scene, private readonly camera: PerspectiveCamera, { tilt, bloom }: { tilt: boolean; bloom: boolean }) {
+    this.composer = new EffectComposer(renderer, { depthBuffer: false, frameBufferType: HalfFloatType }); // only full-screen pictures go in there
+    this.city = new CityPass(scene, camera);
     camera.layers.enable(LAYER.water);
-    this.composer.addPass(new RenderPass(scene, camera));
-    this.composer.addPass(this.air);
+    this.composer.addPass(this.city);
+    this.bloom.luminancePass.resolution.scale = 0.5;
+    const look = new EffectPass(camera, ...(tilt ? [this.tilt] : []), ...(bloom ? [this.bloom] : []), new Grade());
+    look.dithering = true;
+    this.composer.addPass(look);
   }
 
-  applyPreset(preset: QualityPreset, showContact = false): void {
-    this.air.setContact(preset.ambientOcclusion || showContact, showContact);
-    const parts = `${preset.tiltShift},${preset.bloom}`;
-    if (parts === this.parts) return;
-    this.parts = parts;
-    if (this.look) this.composer.removePass(this.look);
-    const effects: Effect[] = [this.grade];
-    if (preset.bloom) effects.unshift(this.bloom);
-    if (preset.tiltShift) effects.unshift(this.tilt);
-    this.look = new EffectPass(this.camera, ...effects);
-    this.look.dithering = true;
-    this.composer.addPass(this.look);
+  /** The fine contact shade. `alone`: show nothing but that (?contact). */
+  setContact(on: boolean, alone: boolean): void {
+    this.city.setContact(on || alone, alone);
   }
 
   /** Hang mist, and the light in it, between the city and the lens. `alone`: show nothing but that, four times as bright (?veil). */
   hang(veil: AirVeil, alone = false): void {
-    this.air.setVeil(veil, alone);
+    this.city.setVeil(veil, alone);
   }
 
   /** `focus`: how far away the place is that the camera looks at, in metres. */
@@ -205,7 +198,7 @@ export class Post {
   /** Have the materials of the city ready before it is drawn: side by side, while the page stays awake. `ready`: how many of them are (0 to 1). */
   async compile(ready: (share: number) => void): Promise<void> {
     if (!this.renderer.extensions.has('KHR_parallel_shader_compile')) return; // one after the other is what drawing does anyway
-    this.renderer.setRenderTarget(this.composer.inputBuffer); // they differ for the screen itself
+    this.renderer.setRenderTarget(this.city.solid); // they differ for the screen itself
     const programs = this.renderer.info.programs as unknown as readonly { isReady(): boolean }[];
     const watch = window.setInterval(() => ready(programs.filter((program) => program.isReady()).length / programs.length), 100);
     await this.renderer.compileAsync(this.scene, this.camera);
