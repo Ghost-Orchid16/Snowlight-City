@@ -132,6 +132,7 @@ export class Veil implements AirVeil {
   step = 0;
   private readonly target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false });
   private readonly look = new ShaderMaterial({ name: 'Veil', fragmentShader: VEIL, uniforms, defines: { STEP: 2, LOOKS: 6, BEAMS: 0 } });
+  readonly shaders = [this.look];
   private width = 1;
   private height = 1;
   private beams: Beams | null = null;

@@ -9,8 +9,9 @@
  * 4. The look of the photograph (grade.ts).
  */
 import { BlendFunction, BloomEffect, EffectComposer, EffectPass, Pass } from 'postprocessing';
-import { DepthTexture, FloatType, HalfFloatType, MathUtils, ShaderMaterial, WebGLRenderTarget, type PerspectiveCamera, type Scene, type Texture, type WebGLRenderer } from 'three';
-import { drawFull } from './fullScreen';
+import { DepthTexture, FloatType, HalfFloatType, MathUtils, ShaderMaterial, WebGLRenderTarget, type Object3D, type PerspectiveCamera, type Scene, type Texture, type WebGLRenderer } from 'three';
+import { compile } from './compile';
+import { drawFull, prepareFull } from './fullScreen';
 import { Grade } from './grade';
 import { AIR_UNIFORMS, LAYER, LIGHT } from './layers';
 import { DEPTH_PARS, lensOf, Occlusion, OCCLUSION_PARS } from './occlusion';
@@ -21,6 +22,7 @@ export interface AirVeil {
   readonly texture: Texture;
   /** One of its texels stands for so many pixels each way. 0: there is none. */
   readonly step: number;
+  readonly shaders: readonly ShaderMaterial[];
   setSize(width: number, height: number): void;
   /** Runs when the depth of the city is known (AIR_UNIFORMS). */
   render(renderer: WebGLRenderer, eye: PerspectiveCamera): void;
@@ -111,6 +113,19 @@ class CityPass extends Pass {
     this.material.needsUpdate = true;
   }
 
+  /** How coarse the veil is changes with the quality. */
+  private fit(): void {
+    const step = this.veil?.step ?? 0;
+    if (this.material.defines.VEIL === step) return;
+    this.material.defines.VEIL = step;
+    this.material.needsUpdate = true;
+  }
+
+  get shaders(): ShaderMaterial[] {
+    this.fit();
+    return [...(this.veil?.shaders ?? []), this.material];
+  }
+
   override setSize(width: number, height: number): void {
     this.tall = height;
     this.solid.setSize(width, height);
@@ -125,15 +140,11 @@ class CityPass extends Pass {
     renderer.render(this.city, eye);
     lensOf(eye, AIR_UNIFORMS.depthLens.value);
     if (this.contact) this.occlusion.render(renderer, AIR_UNIFORMS.depthMap.value!, eye, this.tall);
-    const step = this.veil?.step ?? 0;
-    if (step > 0) {
-      this.veil!.render(renderer, eye);
-      this.material.uniforms.veilMap!.value = this.veil!.texture;
+    if (this.veil && this.veil.step > 0) {
+      this.veil.render(renderer, eye);
+      this.material.uniforms.veilMap!.value = this.veil.texture;
     }
-    if (this.material.defines.VEIL !== step) {
-      this.material.defines.VEIL = step;
-      this.material.needsUpdate = true;
-    }
+    this.fit();
     drawFull(renderer, this.material, to);
     // Now the air itself, straight onto that picture.
     const { autoClear, shadowMap } = renderer;
@@ -163,6 +174,7 @@ export class Post {
   private readonly tilt = new TiltShift();
   /** Snow under a lamp stays below the threshold: only what gives light itself is brighter. */
   private readonly bloom = new BloomEffect({ blendFunction: BlendFunction.ADD, mipmapBlur: true, luminanceThreshold: 1.25, luminanceSmoothing: 1.4, intensity: 0.62, radius: 0.72, levels: 7 });
+  private readonly look: EffectPass;
 
   /** `tilt`, `bloom`: with that part of the lens. */
   constructor(private readonly renderer: WebGLRenderer, private readonly scene: Scene, private readonly camera: PerspectiveCamera, { tilt, bloom }: { tilt: boolean; bloom: boolean }) {
@@ -171,9 +183,9 @@ export class Post {
     camera.layers.enable(LAYER.water);
     this.composer.addPass(this.city);
     this.bloom.luminancePass.resolution.scale = 0.5;
-    const look = new EffectPass(camera, ...(tilt ? [this.tilt] : []), ...(bloom ? [this.bloom] : []), new Grade());
-    look.dithering = true;
-    this.composer.addPass(look);
+    this.look = new EffectPass(camera, ...(tilt ? [this.tilt] : []), ...(bloom ? [this.bloom] : []), new Grade());
+    this.look.dithering = true;
+    this.composer.addPass(this.look);
   }
 
   /** The fine contact shade. `alone`: show nothing but that (?contact). */
@@ -195,15 +207,18 @@ export class Post {
     this.composer.setSize(width, height, false);
   }
 
-  /** Have the materials of the city ready before it is drawn: side by side, while the page stays awake. `ready`: how many of them are (0 to 1). */
-  async compile(ready: (share: number) => void): Promise<void> {
-    if (!this.renderer.extensions.has('KHR_parallel_shader_compile')) return; // one after the other is what drawing does anyway
-    this.renderer.setRenderTarget(this.city.solid); // they differ for the screen itself
+  /** Have the shaders of all things under `root` made before they are drawn (compile.ts). They are lit like the city. `ready`: hears how many there are of all (0 to 1). */
+  async compile(root: Object3D, ready?: (share: number) => void): Promise<void> {
     const programs = this.renderer.info.programs as unknown as readonly { isReady(): boolean }[];
-    const watch = window.setInterval(() => ready(programs.filter((program) => program.isReady()).length / programs.length), 100);
-    await this.renderer.compileAsync(this.scene, this.camera);
+    const watch = window.setInterval(() => ready?.(programs.filter((program) => program.isReady()).length / programs.length), 100);
+    await compile(this.renderer, root, this.camera, this.city.solid, this.scene);
     window.clearInterval(watch);
-    this.renderer.setRenderTarget(null);
+  }
+
+  /** And those of the air and the lens. */
+  async prepare(): Promise<void> {
+    const bright = this.bloom.luminancePass.fullscreenMaterial as ShaderMaterial;
+    await Promise.all([prepareFull(this.renderer, [...this.city.shaders, ...this.tilt.shaders, bright]), prepareFull(this.renderer, [this.look.fullscreenMaterial as ShaderMaterial], null)]);
   }
 
   render(dt: number): void {

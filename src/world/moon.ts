@@ -53,6 +53,9 @@ const FILTER = /* glsl */ `
 #ifndef MOON_TAPS
   #define MOON_TAPS 0 // 0: the same blur everywhere
 #endif
+#ifndef CITY
+  #define CITY 0
+#endif
 #if MOON_TAPS > 0
   uniform sampler2D moonDepth;
   uniform vec4 moonSoft;

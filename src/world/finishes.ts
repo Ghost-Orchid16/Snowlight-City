@@ -25,7 +25,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import paletteJson from '../../blender/palette.json';
-import { drawFull } from '../core/fullScreen';
+import { drawFull, prepareFull } from '../core/fullScreen';
 import { noiseSheet, SHEET_PARS } from './noiseSheet';
 
 export interface Recipe {
@@ -286,7 +286,7 @@ export const FINISH_PARS = /* glsl */ `
 `;
 
 /** Draw all the pictures. Once, before anything of the city is drawn. */
-export function drawFinishes(renderer: WebGLRenderer): void {
+export async function drawFinishes(renderer: WebGLRenderer): Promise<void> {
   if (uniforms.finishes.value) return;
   const grounds = Object.keys(GROUND).length;
   const target = new WebGLArrayRenderTarget(SIZE, SIZE, RECIPES.length + grounds, { depthBuffer: false, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: RepeatWrapping, wrapT: RepeatWrapping, anisotropy: 4 });
@@ -295,6 +295,7 @@ export function drawFinishes(renderer: WebGLRenderer): void {
   const [mixes, make, more, tile, units] = [new Vector4(), new Vector4(), new Vector4(), new Vector2(), new Vector2()];
   const finish = new ShaderMaterial({ name: 'Finish', fragmentShader: FINISH, uniforms: { surfSheet, kind: { value: 0 }, mixes: { value: mixes }, make: { value: make }, more: { value: more }, tile: { value: tile }, units: { value: units } } });
   const earth = new ShaderMaterial({ name: 'Ground', fragmentShader: EARTH, uniforms: { surfSheet, kind: { value: 0 }, many: { value: 60 } } });
+  await prepareFull(renderer, [finish, earth]);
   const before = renderer.getRenderTarget();
   RECIPES.forEach(([name, recipe], kind) => {
     const { clouds = 0, grain = 0, fibres = 0, chips = 0, sheet = 1, along = false, tones = 0, depth = 0, bump = 0, unit = [0, 0], joint = 0, bevel = 0 } = recipe;

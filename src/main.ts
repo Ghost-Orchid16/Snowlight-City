@@ -24,6 +24,7 @@
  *                            lights, bloom, tilt, reflection, flow, snowfall, spray, mist, volume
  *   ?shoot&t=20              for scripts/shoot.mjs: draw one moment (in seconds), then stop
  */
+import './core/early';
 import './ui/fonts.css';
 import './ui/base.css';
 import {
@@ -163,11 +164,16 @@ async function boot(): Promise<void> {
   const loop = new Loop(renderer);
   const assets = new Assets();
   registerPlaceholders(assets);
-  // Half the lights are for loading, some for putting the city together, and the rest for its shaders.
-  events.on('assets:progress', ({ loaded, total }) => showLoaded((0.5 * loaded) / total));
+  // Half the lights are for loading, some for putting the city together, and the rest for its shaders. All of it goes on at once.
+  const done = { files: 0, city: 0, shaders: 0 };
+  const show = (news: Partial<typeof done>): void => {
+    Object.assign(done, news);
+    showLoaded(0.5 * done.files + 0.25 * done.city + 0.25 * done.shaders);
+  };
+  events.on('assets:progress', ({ loaded, total }) => show({ files: loaded / total }));
   const reached = (share: number): Promise<void> => {
-    showLoaded(0.5 + 0.25 * share);
-    return new Promise((go) => window.setTimeout(go, 20)); // the page needs a moment to show it
+    show({ city: share });
+    return new Promise((go) => window.setTimeout(go, 20)); // the page needs a moment to show it, and to unpack what has come in
   };
 
   // --- Scene: a quiet snowy night ---------------------------------------------------------
@@ -222,11 +228,36 @@ async function boot(): Promise<void> {
   }
   scene.add(ground);
 
+  // The switches of all shaders, before the first of them is made. The studio shows things by its own light: there the city's stays off.
+  const lit = studio || off.has('lights') ? 0 : MathUtils.clamp(Number(params.get('lit') ?? 1), 0, 1);
+  setSwitches({ SHADE: off.has('shade') ? 0 : params.has('shade') ? 2 : 1, LAMPS: lit > 0 ? 1 : 0, ...(inCity ? { CITY: 1, ROAD: 0 } : {}) }); // only the streets of the city have road on them (city.ts)
+  let city: City | null = null;
+  let life: Life | null = null;
+
+  // --- Quality ----------------------------------------------------------------------------
+  let step = 0; // of stepsOf(qualitySetting)
+  const setQuality = (setting: QualitySetting, at = 0): void => {
+    qualitySetting = setting;
+    step = at;
+    const [level, scale] = stepsOf(setting)[step]!;
+    const preset = QUALITY_PRESETS[level];
+    renderer.applyPreset(preset, scale);
+    moon.applyPreset(preset);
+    post?.setContact(preset.ambientOcclusion && !off.has('shade') && !off.has('contact'), params.has('contact'));
+    mirror?.setShare(off.has('reflection') ? 0 : preset.mirror);
+    const [texel, looks, beams] = preset.veil;
+    veil?.setLevel(texel, looks, off.has('volume') ? 0 : beams);
+    snowfall?.setCount(preset.snowflakes, calm ? 0.5 : 1);
+    city?.chunks.setReach(preset.reach);
+    life?.applyPreset(preset);
+    events.emit('quality:changed', { setting, level });
+  };
+  setQuality(qualitySetting);
+
+  // Everything that can be done already goes on while the models come in.
+  const early = [post?.compile(scene), post?.prepare(), ...(surfaces ? [drawFinishes(renderer.three), drawRooms(renderer.three)] : [])];
+
   // --- Models -----------------------------------------------------------------------------
-  if (surfaces) {
-    drawFinishes(renderer.three);
-    drawRooms(renderer.three);
-  }
   const sources: Record<string, LoadedModel['source']> = {};
   let ready = false;
   try {
@@ -246,8 +277,6 @@ async function boot(): Promise<void> {
   let placed: readonly Placed[] = [];
   /** What moves by itself: everything follows from the time, in seconds. */
   const moves: ((time: number) => void)[] = [];
-  let city: City | null = null;
-  let life: Life | null = null;
   let table: Table | null = null;
   if (tableView) {
     table = await tableView.makeTable(renderer.three, assets, dress, sources, off.has('flow'));
@@ -260,7 +289,8 @@ async function boot(): Promise<void> {
     veil?.setMist(tableView.TABLE, off.has('mist') ? 0 : 1);
     moves.push(table.update);
   } else if (inCity) {
-    city = await makeCity(renderer.three, assets, dress, sources, reached);
+    city = await makeCity(renderer.three, assets, dress, sources, (root) => void post?.compile(root), reached);
+    city.chunks.setReach(renderer.quality.reach);
     scene.add(city.root);
     ground.position.y = PLAIN;
     bounds.copy(city.bounds);
@@ -268,8 +298,7 @@ async function boot(): Promise<void> {
     layGroundShade(renderer.three, placed, SHADE_FIELD);
     veil?.setMist(MIST_FIELD, off.has('mist') ? 0 : 1);
     moves.push(city.update);
-    setSwitches({ CITY: 1, ROAD: 0 }); // only its streets have road on them (city.ts)
-    life = new Life(renderer.three, city, resolveQuality(qualitySetting));
+    life = new Life(renderer.three, city, renderer.quality);
     dress(life.root);
     life.root.traverse((object) => (object.castShadow = false)); // they have a shadow map of their own
     scene.add(life.root);
@@ -330,38 +359,14 @@ async function boot(): Promise<void> {
     layGroundShade(renderer.three, placed, at);
     veil?.setMist([at[0] - 12, at[1] - 12, at[2] + 24, at[3] + 24], off.has('mist') ? 0 : 1);
   }
-  setSwitches({ SHADE: off.has('shade') ? 0 : params.has('shade') ? 2 : 1 });
-  // The studio shows things by its own light: there the city's stays off.
-  const lit = studio || off.has('lights') ? 0 : MathUtils.clamp(Number(params.get('lit') ?? 1), 0, 1);
   const lamps = gatherLamps(placed);
   layLamps(renderer.three, lamps);
   if (!off.has('volume')) veil?.setLamps(lamps);
   if (night && !city && !off.has('spray')) scene.add(makeSpray(findEdges(placed)));
   setLitAmount(lit);
-  setSwitches({ LAMPS: lit > 0 ? 1 : 0 });
   setWindowGlow(lit);
   const middle = bounds.getCenter(new Vector3());
   if (studio) renderer.onResize(() => studioBackdrop(scene, camera.position.distanceTo(middle)));
-
-  // --- Quality ----------------------------------------------------------------------------
-  let step = 0; // of stepsOf(qualitySetting)
-  const setQuality = (setting: QualitySetting, at = 0): void => {
-    qualitySetting = setting;
-    step = at;
-    const [level, scale] = stepsOf(setting)[step]!;
-    const preset = QUALITY_PRESETS[level];
-    renderer.applyPreset(preset, scale);
-    moon.applyPreset(preset);
-    post?.setContact(preset.ambientOcclusion && !off.has('shade') && !off.has('contact'), params.has('contact'));
-    mirror?.setShare(off.has('reflection') ? 0 : preset.mirror);
-    const [texel, looks, beams] = preset.veil;
-    veil?.setLevel(texel, looks, off.has('volume') ? 0 : beams);
-    snowfall?.setCount(preset.snowflakes, calm ? 0.5 : 1);
-    city?.chunks.setReach(preset.reach);
-    life?.applyPreset(preset);
-    events.emit('quality:changed', { setting, level });
-  };
-  setQuality(qualitySetting);
 
   // --- Loop -------------------------------------------------------------------------------
   if (rig) {
@@ -417,9 +422,23 @@ async function boot(): Promise<void> {
     endLoading(!params.has('shoot'));
     if (params.has('shoot')) loop.stop(); // nothing moves yet, so the picture is done (scripts/shoot.mjs)
   });
+  // A picture for a review shows everything. In the game the rest comes in while the player looks round already.
+  const atOnce = params.has('view') || params.has('shoot');
+  if (atOnce) await city?.finish();
   await reached(1);
-  await post?.compile((share) => showLoaded(0.75 + 0.25 * share));
+  await Promise.all([...early, post?.compile(scene, (share) => show({ shaders: share }))]);
   loop.start();
+  if (city && !atOnce) {
+    let since = 0;
+    let share = 4; // milliseconds of work in every picture: a little of the time that one takes
+    const finished = city.finish(async () => {
+      if (performance.now() - since < share) return;
+      await new Promise((go) => window.requestAnimationFrame(go));
+      share = Math.max(4, 0.15 * (performance.now() - since));
+      since = performance.now();
+    });
+    void finished.then(() => (renderer.three.shadowMap.needsUpdate = true));
+  }
 
   // --- Debug hook (screenshots / dev only) and dev panel ------------------------------------
   if (params.has('dev') || params.has('shoot')) {

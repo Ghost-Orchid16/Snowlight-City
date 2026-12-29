@@ -10,6 +10,7 @@
 import { Box3, Group, Matrix4, Quaternion, Vector3, type Material, type Mesh, type Object3D, type PerspectiveCamera, type Vector4Tuple, type WebGLRenderer } from 'three';
 import { CAMERA } from '../config/game';
 import type { Assets, LoadedModel } from '../core/assets';
+import { fileOf, FIRST_FILES, LATER_FILES, modelUrl } from '../core/files';
 import { waterInView } from '../core/mirror';
 import { makeBanks } from './banks';
 import { blockSpots, KERB_CARS, standingPeople } from './blocks';
@@ -17,6 +18,7 @@ import { Chunks } from './chunks';
 import { Floes, type LanePlan } from './floes';
 import { FAR_QUAY_WEST, Land, layCountry, QUAYS, RIM, RIVER, TOWN, WATER_FIELD, woods } from './land';
 import { chance, EDGE, ROAD_LEVEL, START, STREETS_X, streetSpots, type Spot } from './layout';
+import { Movers } from './movers';
 import { PARKED } from './paints';
 import { WATER_LEVEL, type Shore } from './shore';
 import { makeSmoke } from './smoke';
@@ -73,7 +75,7 @@ export const FLOE_LANES: readonly LanePlan[] = [
 const MIRROR_TOP = 130;
 
 /** Metres from the camera: from here on the light version of a model does, then the lightest, and in the end nothing. */
-const REACH: readonly (readonly [RegExp, Kind['reach']])[] = [
+export const REACH: readonly (readonly [RegExp, Kind['reach']])[] = [
   [/^trees\//, [60, 330, Infinity]],
   [/^people\//, [54, 190, 900]],
   [/^vehicles\//, [92, 250, Infinity]],
@@ -142,6 +144,8 @@ export interface City {
   readonly standing: readonly Standing[];
   /** A model by its name (family/model), in all its versions. */
   kind(id: string): Kind;
+  /** Bring in what the first picture can do without. `pause`: called between two small steps, and waited for. */
+  finish(pause?: () => Promise<void>): Promise<void>;
   /** All there is of the world: what shadows fall on. */
   readonly bounds: Box3;
   /** Moves what drifts on the river. `time`: seconds. */
@@ -150,39 +154,82 @@ export interface City {
   mirrorLevel(camera: PerspectiveCamera): number | null;
 }
 
-const FAMILIES = ['rowhouses', 'houses', 'shops', 'stores', 'civic', 'landmarks', 'towers', 'skyline', 'apartments', 'flats', 'lofts', 'bridges', 'street', 'park', 'yard', 'lake', 'trees', 'vehicles', 'people'] as const;
+/** Put the models into memory that are there and not in it yet. The nearer ones hide the others, so they are drawn first. */
+const NEAR = (things: Stock): Generator<void, Group> => things.shelving([0], (material, flat) => cityMade(material, false, flat));
+const AFAR = (things: Stock): Generator<void, Group> => things.shelving([1, 2], (material, flat) => cityMade(material, true, flat));
 
-/** `reached`: called with the share of the work that is done (0 to 1), and waited for. */
-export async function makeCity(renderer: WebGLRenderer, assets: Assets, dress: (root: Object3D) => void, sources: Record<string, LoadedModel['source']>, reached: (share: number) => Promise<void>): Promise<City> {
-  const files = [...FAMILIES.flatMap((family) => [family, `${family}_far`, `${family}_least`]), 'water'];
-  const loaded = await Promise.all(files.map((file) => assets.model(file)));
+/** A few trees in all the materials that the city has: enough to have their shaders made. */
+function rehearsal(trees: readonly Object3D[]): Object3D {
+  const copies = trees.flatMap((tree) => [false, true].map((flat): Copy => ({ kind: { looks: [tree, tree, tree], reach: [1, 2, 3], flat }, matrix: new Matrix4() })));
+  const things = new Stock('Rehearsal', copies);
+  for (const work of [NEAR(things), AFAR(things)]) while (!work.next().done);
+  return new Group().add(things.group, new Movers(copies).group);
+}
+
+/**
+ * The city as it is at the start: near the place where the game begins it is all there, and from further off
+ * in the lightest version. finish() brings the rest.
+ *
+ * `compile`: has shaders made in the background. `reached`: called with the share of the work that is done (0 to 1), and waited for.
+ */
+export async function makeCity(renderer: WebGLRenderer, assets: Assets, dress: (root: Object3D) => void, sources: Record<string, LoadedModel['source']>, compile: (root: Object3D) => void, reached: (share: number) => Promise<void>): Promise<City> {
   const models = new Map<string, Object3D>();
-  for (const { name, root, source } of loaded) {
-    sources[name] = source;
-    for (const model of root.children) models.set(`${name}/${model.name}`, model);
+  const take = async (file: string): Promise<void> => {
+    const { root, source } = await assets.model(file);
+    sources[file] = source;
+    for (const model of root.children) {
+      models.set(`${file}/${model.name}`, model);
+      model.name = model.name.replace(/_(far|least)$/, ''); // all versions of a model go by its own name
+    }
+  };
+  // Shaders, water and land do not have to wait for the models.
+  const [trees, ...others] = FIRST_FILES;
+  await take(trees!);
+  const stage = rehearsal([...models.values()]);
+  const banks = makeBanks();
+  for (const root of [stage, banks.group]) {
+    dress(root);
+    compile(root);
   }
+  const loaded = Promise.all(others.map(take));
+  await reached(0);
+  const land = new Land();
+  const { shore } = land;
+  const rest = new Group();
+  rest.add(makeWater(renderer, shore, WATER_FIELD, 1));
+  dress(rest);
+  compile(rest);
+  await reached(0.2);
+  // The land wears the snow of the models.
+  let snow: Material | null = null;
+  stage.traverse((object) => {
+    if (object.name === 'Rehearsal:M_Snow') snow = (object as Mesh).material as Material;
+  });
+  if (!snow) throw new Error('No model of the city has any snow on it.');
+  const country = layCountry(land, snow);
+  dress(country.group);
+  for (const low of [country, banks]) low.group.traverse((object) => (object.castShadow = false));
+  await reached(0.6);
+  await loaded;
+
   const kinds = new Map<string, Kind>();
+  const looksOf = (id: string): Kind['looks'] => {
+    const [family, name] = id.split('/');
+    return [id, `${family}_far/${name}_far`, `${family}_least/${name}_least`].map((one) => models.get(one) ?? null);
+  };
   const kind = (id: string): Kind => {
     const known = kinds.get(id);
     if (known) return known;
-    const near = models.get(id);
-    if (!near) throw new Error(`The city has no model ${id}.`);
-    const [family, name] = id.split('/');
-    const made: Kind = {
-      looks: [near, models.get(`${family}_far/${name}_far`) ?? null, models.get(`${family}_least/${name}_least`) ?? null],
-      reach: REACH.find(([test]) => test.test(id))![1],
-      flat: /^street\/(avenue|pavement)/.test(id),
-    };
+    const looks = looksOf(id);
+    if (!looks.some((model) => model)) throw new Error(`The city has no model ${id}.`);
+    const made: Kind = { looks, reach: REACH.find(([test]) => test.test(id))![1], flat: /^street\/(avenue|pavement)/.test(id) };
     kinds.set(id, made);
     return made;
   };
-
-  const land = new Land();
-  const { shore } = land;
   const put = (spot: Spot): Standing => {
     const own = kind(spot.model);
     const parked = spot.model.startsWith('vehicles/');
-    return { kind: own, model: own.looks[0]!, matrix: stand(spot, land), paint: (spot.paint ?? 0) + (parked ? PARKED : 0), panes: Math.floor(10 * chance(spot.x, spot.z, 31)) };
+    return { kind: own, model: own.looks[2] ?? own.looks[0]!, matrix: stand(spot, land), paint: (spot.paint ?? 0) + (parked ? PARKED : 0), panes: Math.floor(10 * chance(spot.x, spot.z, 31)) };
   };
   const streets = streetSpots();
   const isSignal = ({ model }: Spot): boolean => model === 'street/traffic_light';
@@ -191,29 +238,21 @@ export async function makeCity(renderer: WebGLRenderer, assets: Assets, dress: (
   const placed = [...streets.filter((spot) => !isSignal(spot)), ...KERB_CARS, ...blockSpots(), ...BRIDGES, ...quays(), ...riverside(shore), ...woods()].map(put);
 
   const things = new Stock('Things', placed);
-  await reached(0.15);
-  dress(things.shelve([1, 2], (material, flat) => cityMade(material, true, flat)));
-  dress(things.shelve([0], (material, flat) => cityMade(material, false, flat)));
-  await reached(0.35);
-  // The land wears the snow of the models.
-  let snow: Material | null = null;
-  things.group.traverse((object) => {
-    if (object.name === 'Things:M_Snow') snow = (object as Mesh).material as Material;
-  });
-  if (!snow) throw new Error('No model of the city has any snow on it.');
-  const [country, banks] = [layCountry(land, snow), makeBanks()];
-  dress(country.group);
-  dress(banks.group);
-  for (const low of [country, banks]) low.group.traverse((object) => (object.castShadow = false));
-  await reached(0.75);
+  const shelve = async (pause?: () => Promise<void>): Promise<void> => {
+    for (const work of [NEAR(things), AFAR(things)]) {
+      let step = work.next();
+      for (; !step.done; step = work.next()) await pause?.();
+      dress(step.value);
+    }
+  };
+  await shelve();
   const smoke = makeSmoke(placed);
   const chunks = new Chunks(things, [country, banks], placed, smoke.lower);
 
   const root = new Group();
   root.name = 'City';
-  const rest = new Group();
   const floes = new Floes(FLOES.map(([name]) => kind(`water/${name}`).looks[0]!), shore, FLOE_LANES, FLOE_FIELD);
-  rest.add(smoke.points, makeWater(renderer, shore, WATER_FIELD, 1), floes.group);
+  rest.add(smoke.points, floes.group);
   dress(rest);
   floes.group.traverse((object) => (object.castShadow = false)); // they drift, and the shadows of the city stay as they are (moon.ts)
   root.add(chunks.group, rest);
@@ -226,6 +265,16 @@ export async function makeCity(renderer: WebGLRenderer, assets: Assets, dress: (
     signals,
     standing,
     kind,
+    finish: async (pause) => {
+      const files = LATER_FILES.map((file) => ({ file, bytes: fileOf(modelUrl(`${file}.glb`)) }));
+      for (const { file, bytes } of files) {
+        await bytes;
+        await take(file);
+        await pause?.();
+      }
+      for (const [id, { looks }] of kinds) looks.splice(0, looks.length, ...looksOf(id));
+      await shelve(pause);
+    },
     bounds: new Box3(new Vector3(RIM[0], -1, RIM[1]), new Vector3(RIM[2], chunks.top(-Infinity, -Infinity, Infinity, Infinity), RIM[3])),
     update: (time) => floes.update(time),
     mirrorLevel: (camera) => (camera.position.y > MIRROR_TOP ? null : waterInView(camera, WATER_LEVEL, (x, z) => shore.at(x, z).out > 0.3) > 0.12 ? WATER_LEVEL : ROAD_LEVEL),

@@ -74,6 +74,8 @@ export class TiltShift extends Effect {
   private readonly halve = new ShaderMaterial({ name: 'TiltHalve', fragmentShader: HALVE, uniforms: { picture: { value: null as Texture | null } } });
   private readonly gather = new ShaderMaterial({ name: 'TiltGather', fragmentShader: GATHER, uniforms: { small: { value: this.small.texture }, tilt: { value: this.tilt } } });
 
+  readonly shaders = [this.halve, this.gather];
+
   constructor() {
     super('TiltShift', PUT, { attributes: EffectAttribute.CONVOLUTION });
     this.uniforms.set('tiltMap', new Uniform(this.blurred.texture));

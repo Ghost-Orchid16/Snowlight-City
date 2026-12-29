@@ -1,5 +1,5 @@
 /**
- * Shader switches that every material of the city shares (relief, shadow filter, night). They follow the
+ * Shader switches that every material of the city shares (shadow filter, night). They follow the
  * quality level, and are `#define`s, so that what is switched off costs nothing.
  */
 import type { Material } from 'three';

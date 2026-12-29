@@ -35,7 +35,7 @@ import {
 } from 'three';
 import layout from '../../blender/masks.json';
 import paletteJson from '../../blender/palette.json';
-import { drawFull } from '../core/fullScreen';
+import { drawFull, prepareFull } from '../core/fullScreen';
 import { maskSheet } from './masks';
 import { noiseSheet, SHEET_PARS } from './noiseSheet';
 import { swatchColor } from './palette';
@@ -590,30 +590,33 @@ uniform vec3 roomGold;
 `;
 
 /** Draw all the pictures. Once, before anything of the city is drawn. */
-export function drawRooms(renderer: WebGLRenderer): void {
+export async function drawRooms(renderer: WebGLRenderer): Promise<void> {
   if (uniforms.rooms.value) return;
   const target = new WebGLArrayRenderTarget(...SIZE, count, { depthBuffer: false, colorSpace: SRGBColorSpace, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, anisotropy: 4 });
   target.texture.name = 'Rooms';
   const shared = { winMask: { value: maskSheet() }, winTable: { value: colourTable() }, surfSheet: { value: noiseSheet() } };
-  const before = renderer.getRenderTarget();
+  /** One for each picture, in their order. */
   const materials: ShaderMaterial[] = [];
-  const draw = (behind: Room, layer: number, lit: boolean, style: number, choice = 0, size: readonly [number, number] = ROOMS[behind].size): void => {
+  const plan = (behind: Room, layer: number, lit: boolean, style: number, choice = 0, size: readonly [number, number] = ROOMS[behind].size): void => {
     const own = { size: { value: new Vector2(...size) }, seed: { value: 7 * layer + 5 }, style: { value: style }, choice: { value: choice }, light: { value: new Color(0, 0, 0) } };
     if (lit) own.light.value.set(LIGHT[behind]).multiplyScalar(behind === 'home' || behind === 'plain' ? 1.5 : 2);
-    const material = new ShaderMaterial({ name: `Room ${behind}`, defines: { ROOM: Object.keys(ROOMS).indexOf(behind), RANGE: RANGE.toFixed(1) }, fragmentShader: DRAWING, uniforms: { ...shared, ...own } });
-    materials.push(material);
-    target.texture.generateMipmaps = layer === count - 1; // of all pictures at once, after the last one
-    drawFull(renderer, material, target, layer);
+    materials[layer] = new ShaderMaterial({ name: `Room ${behind}`, defines: { ROOM: Object.keys(ROOMS).indexOf(behind), RANGE: RANGE.toFixed(1) }, fragmentShader: DRAWING, uniforms: { ...shared, ...own } });
   };
-  draw('stained', 0, true, 0, 0, [2.5, 2.5]);
+  plan('stained', 0, true, 0, 0, [2.5, 2.5]);
   for (const { behind, goods, cloth, first } of GLASS) {
     const { lit, dark } = ROOMS[behind];
     const choice = goods ? PICTURES.findIndex(({ name }) => name === goods) : cloth ? layout.fabrics.indexOf(cloth) : 0;
     if (choice < 0) throw new Error(`palette.json: there is no ${goods ?? cloth} to put behind a window.`);
-    for (let n = 0; n < lit + dark; n += 1) draw(behind, first + n, n < lit, n < lit ? (n + 0.5) / lit : (n - lit + 0.5) / dark, choice);
+    for (let n = 0; n < lit + dark; n += 1) plan(behind, first + n, n < lit, n < lit ? (n + 0.5) / lit : (n - lit + 0.5) / dark, choice);
   }
+  await prepareFull(renderer, materials);
+  const before = renderer.getRenderTarget();
+  materials.forEach((material, layer) => {
+    target.texture.generateMipmaps = layer === count - 1; // of all pictures at once, after the last one
+    drawFull(renderer, material, target, layer);
+    material.dispose();
+  });
   renderer.setRenderTarget(before);
-  for (const material of materials) material.dispose();
   shared.winTable.value.dispose();
   uniforms.rooms.value = target.texture;
 }

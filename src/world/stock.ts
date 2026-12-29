@@ -198,6 +198,8 @@ interface MultiDraw {
 
 const NONE = new Int32Array(0);
 
+type Remake = (material: Material, flat: boolean) => Material;
+
 /** What one camera sees of a shelf: which shapes, and for each of them which copies. */
 interface List {
   readonly texture: DataTexture;
@@ -343,11 +345,21 @@ export class Stock {
   }
 
   /** Put the shapes of some looks into memory, in meshes of their own. `remake` gives the materials that they are drawn with. What lies flat has a palette mesh to itself: only there are roads. */
-  shelve(looks: readonly Look[], remake: (material: Material, flat: boolean) => Material = (material) => material): Group {
+  shelve(looks: readonly Look[], remake?: Remake): Group {
+    const work = this.shelving(looks, remake);
+    for (;;) {
+      const { done, value } = work.next();
+      if (done) return value;
+    }
+  }
+
+  /** The same bit by bit, so that the game can go on in between. Until it is done, nothing changes. */
+  *shelving(looks: readonly Look[], remake: Remake = (material) => material): Generator<void, Group> {
     const { kinds, shelfOf, mirrored, kindOf } = this;
+    const taken: number[] = [];
     const flips = new Set([...kindOf.keys()].filter((i) => mirrored[i]).map((i) => kindOf[i]!));
     const by = new Map<string, { material: Material; flat: boolean; shapes: { shape: BufferGeometry; twice: boolean; slot: number }[] }>();
-    kinds.forEach((kind, k) => {
+    for (const [k, kind] of kinds.entries()) {
       for (const look of looks) {
         const model = kind.looks[look];
         const slot = 6 * k + 2 * look;
@@ -357,19 +369,22 @@ export class Stock {
           const all = by.get(flat ? `${key}:flat` : key) ?? { material: mesh.material as Material, flat, shapes: [] };
           by.set(flat ? `${key}:flat` : key, all);
           all.shapes.push({ shape: tidy(mesh.geometry, key, this.moving), twice: flips.has(k), slot });
+          yield;
         }
-        shelfOf[slot] = shelfOf[slot + 1] = this.shelves.length;
+        taken.push(slot);
       }
-    });
+    }
     const group = new Group();
     this.group.add(group);
     if (!by.size) return group;
     const shelf: Shelf = { meshes: [], first: [], count: [] };
+    for (const slot of taken) shelfOf[slot] = shelfOf[slot + 1] = this.shelves.length;
     this.shelves.push(shelf);
     for (const [key, { material, flat, shapes }] of by) {
       const layer = new Layer(this.table, pack(shapes), remake(material, flat));
       layer.name = `${this.name}:${key}`;
-      layer.renderOrder = flat ? 1 : 0; // most of it is hidden by what stands on it
+      // What is near hides much of what is further off, and both hide most of what lies on the ground.
+      layer.renderOrder = shapes.every(({ slot }) => kinds[Math.floor(slot / 6)]!.flat) ? 2 : looks.includes(0) ? 0 : 1;
       const [first, count] = [new Int32Array(shelfOf.length), new Int32Array(shelfOf.length)];
       let at = 0;
       for (const { shape, twice, slot } of shapes) {

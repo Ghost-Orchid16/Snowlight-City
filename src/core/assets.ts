@@ -5,10 +5,11 @@
  * A model that is not in the manifest yet, or fails to load, falls back to its in-code
  * placeholder, so the game always runs while Blender builds are pending.
  */
-import { FileLoader, LoadingManager, NearestFilter, type Material, type Mesh, type Object3D } from 'three';
+import { LoadingManager, NearestFilter, type Material, type Mesh, type Object3D } from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { events } from './events';
+import { fileOf, modelUrl } from './files';
 
 export interface ManifestEntry {
   file: string;
@@ -32,18 +33,14 @@ export interface LoadedModel {
 
 export type PlaceholderFactory = () => Object3D;
 
-const BASE = import.meta.env.BASE_URL;
-
 export class Assets {
   readonly manager = new LoadingManager();
-  private readonly files: FileLoader;
   private readonly loader: GLTFLoader;
   private manifest: ModelManifest = { version: 1, models: {} };
   private readonly placeholders = new Map<string, PlaceholderFactory>();
   private readonly gltfCache = new Map<string, Promise<GLTF>>();
 
   constructor() {
-    this.files = new FileLoader(this.manager).setResponseType('arraybuffer');
     this.loader = new GLTFLoader(this.manager);
     this.loader.setMeshoptDecoder(MeshoptDecoder);
     this.manager.onProgress = (url, loaded, total) => events.emit('assets:progress', { url, loaded, total });
@@ -51,7 +48,7 @@ export class Assets {
 
   /** Read the model manifest. Call once before loading models. */
   async init(): Promise<void> {
-    const response = await fetch(`${BASE}models/manifest.json`, { cache: 'no-cache' });
+    const response = await fetch(modelUrl('manifest.json'), { cache: 'no-cache' });
     if (!response.ok) throw new Error(`models/manifest.json: HTTP ${response.status}`);
     this.manifest = (await response.json()) as ModelManifest;
   }
@@ -78,7 +75,7 @@ export class Assets {
       return this.placeholder(name);
     }
     try {
-      const gltf = await this.loadGltf(`${BASE}models/${entry.file}`);
+      const gltf = await this.loadGltf(modelUrl(entry.file));
       const root = gltf.scene.clone(true);
       preparePaletteTextures(root);
       return { name, root, source: 'glb', gltf };
@@ -92,7 +89,8 @@ export class Assets {
   private loadGltf(url: string): Promise<GLTF> {
     let pending = this.gltfCache.get(url);
     if (!pending) {
-      pending = this.files.loadAsync(url).then((bytes) => unpack(bytes as ArrayBuffer)).then((glb) => this.loader.parseAsync(glb, `${BASE}models/`));
+      this.manager.itemStart(url);
+      pending = fileOf(url).finally(() => this.manager.itemEnd(url)).then(unpack).then((glb) => this.loader.parseAsync(glb, modelUrl('')));
       this.gltfCache.set(url, pending);
     }
     return pending;
