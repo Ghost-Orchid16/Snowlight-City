@@ -94,6 +94,7 @@ export function makeSmoke(placed: readonly Placed[]): { points: Points; lower: (
   const lower = (house: number, by: number): void => lit.forEach(({ at, from }, n) => {
     if (from !== house) return;
     for (let i = 0; i < PUFFS; i += 1) places.setY(n * PUFFS + i, at.y - 1.4 * by); // out of sight under the snow
+    places.addUpdateRange(3 * PUFFS * n, 3 * PUFFS);
     places.needsUpdate = true;
   });
   return { points: makePuffs('Smoke', geometry, PUFF_UNIFORMS, VERTEX, FRAGMENT), lower };

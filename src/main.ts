@@ -38,6 +38,7 @@ import {
   PlaneGeometry,
   Scene,
   Vector3,
+  type Material,
   type Object3D,
 } from 'three';
 import { CAMERA } from './config/game';
@@ -135,7 +136,8 @@ function groundInView(camera: PerspectiveCamera): [number, number, number, numbe
 
 function enableShadows(root: Object3D): void {
   root.traverse((object) => {
-    if ((object as Mesh).isMesh) {
+    const { isMesh, material } = object as Mesh;
+    if (isMesh && (material as Material).colorWrite !== false) {
       object.castShadow = true;
       object.receiveShadow = true;
     }
@@ -395,8 +397,8 @@ async function boot(): Promise<void> {
     setPuffView(tall, camera.fov);
     if (city) {
       city.chunks.update(camera.position);
-      const sinking = rig !== null && city.chunks.clear(camera.position, target, dt);
-      if (moon.follow(camera, bounds, city.chunks.top(...seen)) || sinking) renderer.three.shadowMap.needsUpdate = true;
+      if (rig) city.chunks.clear(camera.position, target, dt);
+      if (moon.follow(camera, bounds, city.chunks.top(...seen))) renderer.three.shadowMap.needsUpdate = true;
       moon.throwMoving(renderer.three, away < SHADOWS_SEEN ? (from) => life!.drawDepth(from) : null);
     } else if (tableView) moon.follow(camera, bounds);
     else moon.cover(bounds);

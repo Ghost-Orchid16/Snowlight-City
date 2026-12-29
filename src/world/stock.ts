@@ -9,6 +9,8 @@
  *   made anew when it has moved, from the nearest part of the city to the furthest, so that little is painted over.
  * - A model comes in up to three versions, one for each look: as it is, light, and lightest. look() chooses by the
  *   distance. What has not been loaded yet is drawn in the next one that is there (city.ts).
+ * - What the player sees is drawn twice: first only how deep it is, which is cheap, and then its colours, which are
+ *   the dearest part of a picture. So nothing gets its colours that something else hides.
  *
  * three.js has no such call, so the meshes pretend to be a BatchedMesh with nothing to draw, which gives them
  * the right shaders, textures and state, and then draw by themselves. three is pinned to one version.
@@ -22,9 +24,11 @@ import {
   Group,
   Matrix4,
   Mesh,
+  MeshBasicMaterial,
   RedIntegerFormat,
   RGBAFormat,
   ShaderChunk,
+  ShaderLib,
   Sphere,
   UnsignedIntType,
   Vector3,
@@ -34,6 +38,7 @@ import {
   type Object3D,
   type WebGLRenderer,
 } from 'three';
+import { LAYER } from '../core/layers';
 
 /** One model, standing somewhere. */
 export interface Placed {
@@ -81,6 +86,9 @@ export interface Copy {
   const copy = 'float batchingCopy() { return getIndirectIndex( int( getIndirectIndex( gl_DrawID ) ) + gl_InstanceID ); }';
   swap('batching_pars_vertex', '#endif\n#ifdef USE_BATCHING_COLOR', `${copy}\n#endif\n#ifdef USE_BATCHING_COLOR`);
   swap('batching_vertex', 'getIndirectIndex( gl_DrawID )', 'batchingCopy()');
+  // How far it has sunk (sink()). Only the moon does not see that: three.js draws the shadows with this shader.
+  swap('batching_vertex', '#endif', '\t#ifndef FOR_SHADOW\n\t\tbatchingMatrix[ 3 ].y -= batchingOwn.z;\n\t#endif\n#endif');
+  ShaderLib.depth.vertexShader = `#define FOR_SHADOW\n${ShaderLib.depth.vertexShader}`;
 }
 
 // -- shapes -------------------------------------------------------------------------------------
@@ -197,6 +205,8 @@ interface MultiDraw {
 }
 
 const NONE = new Int32Array(0);
+/** Only how deep things are, a hair further back than they are: rounding must not hide them from themselves. */
+const DEPTH = new MeshBasicMaterial({ name: 'M_Depth', colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
 
 type Remake = (material: Material, flat: boolean) => Material;
 
@@ -405,6 +415,15 @@ export class Stock {
       layer.onBeforeShadow = (_renderer, _object, _camera, light) => this.before(shelf, layer, light, true);
       layer.onAfterShadow = (renderer, _object, _camera, light, _geometry, drawn) => this.draw(renderer, shelf, m, light, drawn);
       group.add(layer);
+      // Cards are mostly holes, and what moves or lies flat hides next to nothing.
+      if (key === 'M_Cutout' || this.moving || layer.renderOrder === 2) continue;
+      const depth = new Layer(this.table, layer.geometry, DEPTH);
+      depth.name = `${layer.name}:Depth`;
+      depth.renderOrder = layer.renderOrder - 2; // before all colours
+      depth.layers.set(LAYER.water); // the small picture in the mirror does without
+      depth.onBeforeRender = (_renderer, _scene, camera) => this.before(shelf, depth, camera, false);
+      depth.onAfterRender = layer.onAfterRender;
+      group.add(depth);
     }
     for (const { lists } of this.views.values()) for (const { texture } of lists.values()) texture.dispose();
     this.views.clear(); // their lists were for the shelves of before
@@ -426,6 +445,15 @@ export class Stock {
   put(index: number, matrix: Matrix4): void {
     this.write(index, matrix);
     this.changed.push(index);
+    this.version += 1;
+  }
+
+  /** Let a copy sink into the ground by so many metres, until it is out of sight. Its shadow stays as it is: that would be dear to draw anew (moon.ts). */
+  sink(index: number, by: number, gone: boolean): void {
+    this.data[16 * index + 11] = by;
+    this.changed.push(index);
+    if (gone !== this.looks[index]! >= 0) return;
+    this.looks[index] = gone ? HIDDEN : 0;
     this.version += 1;
   }
 
@@ -519,7 +547,7 @@ export class Stock {
     for (const { cell } of near) {
       copies: for (let n = cell.from; n < cell.to; n += 1) {
         const i = order[n]!;
-        if (this.looks[i] === HIDDEN) continue;
+        if ((shadow ? this.shades : this.looks)[i] === HIDDEN) continue;
         const [x, y, z, r] = [balls[4 * i]!, balls[4 * i + 1]!, balls[4 * i + 2]!, balls[4 * i + 3]!];
         for (const { normal, constant } of planes) if (normal.x * x + normal.y * y + normal.z * z + constant < -r) continue copies;
         const slot = this.slot(i, least, shadow);
