@@ -31,7 +31,8 @@ def quay_straight(spec, palette):
     k = A.k
     L = spec.get("length", 4.0)
     x0, x1 = -L / 2.0, L / 2.0
-    k.put(cube((x0, 0.0, WATER - 0.7), (x1, 0.6, -0.15), 0.0, ("-z", "+z")), "granite")
+    top = -0.15 if shapes.COARSE < 2 else 0.0  # the lightest version leaves out the thin stones along the edge
+    k.put(cube((x0, 0.0, WATER - 0.7), (x1, 0.6, top), 0.0, ("-z", "+z")), "granite")
     k.put(cube((x0 - 0.27, -0.07, WATER - 0.7), (x0 + 0.27, 0.45, -0.15), 0.02, ("-z",)), "granite_kerb")
     stones = int(round(L / 1.33))
     for i in range(stones):

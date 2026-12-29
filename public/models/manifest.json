@@ -395,10 +395,10 @@
     },
     "water_least": {
       "file": "water_least.glb",
-      "bytes": 64280,
+      "bytes": 64284,
       "source": ".cache/draft/export/water_least.glb",
       "sourceBytes": 84764,
-      "sourceSha256": "82362666401570563064f9148b3268748f4888bd7b7dbfb1cfb7c757acdb436b"
+      "sourceSha256": "55c25b5000f00958748bf2c46451c26e20ceee14eaad8b9d38064fdaa368e13a"
     },
     "yard": {
       "file": "yard.glb",
