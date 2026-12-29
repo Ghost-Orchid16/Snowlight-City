@@ -627,6 +627,7 @@ export const ROOM_UNIFORMS: Readonly<Record<string, IUniform>> = uniforms;
 /** Declares the pictures. */
 export const ROOM_PARS = /* glsl */ `
 #define ROOM_STAINED ${GLASS.findIndex(({ behind }) => behind === 'stained')}
+#define ROOM_MEAN ${Math.floor(Math.log2(Math.max(...SIZE)))} // the smallest copy of a picture: a single texel
 #define ROOM_RANGE ${RANGE.toFixed(1)}
 uniform highp sampler2DArray rooms;
 uniform vec4 roomKinds[ ${2 * GLASS.length} ];

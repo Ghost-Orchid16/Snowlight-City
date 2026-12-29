@@ -117,7 +117,8 @@ float surfHeight = 0.0;
     at.x = surfKind == SURF_PLANKS ? 0.4775 * atan( n.x, n.z ) : 0.31; // three times round a tank; elsewhere only the courses
     if ( curvature < 12.0 && surfKind >= SURF_LIMESTONE && surfKind <= SURF_GRANITE ) at.y /= 3.0; // the drums of a column
   }
-  vec4 finish = texture( finishes, vec3( at, surfKind ) );
+  vec4 finish = finishShows < 1.0 ? texelFetch( finishes, ivec3( 0, 0, surfKind ), FINISH_MEAN ) : vec4( 0.5 );
+  if ( finishShows > 0.0 ) finish = mix( finish, texture( finishes, vec3( at, surfKind ) ), finishShows );
 
   // The noise sheet once more, laid on large (9 metres wide) for soft patches, and drawn out down the walls,
   // as rain does. Paving takes them from the city, as its pieces repeat. On trees they are small: snow clings to those.

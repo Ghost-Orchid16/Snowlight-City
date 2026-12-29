@@ -69,7 +69,7 @@ import { PLAIN, ROAM } from './world/land';
 import { Life } from './world/life';
 import { applySurfaces } from './world/surfaces';
 import { swatchColor } from './world/palette';
-import { drawFinishes } from './world/finishes';
+import { drawFinishes, showFinishes } from './world/finishes';
 import { drawRooms } from './world/rooms';
 import { layGroundShade, setWindowGlow } from './world/shade';
 import { Snowfall } from './world/snowfall';
@@ -422,6 +422,7 @@ async function boot(): Promise<void> {
     setPuffView(tall, camera.fov);
     if (city) {
       city.chunks.update(camera.position);
+      showFinishes((2 * Math.tan(MathUtils.degToRad(0.5 * camera.fov)) * camera.position.y) / tall);
       if (rig) city.chunks.clear(camera.position, target, dt);
       if (moon.follow(camera, bounds, city.chunks.top(...seen))) renderer.three.shadowMap.needsUpdate = true;
       moon.throwMoving(renderer.three, away < SHADOWS_SEEN ? (from) => life!.drawDepth(from, away < LEGS_SEEN ? 1 : 2) : null);

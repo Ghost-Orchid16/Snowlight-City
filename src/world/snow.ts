@@ -33,8 +33,9 @@ void snowFind() {
 }
 // Each flashes when a light happens to catch it, and they take turns as the view moves.
 float snowGlints( vec3 halfway ) {
+  if ( finishShows <= 0.0 ) return 0.0; // from high up there is nothing to be seen of them
   if ( ! snowFound ) snowFind();
-  return dot( snowCrystals, smoothstep( 0.9, 1.0, fract( snowTurns + dot( halfway, vec3( 5.0, 9.0, 4.0 ) ) ) ) );
+  return finishShows * dot( snowCrystals, smoothstep( 0.9, 1.0, fract( snowTurns + dot( halfway, vec3( 5.0, 9.0, 4.0 ) ) ) ) );
 }
 `;
 
@@ -61,8 +62,9 @@ bool snowFlat, snowSide; // seen from above, or from the side and then from the 
   vec3 px = dFdx( vSurfPos ), py = dFdy( vSurfPos );
   snowPx = max( length( px ), length( py ) );
   // Where one side takes over from the other, the picture fades.
-  float shows = abs( 2.0 * steep - 1.0 ) * ( snowFlat ? 1.0 : smoothstep( 0.0, 0.25, abs( n.x - n.z ) ) );
-  vec4 look = mix( vec4( 0.28, 0.5, 0.5, 0.5 ), texture( finishes, vec3( snowAt * SNOW.y, SNOW.x ) ), shows );
+  float shows = finishShows * abs( 2.0 * steep - 1.0 ) * ( snowFlat ? 1.0 : smoothstep( 0.0, 0.25, abs( n.x - n.z ) ) );
+  vec4 look = vec4( 0.28, 0.5, 0.5, 0.5 );
+  if ( finishShows > 0.0 ) look = mix( look, texture( finishes, vec3( snowAt * SNOW.y, SNOW.x ) ), shows );
   diffuseColor.rgb = snowPaint( look );
   surfLean = 2.0 * look.ba - 1.0;
   #if BANK > 0 // it has been on the road, and is dark at its foot, until snow has covered that

@@ -15,6 +15,7 @@
 import {
   LinearFilter,
   LinearMipmapLinearFilter,
+  MathUtils,
   RepeatWrapping,
   ShaderMaterial,
   Vector2,
@@ -268,16 +269,26 @@ void main() {
   else gl_FragColor = vec4( plateAt( vUv ) * vec3( 1.5, 0.4, 0.4 ) + vec3( 0.0, 0.5, 0.5 ), 1.0 );
 }`;
 
-const uniforms = { finishes: { value: null } as IUniform<Texture | null> };
+const uniforms = { finishes: { value: null } as IUniform<Texture | null>, finishShows: { value: 1 } };
 
 /** Every material that shows a finish or snow needs these (in onBeforeCompile). */
 export const FINISH_UNIFORMS: Readonly<Record<string, IUniform>> = uniforms;
+
+/**
+ * From high up a brick, a board or a ripple in the snow is smaller than a pixel: there the shaders spare themselves the
+ * dear look into the pictures, and take the mean of each. `pixel`: metres on the ground to a pixel.
+ */
+export function showFinishes(pixel: number): void {
+  uniforms.finishShows.value = 1 - MathUtils.smoothstep(pixel, 0.19, 0.27);
+}
 
 /** Declares the pictures, and for the ground's a way to look at them: groundLook( SNOW, place, dx, dy ), where dx and dy are how far the next pixel is (metres). */
 export const FINISH_PARS = /* glsl */ `
 #ifndef FINISHES
   #define FINISHES
   uniform highp sampler2DArray finishes;
+  uniform float finishShows; // from 1 to 0 as the pictures give way to their means (showFinishes)
+  const int FINISH_MEAN = ${Math.log2(SIZE)}; // the smallest copy of each: a single texel
   ${Object.entries(GROUND)
     .map(([name, metres], n) => `const vec2 ${name.toUpperCase()} = vec2( ${(RECIPES.length + n).toFixed(1)}, ${(1 / metres).toFixed(5)} );`)
     .join('\n  ')}
