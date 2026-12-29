@@ -5,6 +5,7 @@
  * URL options:
  *   ?dev                     dev panel (dev server only, never in the production build)
  *   ?quality=low|medium|high|auto
+ *   ?fps                     how fast it runs, on which quality level, and how long it took to load
  *   ?now=2026-12-24T23:55:00&speed=10   fake clock (see src/core/time.ts)
  *   ?view=city-<place>       the city from a fixed place (src/world/city.ts lists them)
  *   ?view=hero|right|front|game   review views of the hero pipeline asset (no UI overlay)
@@ -50,6 +51,7 @@ import { Mirror } from './core/mirror';
 import { Post } from './core/post';
 import { Renderer, type FrameStats } from './core/renderer';
 import { GameClock } from './core/time';
+import { showFps } from './ui/fps';
 import { showHint } from './ui/hint';
 import { endLoading, showLoaded } from './ui/loading';
 import { OVERVIEW_ROWS, detailBox, fitCamera, labelItems, layoutRow, layoutRows, parseCatalogueView } from './world/catalogue';
@@ -414,6 +416,15 @@ async function boot(): Promise<void> {
     slow = 0;
     setQuality(qualitySetting, Math.min(last, step + (pace > 2 / AUTO_QUALITY.fpsFloor ? 2 : 1)));
   });
+  if (params.has('fps')) {
+    const { domElement } = renderer.three;
+    loop.onAfterRender(
+      showFps(ui, () => {
+        const [level, scale] = stepsOf(qualitySetting)[step]!;
+        return `${level} ${100 * scale} %, ${domElement.width} x ${domElement.height}`;
+      }),
+    );
+  }
   let frames = 0;
   loop.onAfterRender((frame) => {
     frames = frame.frame;

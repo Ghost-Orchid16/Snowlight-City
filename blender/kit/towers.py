@@ -74,7 +74,7 @@ def slots(B, block, side, z0, z1, bays, slot_w, storey, seeds, *, reveal, spandr
             k.put(cube((xc - 0.03, recess - 0.06, z0), (xc + 0.03, recess, z1), 0.0, ("+y", "-z", "+z")), mullion)
             if pier and c < bays - 1:
                 xp = u0 + (u1 - u0) * (c + 1) / bays
-                upright(k, xp - 0.24, xp + 0.24, 0.22, z0 - 0.2, z1 + 0.35, pier, breaks)
+                upright(k, xp - 0.24, xp + 0.24, 0.2, z0 - 0.2, z1 + 0.35, pier, breaks)
         if pier:  # stronger ones at the corners
             for x in (u0, u1):
                 upright(k, max(u0, x - 0.4) - 0.12 * (x == u0), min(u1, x + 0.4) + 0.12 * (x == u1), 0.12, z0 - 0.4, z1 + 0.4, pier, breaks)
@@ -130,12 +130,12 @@ def curtain(B, block, side, z0, z1, storey, panel, seeds, *, spandrel="glass_spa
 
 def _louvres(k, u0, u1, z, storey, frame, seed):
     """A floor full of machines: dark slats from corner to corner between two ledges, and snow on those."""
-    k.put(shapes.quad((u0, -0.12, z + 0.3), (u1, -0.12, z + 0.3), (u1, -0.12, z + storey - 0.1), (u0, -0.12, z + storey - 0.1)), "roof_slate")
+    k.put(shapes.quad((u0, -0.105, z + 0.3), (u1, -0.105, z + 0.3), (u1, -0.105, z + storey - 0.1), (u0, -0.105, z + storey - 0.1)), "roof_slate")
     for i in range(int((storey - 0.7) / 0.32)):
-        k.put(cube((u0, -0.2, z + 0.5 + 0.32 * i), (u1, -0.12, z + 0.56 + 0.32 * i), 0.0, ("+y", "-x", "+x")), frame)
+        k.put(cube((u0, -0.14, z + 0.5 + 0.32 * i), (u1, -0.105, z + 0.56 + 0.32 * i), 0.0, ("+y", "-x", "+x")), frame)
     for low in (z, z + storey - 0.1):
-        k.put(cube((u0 - 0.3, -0.34, low), (u1 + 0.3, 0.0, low + 0.3), 0.0, ("+y",)), frame, keep=True)
-        k.snow(shapes.snow_sill(u0 - 0.28, u1 + 0.28, -0.02, -0.33, low + 0.3, 0.12, droop=0.05, seed=seed, sides=4, step=0.8))
+        k.put(cube((u0 - 0.15, -0.15, low), (u1 + 0.15, 0.0, low + 0.3), 0.0, ("+y",)), frame, keep=True)
+        k.snow(shapes.snow_sill(u0 - 0.14, u1 + 0.14, 0.0, -0.15, low + 0.3, 0.1, droop=0.05, seed=seed, sides=4, step=0.8))
 
 
 def _crown(B, x0, x1, y0, y1, z, *, stone, gold):
