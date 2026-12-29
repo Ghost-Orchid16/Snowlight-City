@@ -281,6 +281,18 @@ So the corner below is built as planned, at full quality, but it stands in the m
 
 **Done on 29 Dec** (what exactly stands in `docs/PROGRESS.md`). Only the user's laptop can tell how fast it really runs. **STOP:** Phase 2 waits for the user's word.
 
+### Asked on 29 Dec 2026, before Phase 2: an even frame rate, and settings
+
+**The user's words,** with the `?fps` line of the laptop ("44 fps, medium 80 %"): "when it is at rest it went to 70 fps at medium but as i play it and move it arround the fps get lower and gets to low from medium quality but it load fast now so check the whole code fisrt understand what is does where is the defect … fix it for fps and quality and my laptop is good enough to get high qualty at 100 fps ig … add a settings panel which i can choose the max fps and quality i want low medium high extreme".
+
+| | Done when |
+|---|---|
+| **The defect** | Found by reading the whole way of a picture through the code, and shown by numbers: moving costs hardly more than standing still |
+| **Speed** | A picture costs clearly less than before at every distance, on Medium and High, and looks the same beside the approved ones |
+| **Settings** | A sign (button at the top right, or Esc) with Quality (Auto, Low, Medium, High, Extreme) and Max FPS, kept for the next visit, that also shows the speed and the graphics card |
+
+**Done on 29 Dec** (what exactly stands in `docs/PROGRESS.md`). The aim is High at 100 pictures a second on the user's laptop: only the laptop can tell. **STOP:** Phase 2 waits for the user's word.
+
 ### Order of work: the core look and architecture come first
 1. The layout data, the road, kerb and pavement geometry, and the camera (pan, zoom, clamp).
 2. **The look:** night lighting, fake lamp pools, the window shader, bloom, tilt-shift, vignette, colour grade, snowfall. Placeholders stand in until the GLBs arrive.

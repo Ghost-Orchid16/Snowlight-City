@@ -41,7 +41,7 @@ npm run shoot -- --draft --views cat-trees-0,cat-trees-1-0-d --query "yaw=45&pit
 
 ### Light versions for far away
 
-`"light"` at the top of `catalogue.json` lists the families that get two simpler models for every entry: `<family>_far` from about 100 m, `<family>_least` from about 300 m (walls, roofs, snow and lit windows only). They are built from the same entry by the same code, only coarser: `shapes.COARSE` is 1 or 2 while they are made, so a kit function can leave out what nobody sees from there. Pieces that are too small are dropped by themselves (`TINY` in `kit/catalogue.py`); `keep=True` holds on to one.
+`"light"` at the top of `catalogue.json` lists the families that get two simpler models for every entry: `<family>_far` from about 100 m, `<family>_least` from about 300 m (walls, roofs, snow and lit windows only). How far exactly depends on the size of the picture and the quality level (`REACH` in `src/world/city.ts`). They are built from the same entry by the same code, only coarser: `shapes.COARSE` is 1 or 2 while they are made, so a kit function can leave out what nobody sees from there. Pieces that are too small are dropped by themselves (`TINY` in `kit/catalogue.py`); `keep=True` holds on to one.
 - **Ask for the same `window_seed()`s in the same order** at every level, or a window changes its light on the way.
 - **A model may have no `_least` geometry at all** if nobody could see it. The browser then draws nothing.
 - Trees have their own `_far` (`far_of` in their entry). `npm run check:blender` holds all of them to a triangle budget.

@@ -21,14 +21,14 @@ A snowy American city at night, seen like a tilt-shift miniature diorama, with 8
 
 | Path | What |
 | --- | --- |
-| `src/config/` | `game.ts`: name, unlock and points tables, timings. `quality.ts`: Low/Medium/High presets |
-| `src/core/` | renderer, loop, input, `camera.ts` (pan, zoom, turn, Home), time (`?now=`, speed), events, assets (GLB loader with placeholder fallback), the start (`files.ts`: which models come first; `early.ts` asks for them before all else; `compile.ts` builds shaders in the background), and the way from the drawn city to the screen: `post.ts` puts together `occlusion.ts`, `tiltShift.ts` and `grade.ts`; `mirror.ts` |
+| `src/config/` | `game.ts`: name, unlock and points tables, timings. `quality.ts`: Low/Medium/High/Extreme presets, and what Auto does |
+| `src/core/` | renderer, loop, input, `camera.ts` (pan, zoom, turn, Home), time (`?now=`, speed), events, `save.ts` (what the browser keeps), `meter.ts` (how fast it runs), assets (GLB loader with placeholder fallback), the start (`files.ts`: which models come first; `early.ts` asks for them before all else; `compile.ts` builds shaders in the background), and the way from the drawn city to the screen: `post.ts` puts together `occlusion.ts`, `tiltShift.ts` and `grade.ts`; `mirror.ts` |
 | `src/world/`, `src/ui/`, `src/games/<id>/` | city, interface, one folder per mini-game (each lazy-loaded). **The map is data:** `layout.ts` (the plan of all streets and blocks as a text drawing, and what stands along the streets), `heart.ts`, `park.ts` and `landmarks.ts` (places made by hand), `districts.ts` and `yards.ts` (all other blocks, by rules: houses, then what is behind them), `lots.ts` and `cells.ts` (how much room things take), `houses.ts` and `blocks.ts` (all of it put together), `land.ts` (ground, river, lake, hills, woods); `city.ts` puts it up. **Drawing it:** `stock.ts` draws all copies of all models in one call per material, `chunks.ts` chooses how light each one may be, `paints.ts` gives them other colours. **Drawn once at the start, then only looked up:** `finishes.ts` (what things are made of, drifts, tracks, ice), `rooms.ts` (what is behind the windows), `lamps.ts` (the light of all lamps, a 3-D picture of the air). **What moves:** `lanes.ts`, `traffic.ts`, `walkers.ts` and `skaters.ts` work out who is where (no drawing in there, so `check:city` can run them), `life.ts` puts them on the stage with `movers.ts` and `roadLight.ts`. **Snow on the streets:** `snowMap.ts`, `clearing.ts`, `banks.ts`. The night's look is in `night.ts`, `moon.ts`, `lamps.ts`, `shade.ts`, `water*.ts`, `shore.ts`, `wind.ts`, `snowfall.ts`, `spray.ts`, `veil.ts` (mist, haze in the streets, light in the air); every file explains itself at its top |
 | `src/dev/devPanel.ts` | the `?dev` panel (dev builds only; `check-dist` fails the build if it leaks) |
 | `blender/` | Blender scripts (`build_all.py`, `lib/`, `assets/`), the pure-Python geometry kit (`kit/`, also run in the cloud by `npm run draft`), `palette.json`, `masks.json` (layout of the cut-out sheet), and the laptop's generated files |
 | `public/models/` | the models that ship: optimised GLBs and `manifest.json`, written by `npm run draft && npm run models`. Commit them only when models have changed, once at the end (30 MB each time; the build packs them to 11) |
-| `scripts/` | Node tooling: `draft`, `shoot`, `models`, `verify-models`, `check:blender`, `check:gaps`, `check:masks`, `check:textures`, `check:water`, `check:city`, `check:camera`, `check-dist`, `fonts` |
-| `tests/pipeline/`, `tests/gaps/`, `tests/camera/` | browser pages used by `verify-models`, `check:gaps` and `check:camera` (not part of the game build) |
+| `scripts/` | Node tooling: `draft`, `shoot`, `models`, `verify-models`, `check:blender`, `check:gaps`, `check:masks`, `check:textures`, `check:water`, `check:city`, `check:camera`, `check:settings`, `check-dist`, `fonts` |
+| `tests/pipeline/`, `tests/gaps/`, `tests/camera/`, `tests/settings/` | browser pages used by `verify-models`, `check:gaps`, `check:camera` and `check:settings` (not part of the game build) |
 
 ## Two machines (the hybrid workflow)
 
@@ -65,8 +65,12 @@ A snowy American city at night, seen like a tilt-shift miniature diorama, with 8
   - Everything repeated is instanced and static geometry is merged: `src/world/stock.ts` does both, one mesh per material for the whole city.
   - One moon shadow that follows the camera, and fake light pools instead of point lights.
   - Pixel ratio capped at 2 (1.5 on phones).
-- **Every quality level shows all twelve look steps** (user, 28 Dec). Low and Medium share all shaders and differ in numbers only; a shader reads at most 14 pictures there.
-- **Auto quality:** if FPS stays below 45 for 5 s, go one step down (`AUTO_STEPS` in `quality.ts`: the picture gets smaller, then the level lower). `?fps` shows the speed, also in the released game.
+- **Every quality level shows all twelve look steps** (user, 28 Dec). Low and Medium share all shaders and differ in numbers only; a shader reads at most 14 pictures there. Extreme (user, 29 Dec) is High with larger numbers.
+- **Auto quality:** if FPS stays below 45 for 5 s, go one step down (`AUTO_STEPS` in `quality.ts`: the picture gets smaller, then the level lower). While the rest of the city still comes in, only half of that counts as too slow. A level that somebody chose in the settings stays.
+- **What a picture costs:** the settings (Esc) and `?fps` show it, also in the released game. Three rules keep it low (29 Dec):
+  - **Nothing is painted twice:** `stock.ts` draws the depth of what stands first, and then colours only what can be seen.
+  - **No detail finer than a pixel:** how far a model is drawn in full follows the size of the picture (`REACH` in `city.ts`, `reach` in `quality.ts`), and from high up patterns are their mean (`showFinishes`).
+  - **The moon's shadows are drawn again only when the view leaves what they cover.** Nothing that moves may change them (`moon.ts`).
 - **Loading:** what stands near the start must be in the first files (`files.ts`; `check:city` checks it).
 
 ## Anti-slop rules (SPEC §2)
@@ -103,12 +107,12 @@ A snowy American city at night, seen like a tilt-shift miniature diorama, with 8
 
 - **Before Phase 1 (user, 22 Dec):** the 12 look steps in `docs/PLAN.md`. All of them are done and approved (user, 25 Dec).
 - **Phase 1:** done and approved (user, 28 Dec), in its second round: the first city of 12 blocks was too small, now it has 120 (see "Not approved on 25 Dec 2026" in `docs/PLAN.md`).
-- **Now:** Phase 1 is in `main` (pull request 2, merged by the user on 28 Dec). Since then, on the branch and in pull request 3 (open): high-rises with all look steps, speed and loading ("Asked on 28 Dec 2026" in `docs/PLAN.md`). **STOP:** Phase 2 waits for the user's word (28 Dec: "then i will tell if to start phase 2").
+- **Now:** in `main` are Phase 1 (pull request 2, merged by the user on 28 Dec) and the high-rises with all look steps, speed and loading (pull request 3, merged on 29 Dec; "Asked on 28 Dec 2026" in `docs/PLAN.md`). Since then, only on the branch: an even frame rate and the settings for quality and max FPS ("Asked on 29 Dec 2026"). **STOP:** Phase 2 waits for the user's word (28 Dec: "then i will tell if to start phase 2").
 
 ## Definition of done (every phase)
 
 1. `npm run typecheck` and `npm run build` pass with zero errors.
-2. `npm run verify-models` passes on every committed GLB. `npm run check:blender`, `npm run check:masks`, `npm run check:textures`, `npm run check:water`, `npm run check:city` and `npm run check:camera` pass, and `npm run check:gaps` finds no see-through holes (`npm run draft` first).
+2. `npm run verify-models` passes on every committed GLB. `npm run check:blender`, `npm run check:masks`, `npm run check:textures`, `npm run check:water`, `npm run check:city`, `npm run check:camera` and `npm run check:settings` pass, and `npm run check:gaps` finds no see-through holes (`npm run draft` first).
 3. `npm run shoot` (and `-- --prod`) produces screenshots at 1366×768 and 1920×1080. **Look at them critically** against SPEC §2.
 4. The console has no errors or warnings. Check draw calls in the busiest view, and FPS on the laptop.
 5. Update `docs/PROGRESS.md`, then commit and push to the development branch.

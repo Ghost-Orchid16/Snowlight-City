@@ -434,12 +434,11 @@ async function boot(): Promise<void> {
     else renderer.three.render(scene, camera);
   });
   // Auto quality (docs/SPEC.md 12): too slow for a while without a break, and it goes a step down.
-  let whole = false; // the city is all there: getting it in takes time too, but only once
+  let whole = false; // the city is all there
   let pace = 0; // seconds a frame, evened out
   let slow = 0; // seconds
   loop.onAfterRender(({ dt }) => {
-    if (!whole) return;
-    const floor = Math.min(AUTO_QUALITY.fpsFloor, maxFps > 0 ? AUTO_QUALITY.ofLimit * maxFps : Infinity);
+    const floor = (whole ? 1 : AUTO_QUALITY.loading) * Math.min(AUTO_QUALITY.fpsFloor, maxFps > 0 ? AUTO_QUALITY.ofLimit * maxFps : Infinity);
     pace += 0.05 * (dt - pace);
     slow = pace > 1 / floor ? slow + dt : 0;
     const last = stepsOf(qualitySetting).length - 1;

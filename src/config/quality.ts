@@ -107,8 +107,9 @@ export const PIXEL_RATIO_CEILING = { desktop: 2, phone: 1.5 } as const;
 /**
  * Auto quality: if FPS stays below `fpsFloor` for `windowSeconds`, go one step down (two, if it is less than half of that).
  * Who has set a lower limit gets no more than that: then the floor is `ofLimit` of it.
+ * While the rest of the city comes in, which takes time too, only a computer below `loading` of the floor is too slow.
  */
-export const AUTO_QUALITY = { fpsFloor: 45, ofLimit: 0.75, windowSeconds: 5 } as const;
+export const AUTO_QUALITY = { fpsFloor: 45, ofLimit: 0.75, loading: 0.5, windowSeconds: 5 } as const;
 
 /** A level, and how large its picture is drawn (each way, against the usual size). */
 export type AutoStep = readonly [level: QualityLevel, scale: number];
