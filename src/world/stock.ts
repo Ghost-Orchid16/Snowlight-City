@@ -399,8 +399,9 @@ export class Stock {
     for (const [key, { material, flat, shapes }] of by) {
       const layer = new Layer(this.table, pack(shapes), remake(material, flat));
       layer.name = `${this.name}:${key}`;
-      // What is near hides much of what is further off, and both hide most of what lies on the ground.
-      layer.renderOrder = shapes.every(({ slot }) => kinds[Math.floor(slot / 6)]!.flat) ? 2 : looks.includes(0) ? 0 : 1;
+      // What comes first hides what lies under it: what moves, land and banks, the streets, what is near, what is further off.
+      const ground = shapes.every(({ slot }) => kinds[Math.floor(slot / 6)]!.flat);
+      layer.renderOrder = this.moving ? 0 : flat ? 2 : ground ? 1 : looks.includes(0) ? 3 : 4;
       const [first, count] = [new Int32Array(shelfOf.length), new Int32Array(shelfOf.length)];
       let at = 0;
       for (const { shape, twice, slot } of shapes) {
@@ -422,10 +423,10 @@ export class Stock {
       layer.onAfterShadow = (renderer, _object, _camera, light, _geometry, drawn) => this.draw(renderer, shelf, m, light, drawn);
       group.add(layer);
       // Cards are mostly holes, and what moves or lies flat hides next to nothing.
-      if (key === 'M_Cutout' || this.moving || layer.renderOrder === 2) continue;
+      if (key === 'M_Cutout' || this.moving || ground) continue;
       const depth = new Layer(this.table, layer.geometry, DEPTH);
       depth.name = `${layer.name}:Depth`;
-      depth.renderOrder = layer.renderOrder - 2; // before all colours
+      depth.renderOrder = layer.renderOrder - 5; // before all colours
       depth.layers.set(LAYER.water); // the small picture in the mirror does without
       depth.onBeforeRender = (_renderer, _scene, camera) => this.before(shelf, depth, camera, false);
       depth.onAfterRender = layer.onAfterRender;

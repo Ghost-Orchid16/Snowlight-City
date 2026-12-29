@@ -230,6 +230,7 @@ async function boot(): Promise<void> {
   // Models stand right on the ground: keep it behind them in depth, also at a flat angle.
   Object.assign(ground.material, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
   ground.receiveShadow = true;
+  ground.renderOrder = 5; // it lies under the whole city: painted first, nearly all of it would be covered again
   if (!studio && surfaces) {
     ground.material.name = 'M_Snow';
     applySurfaces(ground);

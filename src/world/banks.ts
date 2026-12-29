@@ -9,7 +9,7 @@ import { Stock, type Kind } from './stock';
 
 /** Metres from the middle of the road, closest together where the bank rises from it, and steps along it: near by, and from further off. */
 const SHAPES = [
-  { across: [3, 3.25, 3.5, 3.7, 3.9, 4.1, 4.4, 4.9, 5.9], along: 140 },
+  { across: [3, 3.4, 3.75, 4.1, 4.7, 5.9], along: 100 },
   { across: [3, 3.5, 4, 4.6, 5.9], along: 56 },
   { across: [3, 4, 5.9], along: 14 },
 ] as const;

@@ -4,7 +4,8 @@
  *
  * It is a real lens blur and not a soft copy laid over the sharp picture: every place spreads into a disc,
  * so that lamps and bulbs turn into the round spots that they are in a photograph. The disc is gathered at
- * half the size, from a copy with smaller levels, so few looks are enough and nothing breaks up into dots.
+ * half the size, from a copy with smaller levels, so few looks are enough and nothing breaks up into dots:
+ * the smaller the disc, the fewer.
  */
 import { Effect, EffectAttribute } from 'postprocessing';
 import { LinearFilter, LinearMipmapLinearFilter, ShaderMaterial, Uniform, Vector2, Vector3, WebGLRenderTarget, type Texture, type WebGLRenderer } from 'three';
@@ -13,7 +14,9 @@ import { GRAIN, LIGHT } from './layers';
 
 /** The sharp band across the middle: how far it reaches up and down (shares of half the height). */
 const SHARP = 0.4;
-const TAPS = 26;
+const TAPS = 26; // for the widest discs
+/** Radians from one look to the next: so they lie evenly spread over the disc. */
+const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 
 const BLUR = /* glsl */ `
 // How wide the disc is at a height of the picture (0 to 1): a share of the picture's height.
@@ -44,12 +47,15 @@ void main() {
   float wide = tiltWidth( vUv.y, tilt );
   float pixels = wide * float( textureSize( small, 0 ).y );
   if ( pixels < 0.35 ) { gl_FragColor = textureLod( small, vUv, 0.0 ); return; }
-  float level = max( log2( pixels * ${(2 / Math.sqrt(TAPS)).toFixed(3)} ), 0.0 );
+  int taps = int( clamp( 5.0 + 3.0 * pixels * pixels, 6.0, ${TAPS.toFixed(1)} ) );
+  float share = 1.0 / float( taps ), level = max( log2( 2.0 * pixels * sqrt( share ) ), 0.0 );
   vec3 sum = textureLod( small, vUv, level ).rgb;
   float weight = 1.0;
-  for ( int i = 1; i <= ${TAPS}; i ++ ) {
-    float r = sqrt( float( i ) / ${TAPS.toFixed(1)} ), a = float( i ) * 2.39996323;
-    vec2 off = wide * r * vec2( cos( a ) / tilt.y, sin( a ) );
+  vec2 way = vec2( 1.0, 0.0 );
+  for ( int i = 1; i <= taps; i ++ ) {
+    way = mat2( ${Math.cos(GOLDEN).toFixed(6)}, ${Math.sin(GOLDEN).toFixed(6)}, ${(-Math.sin(GOLDEN)).toFixed(6)}, ${Math.cos(GOLDEN).toFixed(6)} ) * way;
+    float r = sqrt( float( i ) * share );
+    vec2 off = wide * r * way / vec2( tilt.y, 1.0 );
     // Sharp things do not spill into the blur beside them.
     float reach = clamp( 1.0 + ( tiltWidth( vUv.y + off.y, tilt ) - wide * r ) * float( textureSize( small, 0 ).y ), 0.0, 1.0 );
     sum += reach * textureLod( small, vUv + off, level ).rgb;
