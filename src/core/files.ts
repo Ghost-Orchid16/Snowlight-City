@@ -5,15 +5,15 @@ const BASE = import.meta.env.BASE_URL;
 export const START_FAMILIES = ['trees', 'street', 'vehicles', 'people', 'yard', 'park', 'rowhouses', 'houses', 'shops', 'civic'] as const;
 export const OTHER_FAMILIES = ['stores', 'landmarks', 'towers', 'skyline', 'apartments', 'flats', 'lofts', 'bridges', 'lake'] as const;
 
-/** Enough to begin with: what is near as it is, and the lightest version of everything. What moves needs all its versions (movers.ts). */
+/** Enough to begin with: the lightest version of everything, and the light one of what is near. What moves needs all its versions (movers.ts, floes.ts). */
 export const FIRST_FILES: readonly string[] = [
   ...[...START_FAMILIES, ...OTHER_FAMILIES].map((family) => `${family}_least`),
-  ...START_FAMILIES,
-  'water',
-  ...['street', 'vehicles', 'people'].map((family) => `${family}_far`),
+  ...START_FAMILIES.map((family) => `${family}_far`),
+  ...['street', 'vehicles', 'people'],
+  ...['water', 'water_far', 'water_least'],
 ];
-/** And the rest, which can come while the game is on. */
-export const LATER_FILES: readonly string[] = [...OTHER_FAMILIES, ...[...START_FAMILIES, ...OTHER_FAMILIES].map((family) => `${family}_far`).filter((name) => !FIRST_FILES.includes(name))];
+/** And the rest, which can come while the game is on: first what one sees when zooming in right away. */
+export const LATER_FILES: readonly string[] = [...START_FAMILIES.filter((name) => !FIRST_FILES.includes(name)), ...OTHER_FAMILIES.map((family) => `${family}_far`), ...OTHER_FAMILIES];
 
 const asked = new Map<string, Promise<ArrayBuffer>>();
 

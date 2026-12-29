@@ -14,7 +14,7 @@ import { PloughSpray } from './ploughSpray';
 import { RoadLight, Spot } from './roadLight';
 import { skate, SKATERS } from './skaters';
 import { SnowMap } from './snowMap';
-import type { Copy } from './stock';
+import type { Copy, Look } from './stock';
 import { signalAt, Traffic, type Car } from './traffic';
 import { Walkers } from './walkers';
 
@@ -88,9 +88,13 @@ export class Life {
     this.walkers.setCount(preset.maxPeople - this.city.standing.length - SKATERS.length);
     for (let n = this.traffic.cars.length; n < this.first.people; n += 1) this.movers.hide(n);
     for (let n = this.first.people + this.walkers.people.length; n < this.first.skaters; n += 1) this.movers.hide(n);
-    this.movers.setReach(preset.reach);
     this.snow.setSize(preset.snowMaskSize);
     this.glow.setSize(glowSize(preset));
+  }
+
+  /** How far everybody is drawn in full detail, and in the light version (Renderer). */
+  setReach(reach: QualityPreset['reach']): void {
+    this.movers.setReach(reach);
   }
 
   /** `time`: seconds since the start. `eye`: where the camera is, `focus`: what it looks at, `view`: the ground that it sees (x and z of two corners). */
@@ -112,9 +116,14 @@ export class Life {
     this.glow.draw();
   }
 
-  /** Draw how deep they are, for their shadows. */
-  drawDepth(camera: Camera): void {
-    this.movers.drawDepth(this.renderer, camera);
+  /** Draw how deep they are, for their shadows. `least`: see simply(). */
+  drawDepth(camera: Camera, least: Look): void {
+    this.movers.simply(least, () => this.movers.drawDepth(this.renderer, camera));
+  }
+
+  /** Draw everybody in no finer look than this while `draw` runs. */
+  simply(least: Look, draw: () => void): void {
+    this.movers.simply(least, draw);
   }
 
   /** Brake lights and the snow before a blade do not jump. */
@@ -196,7 +205,7 @@ export class Life {
 
 const spot = new Matrix4();
 /** Texels each way in the picture of the light on the ground. */
-const glowSize = ({ level }: QualityPreset): number => ({ low: 512, medium: 1024, high: 2048 })[level];
+const glowSize = ({ level }: QualityPreset): number => ({ low: 512, medium: 1024, high: 2048, extreme: 2048 })[level];
 function place(x: number, y: number, z: number, turn: number): void {
   spot.makeRotationY(turn).setPosition(x, y, z);
 }

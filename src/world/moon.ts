@@ -21,6 +21,8 @@ const SHARPEST = 0.022;
 const SOFTEST = 0.4;
 /** The shadow box grows and shrinks in steps of this much, so that a slow zoom does not make edges swim. */
 const STEP = 1.1;
+/** Pixels across the map of what moves, at most: it is emptied and drawn for every picture, and its edges are soft. */
+const MOVING_SIZE = 2048;
 /** How much larger than the view it is made, and from how much on it is too large. */
 const ROOM = 1.25;
 const LOOSE = 1.9;
@@ -95,25 +97,33 @@ float getShadow( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadowInte
 
   float lit = 0.0;
   #if MOON_TAPS > 0
+    // All looks lie on a spiral, each a golden angle further round than the last. It begins anywhere.
+    const mat2 TURN = mat2( - 0.7373689, 0.6754903, - 0.6754903, - 0.7373689 );
     float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;
-    // How far above this place is what stands in the light?
+    vec2 way = vec2( cos( phi ), sin( phi ) );
+    // How far above this place is what stands in the light? Looked for as far round as a shadow can blur.
     float found = 0.0, above = 0.0, spare = 0.03 / moonSoft.x + 1.5 * ( abs( slope.x ) + abs( slope.y ) ) / shadowMapSize.x;
     for ( int i = 0; i < 9; i ++ ) {
-      vec2 off = vogelDiskSample( i, 9, phi ) * sqrt( float( i ) / 8.0 ) * moonSoft.w * 0.8; // the first one right here, or a thin post would slip through
+      vec2 off = way * sqrt( ( float( i ) + 0.5 ) * float( i ) / 72.0 ) * moonSoft.w; // the first one right here, or a thin post would slip through
       float gap = at.z + dot( off, slope ) - spare - moonMeets( moonDepth, ivec2( clamp( ( at.xy + off ) * shadowMapSize, vec2( 0.0 ), shadowMapSize - 1.0 ) ) );
       if ( gap > 0.0 ) { found += 1.0; above += gap; }
+      way = TURN * way;
     }
-    float blur = clamp( above / max( found, 1.0 ) * moonSoft.x * moonSoft.y, moonSoft.z, moonSoft.w );
-    for ( int i = 0; i < MOON_TAPS; i ++ ) {
-      vec2 off = vogelDiskSample( i, MOON_TAPS, phi ) * blur;
-      lit += textureLod( shadowMap, vec3( at.xy + off, at.z + dot( off, slope ) ), 0.0 );
+    if ( found == 0.0 ) lit = textureLod( shadowMap, at, 0.0 ); // nothing above it, but perhaps something right upon it
+    else if ( found < 9.0 ) { // near an edge: otherwise all of it is dark
+      float blur = clamp( above / found * moonSoft.x * moonSoft.y, moonSoft.z, moonSoft.w );
+      for ( int i = 0; i < MOON_TAPS; i ++ ) {
+        vec2 off = way * sqrt( ( float( i ) + 0.5 ) / float( MOON_TAPS ) ) * blur;
+        lit += textureLod( shadowMap, vec3( at.xy + off, at.z + dot( off, slope ) ), 0.0 );
+        way = TURN * way;
+      }
+      lit /= float( MOON_TAPS );
     }
-    lit /= float( MOON_TAPS );
   #else
     lit = moonTent( shadowMap, at, slope, shadowMapSize );
   #endif
   #if CITY > 0
-    if ( moonMoves ) lit = min( lit, moonTent( moonMoving, at, slope, shadowMapSize ) );
+    if ( moonMoves && lit > 0.0 ) lit = min( lit, moonTent( moonMoving, at, slope, vec2( textureSize( moonMoving, 0 ) ) ) );
   #endif
   return mix( 1.0, lit, shadowIntensity * rim );
 }
@@ -196,7 +206,8 @@ export class Moon {
     uniforms.moonMoves.value = draw !== null;
     uniforms.moonMoving.value = draw && moving.depthTexture;
     if (!draw) return;
-    moving.setSize(shadow.mapSize.x, shadow.mapSize.y);
+    const size = Math.min(MOVING_SIZE, shadow.mapSize.x);
+    moving.setSize(size, size);
     const before = renderer.getRenderTarget();
     renderer.setRenderTarget(moving);
     draw(shadow.camera);

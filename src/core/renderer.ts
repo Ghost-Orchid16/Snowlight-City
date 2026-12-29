@@ -52,6 +52,13 @@ export class Renderer {
     return this.preset;
   }
 
+  /** How far things are drawn in full detail, and in the light version, on a picture of this size (src/world/chunks.ts). */
+  get reach(): QualityPreset['reach'] {
+    const [full, light] = this.preset.reach;
+    const tall = this.canvas.height / 1000;
+    return [full * tall, light * tall];
+  }
+
   /** `scale`: draw the picture smaller than the preset says (1: as it says). */
   applyPreset(preset: QualityPreset, scale = 1): void {
     this.preset = preset;

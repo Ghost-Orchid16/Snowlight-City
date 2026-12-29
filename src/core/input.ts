@@ -217,5 +217,6 @@ export class Input {
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   const tag = target.tagName;
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+  if (tag === 'INPUT') return (target as HTMLInputElement).type !== 'radio'; // nobody types into one of those
+  return tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
 }

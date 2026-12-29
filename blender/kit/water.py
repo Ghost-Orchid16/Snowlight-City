@@ -147,5 +147,5 @@ def reeds(spec, palette):
             tip = (top[0] + 0.2 * math.cos(way), top[1] + 0.2 * math.sin(way), top[2] - 0.12 - 0.1 * r[0])
             k.put(shapes.tube([top, tip], 0.008, segments=3, radii=[0.008, 0.002]), STRAW)
     k.snow(shapes.ellipsoid((0.0, 0.0, -0.05), (1.25 * spread, 0.95 * spread, 0.13), 12, 6,
-                            bump=lambda i, j: 0.88 + 0.24 * parts.rand(A.seed + 3, 12 * j + i)))
+                            bump=None if shapes.COARSE else lambda i, j: 0.88 + 0.24 * parts.rand(A.seed + 3, 12 * j + i)))
     return A.finish()

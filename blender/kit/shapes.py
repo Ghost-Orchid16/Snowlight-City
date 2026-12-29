@@ -55,10 +55,12 @@ def _slim(size, axis):
     return min(b, k) < slim and area < 0.5 * most or min(b, k) < 2.0 * slim and area < 0.15 * most
 
 
-def fewer(count, least=5):
-    """How many sides a round thing gets."""
+def fewer(count, least=5, radius=0.0):
+    """How many sides a round thing gets. radius: metres, for the light version to stay round to within 6 cm."""
     if COARSE == 2:
         return min(count, max(min(least, 4), int(round(0.3 * count))))
+    if radius > 0.07:
+        least = max(least, int(math.ceil(math.pi / math.acos(1.0 - 0.06 / radius))))
     return count if not COARSE or count <= least else max(least, int(round(0.5 * count)))
 
 
@@ -553,14 +555,14 @@ def ring(center, rx, ry, segments, z=0.0, phase=0.0, radius_fn=None):
 
 def lathe(profile, segments=12, center=(0.0, 0.0, 0.0), scale_xy=(1.0, 1.0), phase=0.0, caps=(None, None), sharp=(), smooth=True):
     """Revolve [(r, z)] around the vertical axis through `center`. r = 0 at an end makes a pole."""
-    segments = fewer(segments)
+    segments = fewer(segments, radius=max(r for r, _ in profile) * max(scale_xy))
     rings = [ring(center, r * scale_xy[0], r * scale_xy[1], segments, z, phase) for r, z in profile]
     return loft(rings, closed=True, caps=caps, sharp_rings=sharp, smooth=smooth)
 
 
 def ellipsoid(center, radii, segments=12, rings_count=8, bump=None):
     """An ellipsoid; bump(i, j) -> radius factor adds lumps (pompoms, snow)."""
-    segments, rings_count = fewer(segments), fewer(rings_count, 3)
+    segments, rings_count = fewer(segments, radius=max(radii[:2])), fewer(rings_count, 3)
     rings = []
     for j in range(rings_count + 1):
         phi = math.pi * j / rings_count
@@ -619,7 +621,7 @@ def torus(center, major, minor, segments=16, sides=8, scale=(1.0, 1.0, 1.0), bum
     """A ring in the XY plane (rotate the piece for other planes). bump(i, j) -> factor on minor."""
     if COARSE == 2 and 2.0 * minor < mesh.SMALLEST[1]:
         return Piece()
-    segments, sides = fewer(segments, 6), fewer(sides, 3)
+    segments, sides = fewer(segments, 6, major), fewer(sides, 3)
     rings = []
     for i in range(segments):
         a = 2.0 * math.pi * i / segments
@@ -777,16 +779,31 @@ def _bulge(i, j, deep):
     return (b, c, d), (b, d, a)
 
 
-def snow_field(x0, x1, y0, y1, z, thickness, cell=0.35, seed=3, noise=0.22, edges=None, drift=0.35, edge_width=None, shape=None, scale=0.9, skip=None):
+def _moved(lines, to):
+    """The lines of a grid, with the nearest one moved to each of these places. A place without one near it gets its own."""
+    lines, step = list(lines), lines[1] - lines[0]
+    free = lines[1:-1]
+    for place in to:
+        near = min(free, key=lambda line: abs(line - place), default=math.inf)
+        if abs(near - place) < step:
+            free.remove(near)
+            lines.remove(near)
+        lines.append(place)
+    return sorted(lines)
+
+
+def snow_field(x0, x1, y0, y1, z, thickness, cell=0.35, seed=3, noise=0.22, edges=None, drift=0.35, edge_width=None, shape=None, scale=0.9, skip=None, at=((), ())):
     """A snow blanket over a rectangle, as a heightfield with rounded or drifted edges.
 
     edges: per side ("-x", "+x", "-y", "+y") one of "soft" (rounds down to nothing), "wall" (piles up
     a little against a wall) or "open" (stays full thickness to the edge). Default: all soft.
     shape(x, y) -> factor shapes the blanket further (tyre ruts, shovelled paths). scale: size of the
     large drifts in metres. skip(x, y) -> True leaves out the cell centred there (under a building).
+    at: the edges of such holes, along x and y. The light version has corners there, or its large cells
+    would leave out too much.
     """
     if COARSE == 2:
-        high = z + 0.7 * thickness
+        high = z + 0.3 * thickness  # below the snow of the finer versions, or its shadow would fall on them
         return quad((x0, y0, high), (x1, y0, high), (x1, y1, high), (x0, y1, high))
     if COARSE:
         cell = 2.6 * cell
@@ -796,6 +813,9 @@ def snow_field(x0, x1, y0, y1, z, thickness, cell=0.35, seed=3, noise=0.22, edge
     ny = max(2, int(math.ceil((y1 - y0) / cell)))
     xs = [x0 + (x1 - x0) * i / nx for i in range(nx + 1)]
     ys = [y0 + (y1 - y0) * j / ny for j in range(ny + 1)]
+    if COARSE:
+        xs, ys = _moved(xs, at[0]), _moved(ys, at[1])
+        nx, ny = len(xs) - 1, len(ys) - 1
 
     def height(x, y):
         factor = 1.0
@@ -850,7 +870,7 @@ def snow_saddle(x0, x1, yc, z, length, pitch, thickness, cell=0.55, seed=3, nois
     crest: how far down each slope the rounding reaches."""
     a = math.radians(pitch)
     if COARSE == 2:
-        high, wide, low = z + 0.7 * thickness, length * math.cos(a), length * math.sin(a)
+        high, wide, low = z + 0.3 * thickness, length * math.cos(a), length * math.sin(a)
         piece = quad((x0, yc - wide, high - low), (x1, yc - wide, high - low), (x1, yc, high), (x0, yc, high))
         piece.extend(quad((x0, yc, high), (x1, yc, high), (x1, yc + wide, high - low), (x0, yc + wide, high - low)))
         return piece

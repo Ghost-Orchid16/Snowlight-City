@@ -292,7 +292,7 @@ def chapel(spec, palette):
         block.hole(side, *rect)
     tower.hole("front", -0.95, 0.95, foot, foot + 3.2)
     B.walls(nave)
-    B.walls(tower)
+    B.walls(tower, (3.0, 6.5) if shapes.COARSE else ())  # the light of the windows beside it stays down there
     for block, side, rect in rects:
         with B.facade(block, side):
             parts.arched_window(k, *rect, B.window_seed(), recess=0.2, sash_swatch=trim, wall=wall, arch_swatch=trim, sill_swatch=trim)

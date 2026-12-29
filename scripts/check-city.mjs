@@ -85,7 +85,7 @@ try {
   for (const model of new Set(all.map((spot) => spot.model))) {
     if (!sizes.has(model)) problems.push(`${model}: there is no such model`);
     const [family, id] = model.split('/');
-    for (const light of family === 'water' ? [] : ['far', 'least']) if (!sizes.has(`${family}_${light}/${id}_${light}`) && !empty.has(`${family}_least/${id}_${light}`)) problems.push(`${model}: has no light version (${light})`);
+    for (const light of ['far', 'least']) if (!sizes.has(`${family}_${light}/${id}_${light}`) && !empty.has(`${family}_least/${id}_${light}`)) problems.push(`${model}: has no light version (${light})`);
   }
   if (problems.length) throw new Error('missing models');
 

@@ -257,9 +257,9 @@ export async function makeTable(renderer: WebGLRenderer, assets: Assets, dress: 
   );
   root.add(makeWater(renderer, shore, TABLE));
   if (still) setFlow(0);
-  const floes = new Floes(FLOES.map(([name]) => models.get(`water/${name}`)!), shore, LANES, TABLE);
+  const floes = new Floes(FLOES.map(([name]) => ({ looks: [models.get(`water/${name}`)!, null, null], reach: [Infinity, Infinity, Infinity] })), shore, LANES, TABLE);
   if (!still) root.add(floes.group);
   dress(root);
   (palette.material as MeshStandardMaterial).color = new Color(0xffffff);
-  return { root, shore, placed, top: 16.5, update: (time) => floes.update(time), mirrorLevel: (camera) => (waterInView(camera, WATER_LEVEL, (x, z) => shore.at(x, z).out > 0.3) > 0.12 ? WATER_LEVEL : ROAD_LEVEL) };
+  return { root, shore, placed, top: 16.5, update: (time) => floes.update(time, root.position, [1, 1]), mirrorLevel: (camera) => (waterInView(camera, WATER_LEVEL, (x, z) => shore.at(x, z).out > 0.3) > 0.12 ? WATER_LEVEL : ROAD_LEVEL) };
 }

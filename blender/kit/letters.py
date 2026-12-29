@@ -52,6 +52,7 @@ GLYPHS = {
     " ": (".....", ".....", ".....", ".....", ".....", ".....", "....."),
 }
 ADVANCE = 6  # pixel columns per letter, gap included
+LEFT_OUT = ((), ("-x", "+x", "-z"), ("-x", "+x", "-z", "+z"))  # sides that no longer count from afar; the tops do, seen from above
 
 
 def _rectangles(rows):
@@ -99,6 +100,10 @@ def text_pieces(text, x_centre, z_base, height, depth=0.04, y_face=0.0, back=Fal
             lo = (x + c0 * pixel, y_face - depth, z_base + (6 - r1) * pixel)
             hi = (x + (c1 + 1) * pixel, y_face, z_base + (7 - r0) * pixel)
             sides = () if back else ("+y",)
-            pieces.append(cube(lo, hi, 0.0, sides if shapes.COARSE != 2 else sides + ("-x", "+x", "-z", "+z")))
+            pieces.append(cube(lo, hi, 0.0, sides + LEFT_OUT[shapes.COARSE]))
         x += ADVANCE * pixel
+    if shapes.COARSE == 1 and height > 0.25:  # large enough to read: one piece, or its short strokes would be left out (mesh.SMALLEST)
+        for stroke in pieces[1:]:
+            pieces[0].extend(stroke)
+        return pieces[:1]
     return pieces

@@ -294,9 +294,8 @@ def church(spec, palette):
         k.glass(-r, r, zc - r, zc + r, -0.06, B.window_seed(), outline=disc)
         for i in range(10):  # the stone ring, in ten wedges
             a0, a1 = 2 * math.pi * i / 10 + 0.01, 2 * math.pi * (i + 1) / 10 - 0.01
-            outer = parts.arc(0.0, zc, r + 0.28, a0, a1, 3)
-            inner = list(reversed(parts.arc(0.0, zc, r, a0, a1, 3)))
-            k.put(parts.plate(outer + inner, -0.16, 0.0), trim)
+            outer, inner = (parts.arc(0.0, zc, r + wide, a0, a1, 2 if shapes.COARSE else 3) for wide in (0.28, 0.0))
+            k.put(parts.plate(outer + inner[::-1], -0.16, 0.0), trim)
         for i in range(4):
             a = math.pi * i / 4
             dx, dz = math.cos(a) * r, math.sin(a) * r
