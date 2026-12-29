@@ -10,7 +10,7 @@
  *   green        brick: how much of it is mortar. Elsewhere how warm it is: 0.5 as its colour is
  *   blue, alpha  how the surface leans, to the right and upwards: 0.5 not at all
  *
- * Snow has its hollows in red and the light of its grains in green. Slush has no lean: four kinds of noise.
+ * Snow has its hollows in red and the light of its grains in green. Slush and ice have no lean: see EARTH.
  */
 import {
   LinearFilter,
@@ -52,8 +52,8 @@ export const RECIPES = Object.entries<Recipe>(paletteJson.surfaces.recipes);
 
 /** Texels each way. */
 const SIZE = 512;
-/** Metres: the pictures of the ground. */
-const GROUND = { snow: 7, trodden: 4.7, slush: 8, crystals: 1 } as const;
+/** Metres: the pictures of the ground. Crystals have no size of their own: snow.ts lays them on so that they are as large from everywhere. */
+const GROUND = { snow: 7, trodden: 4.7, slush: 8, crystals: 1, ice: 9, plates: 8.06 } as const;
 
 /** `SURF_BRICK 1` and so on: the shader's names for the patterns, which are also the numbers of their pictures. */
 export const KINDS = RECIPES.map(([name], kind) => `#define SURF_${name.toUpperCase()} ${kind}`).join('\n');
@@ -173,7 +173,8 @@ void main() {
 
 const EARTH = /* glsl */ `
 ${SHEET_PARS}
-uniform int kind; // 0 drifted snow, 1 trodden snow, 2 slush, 3 crystals
+uniform int kind; // 0 drifted snow, 1 trodden snow, 2 slush, 3 crystals, 4 ice, 5 the plates that it breaks into
+uniform int many; // cracks and arcs
 varying vec2 vUv;
 
 vec4 sheet( vec2 at, float level ) { return textureLod( surfSheet, at, level ) - 0.5; }
@@ -186,7 +187,7 @@ vec3 lots( vec3 p ) {
 // The sheet lies askew, three metres wide: ripples across the wind. (Whole numbers, or it would have a seam.)
 const mat2 WIND = mat2( 2.0, 1.0, - 1.0, 2.0 );
 float snowHigh( vec2 uv ) {
-  vec4 drift = sheet( WIND * uv, 3.0 ), grain = sheet( 12.0 * uv, 3.0 );
+  vec4 drift = sheet( WIND * uv, 4.0 ), grain = sheet( 12.0 * uv, 3.0 ); // nothing in a drift is smaller than a hand
   return 0.055 * drift.r + 0.02 * drift.b + 0.0018 * grain.r;
 }
 
@@ -203,6 +204,49 @@ float prints( vec2 uv ) {
   return deep;
 }
 
+// A line so many metres away, half as wide as that.
+float drawn( float off, float wide ) { return 1.0 - smoothstep( wide, wide + ${(GROUND.ice / SIZE).toFixed(4)}, abs( off ) ); }
+
+// Ice. x: cracks and the arcs of skates, y: the arcs alone, z: the white walls that cracks make down into it, as
+// one sees them from where the camera usually is. Each goes on over the edge of the picture.
+vec3 iceAt( vec2 uv ) {
+  const vec2 LEAN = vec2( - 0.37 );
+  vec3 sum = vec3( 0.0 );
+  vec2 bent = uv + 0.03 * vec2( sheet( uv, 2.0 ).r, sheet( uv.yx + 0.4, 2.0 ).r );
+  for ( int i = 0; i < many; i ++ ) {
+    vec3 a = lots( vec3( float( i ), 3.7, 11.3 ) ), b = lots( vec3( 5.1, float( i ), 2.9 ) );
+    bool crack = i % 3 == 0;
+    vec2 off = ( fract( ( crack ? bent : uv ) - a.xy + 0.5 ) - 0.5 ) * ${GROUND.ice.toFixed(1)}; // metres from its middle
+    if ( crack ) {
+      float turn = 3.1416 * a.z, half_ = mix( 1.4, 4.2, b.x );
+      vec2 n = vec2( cos( turn ), sin( turn ) );
+      float d = dot( off, n ), along = dot( off, vec2( - n.y, n.x ) ), end = 1.0 - smoothstep( 0.7, 1.0, abs( along ) / half_ );
+      sum.x = max( sum.x, end * drawn( d, 0.004 + 0.009 * end * b.y ) );
+      float way = dot( LEAN, n ), deep = - d / ( abs( way ) < 0.05 ? 0.05 : way );
+      sum.z = max( sum.z, end * step( 0.0, deep ) * ( 1.0 - smoothstep( 0.02, 0.3, deep ) ) * ( 0.7 + sheet( vec2( along, deep ), 1.0 ).b ) );
+    } else {
+      float r = mix( 0.8, 4.0, b.x ), arc = smoothstep( 0.0, 0.5, sin( atan( off.y, off.x ) + 6.2832 * a.z ) - 0.45 );
+      sum.y = max( sum.y, arc * drawn( length( off ) - r, 0.003 ) );
+    }
+  }
+  return sum;
+}
+
+// Plates, 13 to a side. x: from here to the rim of this one, yz: to its middle, all in shares of a plate.
+vec3 plateAt( vec2 uv ) {
+  vec2 q = uv * 13.0, id = floor( q ), f = q - id, own = vec2( 9.0 );
+  for ( int k = 0; k < 9; k ++ ) {
+    vec2 g = vec2( k % 3, k / 3 ) - 1.0, to = g + 0.5 + 0.8 * ( lots( vec3( mod( id + g, 13.0 ), 7.0 ) ).xy - 0.5 ) - f;
+    if ( dot( to, to ) < dot( own, own ) ) own = to;
+  }
+  float rim = 9.0;
+  for ( int k = 0; k < 9; k ++ ) {
+    vec2 g = vec2( k % 3, k / 3 ) - 1.0, to = g + 0.5 + 0.8 * ( lots( vec3( mod( id + g, 13.0 ), 7.0 ) ).xy - 0.5 ) - f, between = to - own;
+    if ( dot( between, between ) > 1e-4 ) rim = min( rim, dot( 0.5 * ( own + to ), normalize( between ) ) );
+  }
+  return vec3( rim, own );
+}
+
 void main() {
   const float E = ${(1 / SIZE).toFixed(8)};
   if ( kind == 0 ) {
@@ -211,16 +255,17 @@ void main() {
     gl_FragColor = vec4( 0.26 - 1.5 * drift.r - 0.3 * drift.b, 0.5 + 0.18 * grain.g + 0.1 * grain.r, 0.5 + 0.5 * lean );
   } else if ( kind == 1 ) {
     vec4 ragged = sheet( 2.0 * vUv, 1.0 );
-    vec2 lean = vec2( prints( vUv + vec2( E, 0.0 ) ) - prints( vUv - vec2( E, 0.0 ) ), prints( vUv + vec2( 0.0, E ) ) - prints( vUv - vec2( 0.0, E ) ) ) * ( - 0.02 / ( 2.0 * E * ${GROUND.trodden.toFixed(1)} ) );
+    vec2 lean = vec2( prints( vUv + vec2( E, 0.0 ) ) - prints( vUv - vec2( E, 0.0 ) ), prints( vUv + vec2( 0.0, E ) ) - prints( vUv - vec2( 0.0, E ) ) ) * ( - 0.034 / ( 2.0 * E * ${GROUND.trodden.toFixed(1)} ) );
     gl_FragColor = vec4( prints( vUv ), 0.5 + ragged.r, 0.5 + 0.5 * lean );
   } else if ( kind == 2 ) {
     vec4 lumps = sheet( 3.0 * vUv.yx, 0.0 ), crumbs = sheet( 13.0 * vUv, 2.0 );
     gl_FragColor = 0.5 + vec4( 0.75 * lumps.r + 0.4 * sheet( vUv + 0.2, 1.0 ).r, crumbs.r + 0.4 * crumbs.g, sheet( vUv + 0.37, 1.0 ).r, lumps.b );
-  } else { // one to a cell of eight texels: how bright it is, and when its turn comes
-    vec2 q = vUv * ${(SIZE / 8).toFixed(1)}, id = floor( q );
+  } else if ( kind == 3 ) { // one to a cell: how bright it is, and when its turn comes
+    vec2 q = vUv * ${(SIZE / 16).toFixed(1)}, id = floor( q );
     vec3 lot = lots( vec3( id, 5.0 ) );
-    gl_FragColor = vec4( 1.0 - smoothstep( 0.05, 0.16, length( q - id - 0.2 - 0.6 * lot.xy ) ), lot.z, 0.5, 0.5 );
-  }
+    gl_FragColor = vec4( 1.0 - smoothstep( 0.02, 0.085, length( q - id - 0.2 - 0.6 * lot.xy ) ), lot.z, 0.5, 0.5 );
+  } else if ( kind == 4 ) gl_FragColor = vec4( iceAt( vUv ), 1.0 );
+  else gl_FragColor = vec4( plateAt( vUv ) * vec3( 1.5, 0.4, 0.4 ) + vec3( 0.0, 0.5, 0.5 ), 1.0 );
 }`;
 
 const uniforms = { finishes: { value: null } as IUniform<Texture | null> };
@@ -228,14 +273,15 @@ const uniforms = { finishes: { value: null } as IUniform<Texture | null> };
 /** Every material that shows a finish or snow needs these (in onBeforeCompile). */
 export const FINISH_UNIFORMS: Readonly<Record<string, IUniform>> = uniforms;
 
-/** Declares the pictures, and which of them are the ground's. */
+/** Declares the pictures, and for the ground's a way to look at them: groundLook( SNOW, place, dx, dy ), where dx and dy are how far the next pixel is (metres). */
 export const FINISH_PARS = /* glsl */ `
 #ifndef FINISHES
   #define FINISHES
   uniform highp sampler2DArray finishes;
   ${Object.entries(GROUND)
-    .map(([name, metres], n) => `#define ${name.toUpperCase()}_AT( at ) vec3( ( at ) * ${(1 / metres).toFixed(5)}, ${(RECIPES.length + n).toFixed(1)} )`)
+    .map(([name, metres], n) => `const vec2 ${name.toUpperCase()} = vec2( ${(RECIPES.length + n).toFixed(1)}, ${(1 / metres).toFixed(5)} );`)
     .join('\n  ')}
+  vec4 groundLook( vec2 which, vec2 at, vec2 dx, vec2 dy ) { return textureGrad( finishes, vec3( at * which.y, which.x ), dx * which.y, dy * which.y ); }
 #endif
 `;
 
@@ -248,7 +294,7 @@ export function drawFinishes(renderer: WebGLRenderer): void {
   const surfSheet = { value: noiseSheet() };
   const [mixes, make, more, tile, units] = [new Vector4(), new Vector4(), new Vector4(), new Vector2(), new Vector2()];
   const finish = new ShaderMaterial({ name: 'Finish', fragmentShader: FINISH, uniforms: { surfSheet, kind: { value: 0 }, mixes: { value: mixes }, make: { value: make }, more: { value: more }, tile: { value: tile }, units: { value: units } } });
-  const earth = new ShaderMaterial({ name: 'Ground', fragmentShader: EARTH, uniforms: { surfSheet, kind: { value: 0 } } });
+  const earth = new ShaderMaterial({ name: 'Ground', fragmentShader: EARTH, uniforms: { surfSheet, kind: { value: 0 }, many: { value: 60 } } });
   const before = renderer.getRenderTarget();
   RECIPES.forEach(([name, recipe], kind) => {
     const { clouds = 0, grain = 0, fibres = 0, chips = 0, sheet = 1, along = false, tones = 0, depth = 0, bump = 0, unit = [0, 0], joint = 0, bevel = 0 } = recipe;

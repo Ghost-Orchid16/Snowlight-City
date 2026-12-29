@@ -7,7 +7,7 @@
  *   cut, and snow that the wind has left on it in drifts: a lot of it where nobody skates.
  * - Open water: dark, with ripples that run with the river. They bend what is mirrored in it, and draw the
  *   lamps out into long broken streaks. Slush drifts along, more of it beside the ice.
- * It needs the snow of snow.ts, `cityTime` of lamps.ts, nightSky() of night.ts and the mirror of mirror.ts.
+ * It needs the pictures of finishes.ts, the snow of snow.ts, `cityTime` of lamps.ts, nightSky() of night.ts and the mirror of mirror.ts.
  */
 import { RIPPLE_SLOPE } from './ripples';
 
@@ -26,74 +26,21 @@ float waterFrost = 0.0; // and how blurred
 float waterRough = 0.5;
 vec2 waterTilt = vec2( 0.0 ); // how the surface leans, along x and z
 
-// Long cracks across the ice. x: the crack, y: the white wall that it makes down into the ice.
-// lean: how far the view goes sideways for every metre down.
-vec2 iceCracks( vec2 p, vec2 lean, float px ) {
-  vec2 sum = vec2( 0.0 );
-  p += 0.5 * ( textureLod( surfSheet, p / 9.0, 2.0 ).rg - 0.5 );
-  for ( int i = 0; i < 7; i ++ ) {
-    float f = float( i );
-    float turn = 0.4488 * f + 0.7 * surfHash( vec2( f, 1.7 ) );
-    vec2 n = vec2( cos( turn ), sin( turn ) );
-    float gap = 3.6 + 4.4 * surfHash( vec2( f, 5.1 ) );
-    float d = dot( p, n ) / gap, k = floor( d );
-    float off = ( d - k - 0.25 - 0.5 * surfHash( vec2( k, f ) ) ) * gap; // metres from the crack
-    float along = dot( p, vec2( - n.y, n.x ) );
-    float part = smoothstep( 0.44, 0.6, surfNoise( vec2( along / 2.6 + 17.3 * k, 7.3 * f + k ) ) );
-    float wide = 0.01 + 0.016 * part * surfNoise( vec2( along * 5.0, k + f ) );
-    sum.x = max( sum.x, part * wide / max( px, wide ) * ( 1.0 - smoothstep( 0.0, max( px, wide ), abs( off ) ) ) );
-    float way = dot( lean, n );
-    float deep = - off / ( abs( way ) < 0.08 ? ( way < 0.0 ? - 0.08 : 0.08 ) : way ); // where the view meets the wall
-    float wall = step( 0.0, deep ) * ( 1.0 - smoothstep( 0.02, 0.26, deep ) );
-    sum.y += part * wall * mix( 0.45, 1.0, surfNoise( vec2( along * 9.0, deep * 14.0 + k ) ) );
-  }
-  return min( sum, 1.0 );
+float surfNoise( vec2 p ) {
+  vec2 i = floor( p );
+  vec2 f = fract( p );
+  vec2 u = f * f * ( 3.0 - 2.0 * f );
+  return mix( mix( surfHash( i ), surfHash( i + vec2( 1.0, 0.0 ) ), u.x ),
+              mix( surfHash( i + vec2( 0.0, 1.0 ) ), surfHash( i + vec2( 1.0, 1.0 ) ), u.x ), u.y );
 }
 
-// Plates that the edge of the ice has broken into. x: metres from the rim of the one at p, yz: its middle.
-vec3 icePlates( vec2 p, float size ) {
-  vec2 q = p / size, id = floor( q ), f = q - id;
-  vec2 own = vec2( 0.0 );
-  float near = 9.0;
-  for ( int k = 0; k < 9; k ++ ) {
-    vec2 g = vec2( k % 3, k / 3 ) - 1.0;
-    vec2 to = g + 0.5 + 0.8 * ( vec2( surfHash( id + g + 0.3 ), surfHash( id + g + 6.1 ) ) - 0.5 ) - f;
-    float d = dot( to, to );
-    if ( d < near ) { near = d; own = to; }
-  }
-  float rim = 9.0;
-  for ( int k = 0; k < 9; k ++ ) {
-    vec2 g = vec2( k % 3, k / 3 ) - 1.0;
-    vec2 to = g + 0.5 + 0.8 * ( vec2( surfHash( id + g + 0.3 ), surfHash( id + g + 6.1 ) ) - 0.5 ) - f;
-    vec2 between = to - own;
-    if ( dot( between, between ) > 1e-4 ) rim = min( rim, dot( 0.5 * ( own + to ), normalize( between ) ) );
-  }
-  return vec3( rim * size, p + own * size );
-}
-
-// The arcs that skates have cut: long sweeps, hardly ever a whole ring.
-float iceSkates( vec2 p, float px ) {
-  float sum = 0.0;
-  for ( int i = 0; i < 10; i ++ ) {
-    float f = float( i );
-    float cell = 3.4 + 0.9 * f, c = cos( 1.7 * f ), s = sin( 1.7 * f );
-    vec2 q = mat2( c, s, - s, c ) * p / cell + 5.3 * f;
-    vec2 id = floor( q );
-    vec2 lot = vec2( surfHash( id + f ), surfHash( id + f + 11.1 ) );
-    float r = 0.24 + 0.24 * lot.x;
-    vec2 to = q - id - 0.5 - ( 0.5 - r ) * ( 2.0 * vec2( lot.y, fract( 7.0 * lot.x ) ) - 1.0 );
-    float off = abs( length( to ) - r ) * cell;
-    float part = smoothstep( 0.0, 0.5, sin( atan( to.y, to.x ) + 6.2832 * lot.y ) - 0.45 );
-    const float WIDE = 0.013;
-    sum += part * WIDE / max( px, WIDE ) * ( 1.0 - smoothstep( 0.0, 1.4 * max( px, WIDE ), off ) );
-  }
-  return min( sum, 1.0 );
+// How many times wider than a pixel to look at a picture, so that nothing in it is finer than so many metres (and pixels).
+float surfWider( vec2 dx, vec2 dy, float metres, float pixels ) {
+  return max( pixels, metres / max( max( length( dx ), length( dy ) ), 1e-4 ) );
 }
 `;
 
 export const WATER_MAP = /* glsl */ `
-float surfHeight = 0.0;
-vec2 surfClimb = vec2( 0.0 );
 {
   vec2 at = vSurfWorld.xz, dx = dFdx( at ), dy = dFdy( at );
   float px = max( length( dx ), length( dy ) );
@@ -118,10 +65,12 @@ vec2 surfClimb = vec2( 0.0 );
   float lip = 0.0; // the wet blue rim of a plate
   waterOpen = edge > 0.0 ? 0.0 : 1.0;
   if ( abs( edge ) < 1.5 ) {
-    vec3 plate = icePlates( at + 0.16 * vec2( mid.r, mid.b ), 0.62 );
-    float reach = shelf + 2.3 * ( textureLod( surfSheet, plate.yz / 7.0, 1.0 ).r - 0.5 ) - textureLod( waterChart, ( plate.yz - waterRect.xy ) * waterRect.zw, 0.0 ).b;
+    vec2 bent = at + 0.16 * vec2( mid.r, mid.b );
+    vec4 plate = groundLook( PLATES, bent, dx, dy );
+    vec2 middle = bent + ( plate.gb - 0.5 ) * 1.55;
+    float reach = shelf + 2.3 * ( textureLod( surfSheet, middle / 7.0, 1.0 ).r - 0.5 ) - textureLod( waterChart, ( middle - waterRect.xy ) * waterRect.zw, 0.0 ).b;
     float loose = 1.0 - smoothstep( 0.05, 0.75, reach );
-    float in_ = plate.x - 0.055 * loose;
+    float in_ = plate.r * 0.413 - 0.055 * loose; // metres from its rim
     float whole = reach > 0.0 ? mix( 1.0, smoothstep( - 0.6 * px - 0.003, 0.6 * px + 0.003, in_ ), smoothstep( 0.0, 0.12, loose ) ) : 0.0;
     lip = loose * ( 1.0 - smoothstep( 0.0, 0.08 + px, in_ ) );
     waterOpen = 1.0 - whole;
@@ -149,25 +98,25 @@ vec2 surfClimb = vec2( 0.0 );
     vec4 below = textureGrad( surfSheet, ( at + 0.3 * lean ) / 3.1, dx / 3.1, dy / 3.1 ) - 0.5;
     float milk = smoothstep( - 0.12, 0.42, big.g + 0.6 * below.r );
     vec3 ice = mix( vec3( 0.008, 0.026, 0.042 ), vec3( 0.075, 0.15, 0.2 ), milk );
-    vec2 cracks = iceCracks( at, lean, px );
-    ice += vec3( 0.13, 0.2, 0.25 ) * cracks.y * ( 0.35 + 0.4 * milk );
-    if ( far > 12.0 ) cracks.x = max( cracks.x, iceCracks( at / 9.0, lean, px / 9.0 ).x ); // a wide lake has great ones too
-    float cuts = pond ? ( 1.0 - wild ) * iceSkates( at, px ) * smoothstep( 0.6, 1.6, far ) : 0.0;
-    float white = max( cracks.x, 0.85 * cuts );
+    // Cracks, the white walls that they make down into the ice, and the arcs that skates have cut.
+    vec4 cuts = groundLook( ICE, at, dx, dy );
+    ice += vec3( 0.13, 0.2, 0.25 ) * cuts.b * ( 0.35 + 0.4 * milk );
+    cuts.g *= pond ? 0.85 * ( 1.0 - wild ) * smoothstep( 0.6, 1.6, far ) : 0.0;
+    if ( far > 12.0 ) cuts.r = max( cuts.r, groundLook( ICE, at.yx / 9.0, dx.yx / 9.0, dy.yx / 9.0 ).r ); // a wide lake has great ones too
+    float white = max( cuts.r, cuts.g );
     ice = mix( ice, vec3( 0.55, 0.66, 0.74 ), 0.9 * white );
     ice = mix( ice, snowColour * vec3( 0.42, 0.5, 0.58 ), 0.55 * dust );
     ice = mix( ice, vec3( 0.3, 0.45, 0.54 ), 0.75 * lip ); // light comes through the edge of a plate, and it is wet
     cover *= 1.0 - smoothstep( 0.35, 0.8, lip );
-    vec3 look = snowLook( at, dx, dy );
+    vec4 look = groundLook( SNOW, at, dx, dy );
     colour = mix( ice, snowPaint( look ), cover );
-    surfHeight = cover * ( 0.012 + look.y ) * ( 1.0 - smoothstep( 0.006, 0.03, px ) ) + 0.7 * cover * look.y * smoothstep( 0.006, 0.03, px );
     snowy = cover * ( 1.0 - waterOpen );
     snowAt = at;
     snowPx = px;
     waterMirror = ( 1.0 - cover ) * ( 1.0 - 0.7 * dust ) * ( 1.0 - 0.6 * white );
     waterFrost = clamp( 0.16 + 0.5 * dust + 0.35 * milk + 0.5 * mid.g, 0.0, 1.0 );
     waterRough = mix( 0.2 + 0.4 * waterFrost, 0.95, cover );
-    waterTilt = 0.012 * vec2( below.r, big.r );
+    waterTilt = 0.012 * vec2( below.r, big.r ) - cover * ( 2.0 * look.ba - 1.0 );
   }
   if ( waterOpen > 0.0 ) {
     // The ripples move with the river. No picture may drift far, or it would be pulled out of shape: two take turns.
@@ -201,7 +150,7 @@ vec2 surfClimb = vec2( 0.0 );
 }
 `;
 
-/** Runs after the relief: the surface leans with its ripples. */
+/** The surface leans with its ripples, and the snow on it with its drifts. */
 export const WATER_NORMAL = /* glsl */ `
 normal = normalize( normal + ( viewMatrix * vec4( waterTilt.x, 0.0, waterTilt.y, 0.0 ) ).xyz );
 `;
@@ -212,7 +161,7 @@ normal = normalize( normal + ( viewMatrix * vec4( waterTilt.x, 0.0, waterTilt.y,
  */
 export const WATER_LIGHT = /* glsl */ `
 #if NIGHT > 0
-#define WATER_LOOKS 5
+#define WATER_LOOKS 3
 vec3 waterUp = inverseTransformDirection( normal, viewMatrix );
 vec3 waterLook = normalize( vSurfWorld - cameraPosition );
 float waterApart = mirrorApart( vSurfWorld, reflect( waterLook, waterUp ), 6.0 );

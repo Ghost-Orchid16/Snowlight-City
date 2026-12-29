@@ -26,8 +26,6 @@ export interface QualityPreset {
    * along a line of sight, and looks for moonbeams (0: none).
    */
   readonly veil: readonly [step: number, looks: number, beams: number];
-  /** Relief under the textures (src/world/surfaces.ts): 0 textures only, 1 bump + simple parallax, 2 steep parallax. */
-  readonly relief: 0 | 1 | 2;
   /** How far things are drawn in full detail (src/world/chunks.ts), against the usual distance. */
   readonly reach: number;
   /** Falling snowflakes across all parallax layers. */
@@ -50,7 +48,6 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     tiltShift: false,
     ambientOcclusion: false,
     veil: [0, 0, 0],
-    relief: 0,
     reach: 0.7,
     snowflakes: 1500,
     snowMaskSize: 1536,
@@ -68,7 +65,6 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     tiltShift: true,
     ambientOcclusion: false,
     veil: [3, 5, 0],
-    relief: 1,
     reach: 1,
     snowflakes: 4000,
     snowMaskSize: 3072,
@@ -86,7 +82,6 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     tiltShift: true,
     ambientOcclusion: true,
     veil: [2, 8, 12],
-    relief: 2,
     reach: 1.3,
     snowflakes: 7000,
     snowMaskSize: 5120,

@@ -51,34 +51,6 @@ varying vec3 vSurfWorld;
 ${SHEET_PARS}
 
 ${HASH}
-float surfNoise( vec2 p ) {
-  vec2 i = floor( p );
-  vec2 f = fract( p );
-  vec2 u = f * f * ( 3.0 - 2.0 * f );
-  return mix( mix( surfHash( i ), surfHash( i + vec2( 1.0, 0.0 ) ), u.x ),
-              mix( surfHash( i + vec2( 0.0, 1.0 ) ), surfHash( i + vec2( 1.0, 1.0 ) ), u.x ), u.y );
-}
-
-// How many times wider than a pixel to look at a picture, so that nothing in it is finer than so many metres (and pixels).
-float surfWider( vec2 dx, vec2 dy, float metres, float pixels ) {
-  return max( pixels, metres / max( max( length( dx ), length( dy ) ), 1e-4 ) );
-}
-
-// Tilt the normal by a relief. climb: how many metres it rises to the next pixel on the right and above.
-vec3 surfTilt( vec3 at, vec3 facing, vec2 climb, float faceDir ) {
-  vec3 right = dFdx( at ), up = dFdy( at );
-  vec3 a = cross( up, facing ), b = cross( facing, right );
-  float area = dot( right, a ) * faceDir;
-  vec3 slope = sign( area ) * ( climb.x * a + climb.y * b );
-  slope *= min( 1.0, 1.1 * abs( area ) / max( length( slope ), 1e-12 ) ); // no steeper than this
-  return normalize( abs( area ) * facing - slope );
-}
-`;
-
-export const NORMAL = /* glsl */ `
-#if SURF_BUMP > 0
-  normal = surfTilt( - vViewPosition, normal, vec2( dFdx( surfHeight ), dFdy( surfHeight ) ) + surfClimb, faceDirection );
-#endif
 `;
 
 /** Vertex shader: the pattern on a mirrored copy is not mirrored, or its relief would catch the light from the wrong side. (Windows see to that themselves.) */
@@ -94,6 +66,18 @@ uniform sampler2D surfaceProps; // for each colour: its recipe, scale, relief an
 uniform sampler2D surfRecipes; // for each recipe: two texels of amounts (surfaceTable.ts)
 // Where the wind came from, in the model's space: front left, a little from above.
 const vec3 SURF_WIND = vec3( -0.812, 0.287, 0.507 );
+
+#if ROAD > 0
+// Tilt the normal by a relief. climb: how many metres it rises to the next pixel on the right and above.
+vec3 surfTilt( vec3 at, vec3 facing, vec2 climb, float faceDir ) {
+  vec3 right = dFdx( at ), up = dFdy( at );
+  vec3 a = cross( up, facing ), b = cross( facing, right );
+  float area = dot( right, a ) * faceDir;
+  vec3 slope = sign( area ) * ( climb.x * a + climb.y * b );
+  slope *= min( 1.0, 1.1 * abs( area ) / max( length( slope ), 1e-12 ) ); // no steeper than this
+  return normalize( abs( area ) * facing - slope );
+}
+#endif
 `;
 
 /**
@@ -113,6 +97,9 @@ float surfHeight = 0.0;
   vec4 shine = texelFetch( surfRecipes, ivec2( 1, surfKind ), 0 ); // gloss, sheen (below 0: mirror), whether it is made of units
   vec3 n = normalize( vSurfNormal ), a = abs( n );
   vec3 px = dFdx( vSurfPos ), py = dFdy( vSurfPos );
+  #if ROAD > 0
+  vec2 worldX = dFdx( vSurfWorld.xz ), worldY = dFdy( vSurfWorld.xz );
+  #endif
   float footprint = length( abs( px ) + abs( py ) ); // metres to a pixel
   float curvature = length( fwidth( n ) ) / max( footprint, 1e-4 );
   bool isRound = curvature > 0.6;
@@ -163,11 +150,11 @@ float surfHeight = 0.0;
     float near = ( 1.0 - smoothstep( 0.015, 0.05, footprint ) ) * ( 1.0 - smoothstep( 10.0, 17.0, curvature ) );
     snowy = smoothstep( 0.86, 0.94, held ) * near;
     colour = mix( colour * ( 1.0 - 0.35 * near * smoothstep( 0.68, 0.87, held ) ), snowColour, snowy );
+    surfLean *= 1.0 - 0.85 * snowy;
   }
   #if ROAD > 0
   else if ( surfKind == SURF_ROAD || surfKind == SURF_CROSSING || surfKind == SURF_LINE ) {
-    roadSurface( surfKind == SURF_CROSSING, surfKind == SURF_LINE, dFdx( vSurfWorld.xz ), dFdy( vSurfWorld.xz ), px.xz, py.xz, vec4( 1.4 * finish.g - 0.7 ), colour, surfHeight, surfRough );
-    surfLean *= 1.0 - smoothstep( 0.0, 0.4, surfWet ); // water and ice are smooth
+    roadSurface( surfKind == SURF_CROSSING, surfKind == SURF_LINE, worldX, worldY, px.xz, py.xz, 1.4 * finish.g - 0.7, colour, surfHeight, surfRough, surfLean );
   } else if ( surfKind == SURF_PAVING && a.y > 0.9 ) {
     // Shovelled paving: damp in places, with a thin film of snow in others, streaked by the shovel.
     float fine = 1.4 * finish.g - 0.7;
@@ -177,9 +164,9 @@ float surfHeight = 0.0;
     surfRough = mix( surfRough - 0.4 * damp, 0.95, left );
     surfWet = 0.4 * damp * ( 1.0 - left );
     snowy = left;
+    surfLean *= 1.0 - 0.85 * snowy; // snow covers the grain of what it lies on
   }
   #endif
-  surfLean *= 1.0 - 0.85 * snowy; // snow covers the grain of what it lies on
   diffuseColor.rgb = colour;
 }
 `;

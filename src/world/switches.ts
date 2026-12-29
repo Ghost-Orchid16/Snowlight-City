@@ -11,7 +11,6 @@ const switches: Record<string, number> = {
   LAMPS: 0, // 1: the city's lamps are on (lamps.ts)
   MIRROR: 0, // 1: ice, water and wet road show the city (core/mirror.ts)
   MOON_TAPS: 0, // looks into the moon's shadow map for soft edges; 0: a plain filter (moon.ts)
-  SURF_BUMP: 1, // 1: relief catches the light (surfaces.ts)
   ROAD: 1, // 1: roads and paving may be among these models; 0: there are none, so that they need no code for them
   MOVING: 0, // 1: parts of these models move (movers.ts)
   BANK: 0, // 1: it rises as the map of the snow says (banks.ts)

@@ -60,7 +60,7 @@ import { Night } from './world/night';
 import { CITY_VIEWS, makeCity, MIST_FIELD, SHADE_FIELD, type City } from './world/city';
 import { PLAIN, ROAM } from './world/land';
 import { Life } from './world/life';
-import { applySurfaces, setSurfaceLevel } from './world/surfaces';
+import { applySurfaces } from './world/surfaces';
 import { swatchColor } from './world/palette';
 import { drawFinishes } from './world/finishes';
 import { drawRooms } from './world/rooms';
@@ -361,7 +361,6 @@ async function boot(): Promise<void> {
     snowfall?.setCount(preset.snowflakes, calm ? 0.5 : 1);
     city?.chunks.setReach(preset.reach);
     life?.applyPreset(preset);
-    setSurfaceLevel(preset.relief);
     events.emit('quality:changed', { setting, level: preset.level });
   };
   setQuality(qualitySetting);

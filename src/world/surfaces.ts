@@ -28,10 +28,10 @@ import { WATER_LIGHT, WATER_MAP, WATER_NORMAL, WATER_PARS } from './waterShader'
 import { ROAD_PARS } from './roads';
 import { ROOM_UNIFORMS } from './rooms';
 import { shaded } from './shade';
-import { SNOW_LIGHT, SNOW_MAP, SNOW_PARS } from './snow';
-import { MIRROR_LIGHT, NORMAL, PALETTE_MAP, PALETTE_NORMAL, PALETTE_PARS, PALETTE_VERTEX, SHINE, SURFACE_PARS, VERTEX_MAIN, VERTEX_PARS } from './surfaceShader';
+import { SNOW_LIGHT, SNOW_MAP, SNOW_NORMAL, SNOW_PARS } from './snow';
+import { MIRROR_LIGHT, PALETTE_MAP, PALETTE_NORMAL, PALETTE_PARS, PALETTE_VERTEX, SHINE, SURFACE_PARS, VERTEX_MAIN, VERTEX_PARS } from './surfaceShader';
 import { recipeTable, surfaceTable } from './surfaceTable';
-import { followSwitches, setSwitches } from './switches';
+import { followSwitches } from './switches';
 import { WINDOW_MAP, WINDOW_PARS, WINDOW_VERTEX, WINDOW_VERTEX_PARS } from './windows';
 
 const patched = new Set<Material>();
@@ -43,10 +43,10 @@ function patch(material: Material, kind: 'palette' | 'snow' | 'water'): void {
   const water = kind === 'water';
   const afar = material.userData.afar === true;
   const moves = movesOf(material);
-  followSwitches(material, { ...(afar ? { SURF_BUMP: 0 } : {}), ...(material.userData.road ? { ROAD: 1 } : {}), ...(moves ? { MOVING: 1 } : {}), ...(material.userData.bank ? { BANK: 1 } : {}) });
+  followSwitches(material, { ...(material.userData.road ? { ROAD: 1 } : {}), ...(moves ? { MOVING: 1 } : {}), ...(material.userData.bank ? { BANK: 1 } : {}) });
   // Snow has no underside, nor have models for seeing from afar: from their back faces alone, light would shine through them.
   if (kind === 'snow' || afar) material.shadowSide = DoubleSide;
-  material.customProgramCacheKey = () => `snowlight-surfaces-18-${kind}`;
+  material.customProgramCacheKey = () => `snowlight-surfaces-19-${kind}`;
   material.onBeforeCompile = (shader) => {
     lamplit(shader, 'vSurfWorld', 'snowy', true);
     shaded(shader, 'vSurfWorld');
@@ -67,7 +67,7 @@ function patch(material: Material, kind: 'palette' | 'snow' | 'water'): void {
       });
     }
     const lines = (...parts: string[]): string => parts.join('\n');
-    const declared = palette ? lines(KINDS, SURFACE_PARS, FINISH_PARS, SNOW_PARS, '#if ROAD > 0', SNOWMAP_PARS, ROAD_PARS, MIRROR_PARS, '#endif', PALETTE_PARS, WINDOW_PARS) : lines(SURFACE_PARS, SNOW_PARS, water ? CITY_PARS + WATER_PARS + MIRROR_PARS : SNOWMAP_PARS);
+    const declared = lines(SURFACE_PARS, FINISH_PARS, SNOW_PARS, palette ? lines(KINDS, '#if ROAD > 0', SNOWMAP_PARS, ROAD_PARS, MIRROR_PARS, '#endif', PALETTE_PARS, WINDOW_PARS) : water ? CITY_PARS + WATER_PARS + MIRROR_PARS : SNOWMAP_PARS);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', lines('#include <common>', VERTEX_PARS, MOVE_PARS, palette ? PAINT_PARS + WINDOW_VERTEX_PARS : '', kind === 'snow' ? SHEET_PARS + SNOWMAP_PARS + BANK_PARS : ''))
       .replace('#include <beginnormal_vertex>', lines('#include <beginnormal_vertex>', MOVE_NORMAL, kind === 'snow' ? BANK_NORMAL : ''))
@@ -76,7 +76,7 @@ function patch(material: Material, kind: 'palette' | 'snow' | 'water'): void {
       .replace('#include <common>', lines('#include <common>', declared))
       .replace('#include <map_fragment>', lines('#include <map_fragment>', palette ? PALETTE_MAP + WINDOW_MAP : water ? WATER_MAP : SNOW_MAP))
       .replace('#include <roughnessmap_fragment>', lines('#include <roughnessmap_fragment>', palette ? 'roughnessFactor = surfRough;' : water ? 'roughnessFactor = waterRough;' : ''))
-      .replace('#include <normal_fragment_maps>', lines('#include <normal_fragment_maps>', palette ? PALETTE_NORMAL : NORMAL, water ? WATER_NORMAL : ''))
+      .replace('#include <normal_fragment_maps>', lines('#include <normal_fragment_maps>', palette ? PALETTE_NORMAL : water ? WATER_NORMAL : SNOW_NORMAL))
       .replace('#include <emissivemap_fragment>', palette ? SHINE : '')
       .replace('#include <lights_fragment_end>', lines('#include <lights_fragment_end>', SNOW_LIGHT, palette ? MIRROR_LIGHT : water ? WATER_LIGHT : ''));
     nightfall(shader, 'vSurfWorld'); // the last one in is declared first: the others use its sky
@@ -103,9 +103,4 @@ export function applySurfaces(root: Object3D): void {
       else if (material.name === 'M_Water') patch(material, 'water');
     }
   });
-}
-
-/** From the quality preset: 0 without the relief of snow and roads (Low). */
-export function setSurfaceLevel(level: number): void {
-  setSwitches({ SURF_BUMP: level > 0 ? 1 : 0 });
 }
