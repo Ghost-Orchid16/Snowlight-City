@@ -3,7 +3,7 @@
  * lights, and the snow on the roads that they go through. traffic.ts, walkers.ts and skaters.ts work out who
  * is where, and here they are put on the stage (movers.ts). The game loop calls update() once a frame.
  */
-import { Group, MathUtils, Matrix4, type Vector3, type WebGLRenderer } from 'three';
+import { Group, MathUtils, Matrix4, type Camera, type Vector3, type WebGLRenderer } from 'three';
 import { QUALITY_PRESETS, type QualityPreset } from '../config/quality';
 import type { City } from './city';
 import { Clearing } from './clearing';
@@ -21,6 +21,8 @@ import { Walkers } from './walkers';
 export const PLOUGHS = 25;
 /** The longest step that the city takes at once, in seconds. */
 const LONGEST = 0.1;
+/** Metres: from so far outside the picture shadows and headlights still reach into it. */
+const REACHES = 25;
 const MOST_CARS = Math.max(...Object.values(QUALITY_PRESETS).map(({ maxCars }) => maxCars));
 const MOST_PEOPLE = Math.max(...Object.values(QUALITY_PRESETS).map(({ maxPeople }) => maxPeople));
 /** Metres that a grown-up gets on with every two steps, and how far their legs swing for it. */
@@ -47,9 +49,12 @@ export class Life {
   private readonly glow: RoadLight;
   private readonly smooth = new Map<Car, { brakes: number; wave: number }>();
   private time = 0;
+  /** The ground that is in the picture: x and z of two corners. */
+  private view: readonly [number, number, number, number] = [0, 0, 0, 0];
+  private readonly seen = (x: number, z: number): boolean => x > this.view[0] - REACHES && z > this.view[1] - REACHES && x < this.view[2] + REACHES && z < this.view[3] + REACHES;
 
   constructor(
-    renderer: WebGLRenderer,
+    private readonly renderer: WebGLRenderer,
     private readonly city: City,
     preset: QualityPreset,
   ) {
@@ -88,13 +93,14 @@ export class Life {
     this.glow.setSize(glowSize(preset));
   }
 
-  /** `time`: seconds since the start. `eye`: where the camera is, `focus`: what it looks at. */
-  update(time: number, eye: Vector3, focus: Vector3): void {
+  /** `time`: seconds since the start. `eye`: where the camera is, `focus`: what it looks at, `view`: the ground that it sees (x and z of two corners). */
+  update(time: number, eye: Vector3, focus: Vector3, view: readonly [number, number, number, number]): void {
+    this.view = view;
     // Usually one step; for a picture of a later moment, all the steps until then.
     for (let left = time - this.time; left > 1e-4; left -= LONGEST) {
       const dt = Math.min(left, LONGEST);
       this.traffic.step(dt);
-      this.walkers.step(dt);
+      this.walkers.step(dt, this.seen);
       this.clearing.update(dt);
       for (const car of this.traffic.cars) this.ease(car, dt);
     }
@@ -104,6 +110,11 @@ export class Life {
     this.glow.look(focus.x, focus.z, MathUtils.clamp(2.3 * eye.distanceTo(focus), 110, 1100));
     this.shine(time);
     this.glow.draw();
+  }
+
+  /** Draw how deep they are, for their shadows. */
+  drawDepth(camera: Camera): void {
+    this.movers.drawDepth(this.renderer, camera);
   }
 
   /** Brake lights and the snow before a blade do not jump. */
@@ -119,6 +130,7 @@ export class Life {
     const { glow } = this;
     this.traffic.cars.forEach((car, n) => {
       const { x, z, turn, front, back, round } = car;
+      if (!this.seen(x, z)) return;
       const [s, c] = [Math.sin(turn), Math.cos(turn)];
       const at = (ahead: number): [number, number] => [x + s * ahead, z + c * ahead];
       const [far, wide] = round ? [8, 5] : [7, 4.2];
@@ -135,10 +147,11 @@ export class Life {
         glow.add(Spot.round, bx + 4.6 * Math.sin(a), bz + 4.6 * Math.cos(a), a, 5.4, 3.6, 0.62, 0.27, 0.035);
       }
     });
-    for (const { x, z } of this.walkers.people) glow.add(Spot.round, x, z, 0, 0.5, 0.5, 0, 0, 0, 0.6);
+    for (const { x, z } of this.walkers.people) if (this.seen(x, z)) glow.add(Spot.round, x, z, 0, 0.5, 0.5, 0, 0, 0, 0.6);
     // A signal colours the snow round its lamps: those over the road, and those at the pole.
     this.signals.forEach(({ at, across }, n) => {
       const e = this.city.signals[n]!.matrix.elements;
+      if (!this.seen(e[12]!, e[14]!)) return;
       const [r, g, b, shade] = SIGNAL[signalAt(at, across, this.traffic.time).light];
       const under = (dx: number, dz: number): [number, number] => [e[12]! + e[0]! * dx + e[8]! * dz, e[14]! + e[2]! * dx + e[10]! * dz];
       glow.add(Spot.round, ...under(-4.4, 1.9), 0, 2.7, 2.7, r, g, b, shade);
@@ -146,15 +159,18 @@ export class Life {
     });
   }
 
+  /** Put everybody in the picture where they are now. */
   private show(time: number): void {
     const { movers, first } = this;
     this.traffic.cars.forEach((car, n) => {
       const { brakes, wave } = this.smooth.get(car) ?? { brakes: 0, wave: 0.8 };
+      if (car.round) this.thrown.set(n, car.x, car.z, car.turn, car.speed, wave);
+      if (!this.seen(car.x, car.z)) return movers.hide(n);
       place(car.x, ROAD_LEVEL, car.z, car.turn);
       movers.put(n, spot, car.rolled, car.steer, brakes, wave, car.round ? beacon(time, n) : 0, car.round ? beacon(time, n + 0.5) : 0, 0, 0);
-      if (car.round) this.thrown.set(n, car.x, car.z, car.turn, car.speed, wave);
     });
     this.walkers.people.forEach((walker, n) => {
+      if (!this.seen(walker.x, walker.z)) return movers.hide(first.people + n);
       const small = size(walker);
       place(walker.x, walker.y, walker.z, walker.turn);
       const stride = STRIDE * MathUtils.clamp(walker.speed / 1.1, 0, 1.15);
@@ -167,10 +183,13 @@ export class Life {
       movers.put(first.skaters + n, spot, phase, 0.42, 0.9, 0, look(time, n + 0.61), 0, 0, 0.86 * size(skater));
     });
     this.city.standing.forEach(({ matrix, model }, n) => {
+      if (!this.seen(matrix.elements[12]!, matrix.elements[14]!)) return;
       movers.put(first.standing + n, matrix, 0, 0, 0, 0, look(time, n + 0.37), /cocoa/.test(model.name) ? sip(time + 7.3 * n) : 0, 0, 0.86);
     });
     this.signals.forEach(({ at, across }, n) => {
-      movers.put(first.signals + n, this.city.signals[n]!.matrix, lamps(at, across, this.traffic.time), 0, 0, 0, 0, 0, 0, 0);
+      const { matrix } = this.city.signals[n]!;
+      if (!this.seen(matrix.elements[12]!, matrix.elements[14]!)) return;
+      movers.put(first.signals + n, matrix, lamps(at, across, this.traffic.time), 0, 0, 0, 0, 0, 0, 0);
     });
   }
 }

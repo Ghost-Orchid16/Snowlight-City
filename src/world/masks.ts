@@ -171,7 +171,7 @@ function cutOut(material: MeshStandardMaterial, channel: number): MeshStandardMa
   material.transparent = false;
   material.side = DoubleSide;
   followSwitches(material);
-  material.customProgramCacheKey = () => 'snowlight-cutout-7';
+  material.customProgramCacheKey = () => 'snowlight-cutout-8';
   material.onBeforeCompile = (shader) => {
     nightfall(shader, 'vCutWorld');
     lamplit(shader, 'vCutWorld', 'cutSnowy');

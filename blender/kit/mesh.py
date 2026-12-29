@@ -251,6 +251,7 @@ class Mesh:
         self.corner_attributes = {}  # name -> (data_type, [value tuple per corner]); added to the finished mesh (kit/shade.py)
         self.extras = {}  # more facts about the object, for the browser (glTF extras; Blender custom properties)
         self.floods = []  # what floodlights shine on (Kit.floodlit): (first triangle, end, foot, reach); not exported
+        self.pools = []  # lamps high above the street (Kit.lamplit): (place, reach, power); not exported
         self.attribute_order = []
         self.triangles = []  # (a, b, c) vertex indices, counter-clockwise seen from outside
         self.normals = []  # one unit normal per corner: 3 per triangle
@@ -427,6 +428,10 @@ class Builder:
             self.swatch, self.slot, self._attr, self._uv = saved
 
     # -- adding geometry ----------------------------------------------------------------------
+
+    def placed(self, p):
+        """Where a point of the present space lies in the model."""
+        return m_point(self._stack[-1], p)
 
     def add(self, piece, local_uv=None, mask=None, keep=False):
         """Add a piece. local_uv(point) -> (s, t) in [0, 1] spreads UVMap across the swatch texel.

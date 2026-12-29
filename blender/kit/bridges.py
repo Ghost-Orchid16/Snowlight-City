@@ -178,6 +178,7 @@ def _gate(k, half, stone, trim, seed):
         x = s * (half + 0.5 * leg)
         k.put(shapes.lathe([(0.34, 0.0), (0.3, 0.3), (0.1, 0.5), (0.08, 0.9)], 8, (x, 0.0, high + 1.3), caps=(None, "flat")), IRON)
         k.put(shapes.ellipsoid((x, 0.0, high + 2.55), (0.42, 0.42, 0.46), 12, 7), "lamp_gold")
+        k.lamplit(x, 0.0, high + 2.55, 7.0, 1.0)
         for f in (-1.0, 1.0):
             k.put(cube((s * (half + 0.5 * leg) - 0.16, f * (deep + 0.02), 3.3), (s * (half + 0.5 * leg) + 0.16, f * (deep + 0.34), 3.42), 0.0), IRON)
             k.put(shapes.ellipsoid((x, f * (deep + 0.22), 3.68), (0.2, 0.2, 0.26), 10, 6), "lamp_gold")

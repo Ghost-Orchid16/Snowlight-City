@@ -41,7 +41,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { SNOW } from '../config/game';
-import { drawFull } from '../core/fullScreen';
+import { drawFull, prepareFull } from '../core/fullScreen';
 import { TOWN } from './land';
 import { CROSSINGS, RIVER_ROW, STREETS_X, STREETS_Z } from './layout';
 import { noiseSheet, SHEET_PARS } from './noiseSheet';
@@ -240,6 +240,7 @@ export class SnowMap {
     const before = this.renderer.getRenderTarget();
     drawFull(this.renderer, this.fill, this.target);
     this.renderer.setRenderTarget(before);
+    void prepareFull(this.renderer, [this.more, this.less]); // for later on
     this.count = 0;
     draw();
     this.flush();

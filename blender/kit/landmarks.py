@@ -9,7 +9,6 @@ from .building import SIDES, Building
 from .civic import portico, steps
 from .flats import crown
 from .mesh import m_rotate, m_translate
-from .shade import is_lit
 from .shapes import box_between as cube
 from .skyline import Outline
 from .towers import lamp_line, simple_window
@@ -168,6 +167,7 @@ def city_hall(spec, palette):
         roofs.dome_snow(k, (0.0, 0.0, t + 4.7), 2.7, 3.2, segments=16, seed=B.iseed + 13)
         k.put(shapes.lathe([(0.62, 0.0), (0.62, 0.3)], 8, (0.0, 0.0, t + 7.8), caps=(None, "flat"), smooth=False), trim)
         k.put(shapes.lathe([(0.4, 0.0), (0.4, 1.1)], 8, (0.0, 0.0, t + 8.1), caps=(None, None)), "lamp_gold")
+        k.lamplit(0.0, 0.0, t + 8.9, 5.0, 0.8)
         k.put(shapes.lathe([(0.7, 0.0), (0.12, 0.9), (0.05, 3.2), (0.0, 3.3)], 8, (0.0, 0.0, t + 9.2), caps=("flat", None)), gold)
     return B.finish()
 
@@ -257,6 +257,7 @@ def school(spec, palette):
                 k.put(cube((1.12 * math.cos(a) - 0.09, 1.12 * math.sin(a) - 0.09, z), (1.12 * math.cos(a) + 0.09, 1.12 * math.sin(a) + 0.09, z + 2.0), 0.0, ("-z", "+z")), sash)
         k.put(shapes.lathe([(0.5, 0.0), (0.46, 0.1), (0.3, 0.55), (0.2, 0.8), (0.0, 0.86)], 12, (0.0, 0.0, z + 0.75), caps=("flat", None)), "gold_trim")
         k.put(shapes.ellipsoid((0.0, 0.0, z + 0.3), (0.16, 0.16, 0.16), 8, 5), "lamp_gold")
+        k.lamplit(0.0, 0.0, z + 0.3, 7.0, 0.9)
         k.put(shapes.lathe([(0.9, 0.0), (1.45, 0.0), (1.45, 0.22), (1.1, 0.5), (0.5, 1.2), (0.2, 2.0), (0.0, 2.3)], 8, (0.0, 0.0, z + 2.0), phase=turn, caps=(None, None)), B.colour("cupola", "copper_green"))
         k.snow(shapes.lathe([(1.46, 0.2), (1.36, 0.36), (1.02, 0.66), (0.52, 1.24)], 8, (0.0, 0.0, z + 2.0), phase=turn))
         k.put(shapes.cylinder((0.0, 0.0, z + 4.2), 0.03, 1.4, segments=5), "gold_trim")
@@ -481,9 +482,7 @@ def market_hall(spec, palette):
         roofs.gable_roof(k, y0 - 1.4, y0 + 2.4, -half + 0.1, half - 0.1, 5.5, 30.0, swatch="shingle_grey", wall=iron, trim=iron, overhang=0.2, gable_over=0.12, seed=B.iseed + 1, gable_walls=(True, False))
     # Low roofs along both sides, a band of windows above them, and the vault of glass, which glows as one.
     nave, low, sill = 0.3 * d, 7.4, 8.8
-    k.pane, glow = "glass_plain", B.window_seed()
-    while not is_lit(palette.surfaces, k.pane, glow):
-        glow = B.window_seed()
+    k.pane, glow = "glass_lantern", B.window_seed()
     for turn in (0.0, 180.0):
         with k.b.at(m_rotate("z", turn)):
             slope = [(-y1 - 0.4, eave - 0.05), (-nave, low), (-nave, low + 0.16), (-y1 - 0.4, eave + 0.11)]

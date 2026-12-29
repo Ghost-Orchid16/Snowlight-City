@@ -1,5 +1,5 @@
 /**
- * Shader switches that every material of the city shares (relief, shadow filter, night). They follow the
+ * Shader switches that every material of the city shares (shadow filter, night). They follow the
  * quality level, and are `#define`s, so that what is switched off costs nothing.
  */
 import type { Material } from 'three';
@@ -8,11 +8,10 @@ import type { Material } from 'three';
 const switches: Record<string, number> = {
   NIGHT: 0, // 1: the night with its haze (night.ts); 0: studio light
   SHADE: 1, // 1: the soft shade and window light that the kit has stored (shade.ts); 2: nothing but that
-  LAMPS: 0, // how many lamps light a pixel, times four (lamps.ts)
+  LAMPS: 0, // 1: the city's lamps are on (lamps.ts)
   MIRROR: 0, // 1: ice, water and wet road show the city (core/mirror.ts)
   MOON_TAPS: 0, // looks into the moon's shadow map for soft edges; 0: a plain filter (moon.ts)
-  SURF_BUMP: 1, // 1: relief catches the light (surfaces.ts)
-  SURF_STEPS: 1, // steps along the view into relief and rooms
+  ROAD: 1, // 1: roads and paving may be among these models; 0: there are none, so that they need no code for them
   MOVING: 0, // 1: parts of these models move (movers.ts)
   BANK: 0, // 1: it rises as the map of the snow says (banks.ts)
   CITY: 0, // 1: roads and paths follow the city's own streets and its map of the snow (snowMap.ts)

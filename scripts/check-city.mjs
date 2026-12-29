@@ -2,6 +2,7 @@
 //
 //   npm run check:city              every building fits its lot and stands on its own ground; nothing stands in
 //                                   a road, a crossing, a doorway, a path or another thing; the roads have no gaps;
+//                                   what the first picture shows from close by is in the files that come first;
 //                                   half an hour of traffic, in which nobody is run over, no car drives into another, and
 //                                   nobody stands about for ever
 //   npm run check:city -- --plan    only the map, without the half hour of traffic
@@ -243,7 +244,18 @@ try {
   }
   if (closest < 0.8) problems.push(`two skaters come within ${closest.toFixed(2)} m of each other`);
 
-  // 7. Half an hour with as many cars and people as there can be (Quality: High).
+  // 7. Whatever the first picture shows from close by is in the files that come first.
+  const { START_FAMILIES } = await vite.ssrLoadModule('/src/core/files.ts');
+  const { CAMERA } = await vite.ssrLoadModule('/src/config/game.ts');
+  const { REACH } = await vite.ssrLoadModule('/src/world/city.ts');
+  const [pitch, yaw] = [CAMERA.pitchDeg, CAMERA.yawDeg].map((degrees) => (degrees * Math.PI) / 180);
+  const flatly = CAMERA.defaultDistance * Math.cos(pitch);
+  for (const spot of [...all, ...buildings]) {
+    const far = Math.hypot(spot.x - flatly * Math.sin(yaw), CAMERA.defaultDistance * Math.sin(pitch), spot.z - flatly * Math.cos(yaw));
+    if (far < REACH.find(([test]) => test.test(spot.model))[1][0] && !START_FAMILIES.includes(spot.model.split('/')[0])) problems.push(`${name(spot)} is only ${far.toFixed(0)} m from the first picture, but not in its files (START_FAMILIES)`);
+  }
+
+  // 8. Half an hour with as many cars and people as there can be (Quality: High).
   if (!process.argv.includes('--plan')) {
   const { Traffic } = await vite.ssrLoadModule('/src/world/traffic.ts');
   const { Walkers } = await vite.ssrLoadModule('/src/world/walkers.ts');

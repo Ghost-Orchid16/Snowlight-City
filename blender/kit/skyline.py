@@ -8,11 +8,11 @@ Their walls come from towers.py. At their foot people walk past shop windows and
 import math
 from contextlib import nullcontext
 
-from . import letters, parts, roofs, shapes, trees
+from . import decks, letters, parts, roofs, shapes
 from .building import SIDES, Building
 from .mesh import m_rotate, m_translate
 from .shapes import box_between as cube
-from .towers import curtain, lamp_line, simple_window, slots
+from .towers import curtain, flood_breaks, lamp_line, panels, simple_window, slots
 
 SHOPS = ("glass_cafe", "glass_books", "glass_flowers", "glass_jars", "glass_toys", "glass_cafe_blue")
 
@@ -85,17 +85,18 @@ def foot(B, block, *, stone, trim, gold, sign, half=2.8, storeys=((5.9, 8.3),)):
                 parts.band(k, u0 - out, u1 + out, z, high, out, trim)
 
 
-def shaft(B, block, *, bay, slot, storey, z0, z1, stone, spandrel, pier=True):
-    """The walls of a tower's shaft: windows in tall slots between piers, on all four sides."""
+def shaft(B, block, *, bay, slot, storey, z0, z1, stone, spandrel, breaks=()):
+    """The walls of a tower's shaft: windows in tall slots between piers, on all four sides. breaks: see Building.walls()."""
     counts = {side: max(2, int((block.span(side)[1] - block.span(side)[0]) / bay)) for side in SIDES}
     for side, bays in counts.items():
         u0, u1 = block.span(side)
         for c in range(bays):
             xc = u0 + (u1 - u0) * (c + 0.5) / bays
             block.hole(side, xc - slot / 2.0, xc + slot / 2.0, z0, z1)
-    B.walls(block)
+    B.walls(block, breaks)
+    seeds = B.tenants(counts, int(round((z1 - z0) / storey)))
     for side, bays in counts.items():
-        slots(B, block, side, z0, z1, bays, slot, storey, reveal=stone, spandrel=spandrel, pier=stone if pier else None)
+        slots(B, block, side, z0, z1, bays, slot, storey, seeds, reveal=stone, spandrel=spandrel, pier=stone, breaks=breaks)
 
 
 def pier_tower(spec, palette):
@@ -115,15 +116,14 @@ def pier_tower(spec, palette):
         x, y = w / 2.0 - dx, d / 2.0 - dy
         back = (x, y) != outer
         if back:  # the roof that this slab stands on
-            clutter = [(-x, x, -y, y)]
-            if outer[0] - x > 2.6:
-                clutter.append(roofs.ac_unit(k, -outer[0] + 1.4, 0.6, z - 0.6, w=1.2, d=1.6, seed=B.iseed + n))
-                clutter.append(roofs.ac_unit(k, outer[0] - 1.4, -1.2, z - 0.6, w=1.2, d=1.6, seed=B.iseed + n + 9))
-            roofs.flat_roof(k, -outer[0], outer[0], -outer[1], outer[1], z - 0.6, z, wall=stone, coping=trim, thick=0.3, blocks=clutter, seed=B.iseed + n)
+            stands = decks.terrace(B, (0.3 - outer[0], outer[0] - 0.3, 0.3 - outer[1], outer[1] - 0.3), (-x, x, -y, y), z - 0.6)
+            roofs.flat_roof(k, -outer[0], outer[0], -outer[1], outer[1], z - 0.6, z, wall=stone, coping=trim, thick=0.3, blocks=stands, seed=B.iseed + n)
         top = z + floors * storey + 1.5
         block = B.block(-x, x, -y, y, z - 0.6 if back else z, top, stone)
-        with k.floodlit(z, 13.0) if back else nullcontext():
-            shaft(B, block, bay=2.7, slot=1.4, storey=storey, z0=z + 0.4, z1=z + 0.4 + floors * storey, stone=stone, spandrel=B.colour("spandrel", "glass_spandrel"))
+        reach = 12.0 if n == len(steps) - 1 else 7.0
+        with k.floodlit(z, reach) if back else nullcontext():
+            shaft(B, block, bay=2.7, slot=1.4, storey=storey, z0=z + 0.4, z1=z + 0.4 + floors * storey, stone=stone, spandrel=B.colour("spandrel", "glass_spandrel"),
+                  breaks=flood_breaks(z, reach) if back else ())
         if back:
             lamp_line(k, -x, x, -y, y, z - 0.3)
         for side in SIDES:
@@ -131,40 +131,15 @@ def pier_tower(spec, palette):
             with B.facade(block, side):
                 parts.band(k, u0 - 0.1, u1 + 0.1, top - 0.55, 0.45, 0.14, trim)
         outer, z = (x, y), top
-    # The roof garden of the owners: a hall of glass, firs with lights, and a mast.
+    # On top the owners have a winter garden, with firs beside it, and behind it a star of snowflakes over the machines.
     x, y = outer
-    roofs.flat_roof(k, -x, x, -y, y, z - 0.6, z, wall=stone, coping=trim, thick=0.3, blocks=[(-2.4, 2.4, -1.7, 1.7)], seed=B.iseed + 20)
-    hall = B.block(-2.4, 2.4, -1.7, 1.7, z - 0.6, z + 2.6, gold)
-    for side in SIDES:
-        u0, u1 = hall.span(side)
-        hall.hole(side, u0 + 0.2, u1 - 0.2, z + 0.1, z + 2.3)
-    B.walls(hall)
-    for side in SIDES:
-        u0, u1 = hall.span(side)
-        with B.facade(hall, side), k.panes("glass_hall"):
-            parts.glazed_grid(k, u0 + 0.2, u1 - 0.2, z + 0.1, z + 2.3, 3, 1, 0.0, B.window_seed(), gold)
-    k.put(cube((-2.7, -2.0, z + 2.6), (2.7, 2.0, z + 2.85), 0.02), gold)
-    k.snow(shapes.snow_field(-2.68, 2.68, -1.98, 1.98, z + 2.85, 0.16, cell=0.45, seed=B.iseed + 21))
-    k.put(shapes.lathe([(0.16, 0.0), (0.05, 9.0)], 6, (0.0, 0.0, z + 2.85), caps=(None, "flat")), "steel")
-    roofs.beacon(k, 0.0, 0.0, z + 12.0)
-    for s in (-1.0, 1.0):
-        for t in (0.55, 0.85):
-            fx = s * (2.4 + (x - 2.4) * t)
-            if x > 4.0:
-                rooftop_fir(k, fx, 0.0, z - 0.5, 2.2, B.iseed + int(10 * fx))
+    low = z - 0.6
+    stands = [decks.glasshouse(B, -0.6 * x, 0.6 * x, -0.74 * y, 0.2 * y, low, 2.6, 2.3, frame=gold, foot=trim),
+              decks.plant_room(B, -0.6 * x, 0.6 * x, 0.4 * y, 0.84 * y, low, 3.2, wall=stone, trim=gold)]
+    stands += [decks.fir(k, s * 0.8 * x, t * y, low, 2.5, B.iseed + int(9 * s + 5 * t)) for s in (-1.0, 1.0) for t in (-0.78, -0.3, 0.2)]
+    roofs.flat_roof(k, -x, x, -y, y, low, z, wall=stone, coping=trim, thick=0.3, blocks=stands, seed=B.iseed + 20)
+    decks.snow_star(k, 0.0, 0.62 * y, low + 3.36, 6.4)
     return B.finish()
-
-
-def rooftop_fir(k, x, y, z, high, seed):
-    """A small fir in a tub, with a few lights."""
-    k.put(cube((x - 0.32, y - 0.32, z), (x + 0.32, y + 0.32, z + 0.5), 0.02, ("-z",)), "wood_brown")
-    with k.b.at(m_translate((x, y, z + 0.45))):
-        trees.light_fir(k, high, [(0.06 * high, 0.34 * high), (0.33 * high, 0.26 * high), (0.62 * high, 0.17 * high), (0.9 * high, 0.05 * high)], 4,
-                        ("fir_green", "fir_light"), seed)
-        for i in range(10):
-            t = (i + 0.5) / 10.0
-            a, r = 2.4 * i, (0.34 * (1.0 - 0.85 * t) + 0.02) * high
-            parts.bulb(k, r * math.cos(a), r * math.sin(a), (0.12 + 0.78 * t) * high, i, (0.05, 0.05, 0.05), ("bulb_warm", "bulb_gold")[i % 2])
 
 
 def _dormer(k, seed, wide, high, wall, roof):
@@ -216,7 +191,7 @@ def pyramid_tower(spec, palette):
     roofs.snow_ring(k, -inner - 0.35, inner + 0.35, -inner - 0.35, inner + 0.35, eave + 0.45, 0.6, B.iseed + 4)
     high = spec.get("roof", 1.5) * inner
     around = math.radians(45.0)
-    slope = [(1.0, 0.0), (0.8, 0.27), (0.13, 1.0)]  # flared at its foot
+    slope = [(1.0, 0.0), (0.8, 0.27), (0.63, 0.455), (0.4, 0.705), (0.13, 1.0)]  # flared at its foot
     with k.floodlit(eave, 1.15 * high):
         k.put(shapes.lathe([(r * inner * math.sqrt(2.0), z_ * high) for r, z_ in slope], 4, (0.0, 0.0, eave + 0.45), phase=around, caps=(None, "flat"), smooth=False), copper)
     lamp_line(k, -inner - 0.1, inner + 0.1, -inner - 0.1, inner + 0.1, eave + 0.46)
@@ -305,8 +280,9 @@ def round_tower(spec, palette):
     walls = Outline(rim)
     for n, floors in enumerate(spec["lengths"]):
         top = z + floors * storey
+        seeds = B.tenants({side: panels(walls, side, 1.9) for side in walls.sides}, floors)
         for side in walls.sides:
-            curtain(B, walls, side, z, top, storey, 1.9, spandrel=spandrel, band=spec.get("band", 0.9), mullion=mullion, parapet=0.0)
+            curtain(B, walls, side, z, top, storey, 1.9, seeds, spandrel=spandrel, band=spec.get("band", 0.9), mullion=mullion, parapet=0.0)
         for side in walls.sides:
             u0, u1 = walls.span(side)
             with B.facade(walls, side):
@@ -324,10 +300,12 @@ def round_tower(spec, palette):
                 k.put(cube((-0.55, -0.09, 0.0), (0.55, 0.09, 5.2 + 1.2 * math.cos(2.0 * a) ** 2), 0.0, ("-z",)), mullion, keep=True)
     k.put(shapes.loft(_rings(rim, ((0.815, z + 0.2), (0.815, z + 0.5)))), "flood_lamp")
     k.snow(shapes.loft(_rings(rim, ((0.8, z + 4.2), (0.74, z + 4.4), (0.4, z + 4.5), (0.0, z + 4.5)))))
-    k.put(shapes.lathe([(0.9, 0.0), (0.7, 2.2), (0.22, 2.6), (0.08, 15.0)], 8, (0.0, 0.0, z + 4.2), caps=(None, "flat"), smooth=False), "steel")
+    decks.landing_pad(k, 0.0, 0.0, z + 4.4, 0.62 * r)
+    mast = (-0.72 * r * math.sin(0.5), 0.72 * r * math.cos(0.5), z + 4.2)  # beside the pad, at the back
+    k.put(shapes.lathe([(0.6, 0.0), (0.45, 2.2), (0.2, 2.6), (0.08, 15.0)], 8, mast, caps=(None, "flat"), smooth=False), "steel", keep=True)
     for h in (6.0, 9.5):
-        k.put(shapes.torus((0.0, 0.0, z + 4.2 + h), 0.36, 0.07, segments=8, sides=4), "bulb_red")
-    roofs.beacon(k, 0.0, 0.0, z + 19.4)
+        k.put(shapes.torus((mast[0], mast[1], mast[2] + h), 0.36, 0.07, segments=8, sides=4), "bulb_red")
+    roofs.beacon(k, mast[0], mast[1], mast[2] + 15.2)
     return B.finish()
 
 
@@ -347,11 +325,11 @@ def slant_tower(spec, palette):
     low = z - 0.6 + floors * storey
     more = spec.get("more", 5)  # floors that the back is higher than the front
     high = low + more * storey
-    curtain(B, tower, "front", z - 0.6, low, storey, 1.8, spandrel=spandrel, mullion=mullion, parapet=0.0)
-    curtain(B, tower, "back", z - 0.6, high, storey, 1.8, spandrel=spandrel, mullion=mullion, parapet=0.0)
+    seeds = B.tenants({side: panels(tower, side, 1.8) for side in SIDES}, floors + more)
+    for side in SIDES:
+        curtain(B, tower, side, z - 0.6, high if side == "back" else low, storey, 1.8, seeds, spandrel=spandrel, mullion=mullion, parapet=0.0, plant=(floors // 2,))
     for side in ("right", "left"):
-        curtain(B, tower, side, z - 0.6, low, storey, 1.8, spandrel=spandrel, mullion=mullion, parapet=0.0)
-        with B.facade(tower, side), k.panes("glass_hall"):  # the glass gable beside the garden
+        with B.facade(tower, side), k.panes("glass_garden"):  # the glass gable beside the garden
             s = 1.0 if side == "right" else -1.0
             corners = [(-s * y, low), (s * y, low), (s * y, high)][::int(s)]
             k.glass(min(-y, 6.0 * s - y), max(y, 6.0 * s + y), low - 6.0, high, 0.0, B.window_seed(), outline=corners)  # its middle lies inside the gable
@@ -363,8 +341,9 @@ def slant_tower(spec, palette):
                 k.put(cube((a, -0.07, low + i * storey - 0.05), (c, 0.0, low + i * storey + 0.05), 0.0, ("+y",)), mullion)
     rise = math.degrees(math.atan2(high - low, d))
     length = math.hypot(high - low, d)
-    with k.b.at(m_translate((0.0, -y, low)), m_rotate("x", rise - 90.0)), k.panes("glass_hall"):
-        parts.glazed_grid(k, -x, x, 0.0, length, int(w / 1.8), 2 * more, 0.0, B.window_seed(), mullion, bar=0.12, deep=0.14)
+    with k.b.at(m_translate((0.0, -y, low)), m_rotate("x", rise - 90.0)), k.panes("glass_garden"):
+        for n in range(more):  # a terrace of the garden behind every row of panes
+            parts.glazed_grid(k, -x, x, length * n / more, length * (n + 1) / more, int(w / 1.8), 2, 0.0, B.window_seed(), mullion, bar=0.12, deep=0.14)
     # A frame of steel along its edges, lamps under the ridge, and snow that has slid down to the foot.
     for s in (-1.0, 1.0):
         k.put(shapes.tube([(s * x, -y, low), (s * x, y, high)], 0.28, segments=6), mullion)
@@ -385,7 +364,7 @@ def terrace_tower(spec, palette):
     B = Building(spec, palette)
     k = B.k
     k.pane = "glass_office"
-    mullion, spandrel, wood = B.colour("mullion", "steel"), B.colour("spandrel", "limestone"), "wood_planks"
+    mullion, spandrel = B.colour("mullion", "steel"), B.colour("spandrel", "limestone")
     storey, z = 3.6, 0.0
     boxes = spec["boxes"]
     for n, (cx, cy, w, d, floors) in enumerate(boxes):
@@ -395,33 +374,28 @@ def terrace_tower(spec, palette):
             foot(B, B.block(x0, x1, y0, y1, 0.0, z, B.colour("base", "granite")), stone=B.colour("base", "granite"), trim=mullion, gold=mullion, sign=spec["sign"])
         top = z + floors * storey
         block = B.block(x0, x1, y0, y1, z, top, spandrel)
+        seeds = B.tenants({side: panels(block, side, 1.9) for side in SIDES}, floors)
         for side in SIDES:
-            curtain(B, block, side, z, top, storey, 1.9, spandrel=spandrel, band=1.05, mullion=mullion, parapet=1.0)
-        above = boxes[n + 1] if n + 1 < len(boxes) else None
-        inside = (above[0] - above[2] / 2.0, above[0] + above[2] / 2.0, above[1] - above[3] / 2.0, above[1] + above[3] / 2.0) if above else (cx - 0.22 * w, cx + 0.22 * w, cy - 0.2 * d, cy + 0.2 * d)
-        spots = []
-        for i in range(12):  # firs where the step is wide enough
-            t = (i + 0.5) / 12.0
-            for fx, fy in ((x0 + 1.3, y0 + d * t), (x1 - 1.3, y0 + d * t), (x0 + w * t, y0 + 1.3), (x0 + w * t, y1 - 1.3)):
-                if inside[0] - 0.9 < fx < inside[1] + 0.9 and inside[2] - 0.9 < fy < inside[3] + 0.9:
-                    continue
-                if fx < x0 + 1.0 or fx > x1 - 1.0 or fy < y0 + 1.0 or fy > y1 - 1.0 or any(math.hypot(fx - a, fy - b) < 3.4 for a, b in spots):
-                    continue
-                spots.append((fx, fy))
-        for i, (fx, fy) in enumerate(spots[:7]):
-            rooftop_fir(k, fx, fy, top + 0.05, 2.0 + 0.5 * parts.rand(B.iseed, 10 * n + i), B.iseed + 10 * n + i)
-        if above:
-            poles = [(x0 + 0.5, y0 + 0.5), (x1 - 0.5, y0 + 0.5), (x1 - 0.5, y1 - 0.5), (x0 + 0.5, y1 - 0.5)]
-            for px, py in poles:
-                k.put(shapes.cylinder((px, py, top), 0.05, 3.4, segments=5), mullion)
-            path = [(px, py, top + 3.3) for px, py in poles]
-            parts.string_lights(k, path + path[:1], ["bulb_warm"], sag=0.5, spacing=0.8, seed=B.iseed + n)
+            curtain(B, block, side, z, top, storey, 1.9, seeds, spandrel=spandrel, band=1.05, mullion=mullion, parapet=1.0)
+        deck, seed = top + 0.05, B.iseed + 11 * n
+        if n + 1 < len(boxes):  # the wider step beside the next box is a terrace, the wider one before or behind it an avenue of trees
+            ax, ay, aw, ad = boxes[n + 1][:4]
+            inside = (ax - aw / 2.0, ax + aw / 2.0, ay - ad / 2.0, ay + ad / 2.0)
+            gx0, gx1 = (inside[1] + 0.5, x1 - 0.5) if x1 - inside[1] > inside[0] - x0 else (x0 + 0.5, inside[0] - 0.5)
+            front = inside[2] - y0 > y1 - inside[3]
+            row, corner = (0.5 * (y0 + inside[2]), y1 - 2.2) if front else (0.5 * (y1 + inside[3]), y0 + 2.2)
+            stands = [inside, decks.garden(k, gx0, gx1, cy - 0.27 * d, cy + 0.27 * d, deck, seed, firs=2), decks.cooling_tower(k, 0.5 * (gx0 + gx1), corner, deck, 2.2, seed=seed)]
+            count = int((w - 3.2) / 3.3)
+            for i in range(count + 1):
+                x = x0 + 1.6 + (w - 3.2) * i / count
+                stands.append(decks.bare_tree(k, x, row, deck, 1.1, seed + i) if i % 2 else decks.fir(k, x, row, deck, 2.6 + 0.6 * parts.rand(seed, i), seed + i))
         else:
-            ix0, ix1, iy0, iy1 = inside
-            k.put(cube((ix0, iy0, top), (ix1, iy1, top + 3.4), 0.03, ("-z",)), wood)
-            k.snow(shapes.snow_field(ix0, ix1, iy0, iy1, top + 3.4, 0.18, cell=0.5, seed=B.iseed + 7))
-            k.put(shapes.lathe([(0.12, 0.0), (0.05, 6.0)], 6, (cx, cy, top + 3.4), caps=(None, "flat")), "steel")
-            roofs.beacon(k, cx, cy, top + 9.5)
-        roofs.flat_roof(k, x0, x1, y0, y1, top + 0.05, top + 1.0, wall=mullion, coping=mullion, thick=0.2, blocks=[inside], seed=B.iseed + 11 * n)
+            stands = [decks.glasshouse(B, cx - 0.37 * w, cx + 0.37 * w, cy + 0.02 * d, cy + 0.4 * d, deck, 2.6, 2.0, frame=mullion, foot=spandrel),
+                      decks.garden(k, cx - 0.37 * w, cx + 0.14 * w, cy - 0.4 * d, cy - 0.06 * d, deck, seed, firs=2),
+                      roofs.bulkhead(k, cx + 0.22 * w, cx + 0.38 * w, cy - 0.38 * d, cy - 0.18 * d, deck, 2.6, swatch=spandrel, seed=seed)]
+            mast = (cx + 0.3 * w, cy - 0.28 * d, deck + 2.6)
+            k.put(shapes.lathe([(0.14, 0.0), (0.05, 8.0)], 6, mast, caps=(None, "flat")), "steel")
+            roofs.beacon(k, mast[0], mast[1], mast[2] + 8.15)
+        roofs.flat_roof(k, x0, x1, y0, y1, deck, top + 1.0, wall=mullion, coping=mullion, thick=0.2, blocks=stands, seed=seed)
         z = top
     return B.finish()

@@ -269,6 +269,18 @@ So the corner below is built as planned, at full quality, but it stands in the m
 
 **Built by 27 Dec:** 120 blocks, 1,338 buildings (what exactly stands in `docs/PROGRESS.md`). **Approved by the user on 28 Dec.**
 
+### Asked on 28 Dec 2026, before Phase 2: high-rises, speed and loading
+
+**The user's words,** with a picture of downtown from above: "wait all these high rise buildings doesnt follow the rules i told for a good look which were those 12 keywords … make the changes required to make it as i want also its very laggy and it take alot of time just to load so fix it that fully loads fast and is smooth while playing then i will tell if to start phase 2".
+
+| | Done when |
+|---|---|
+| **High-rises** | From the angle and distance of the user's picture, each of the twelve look steps can be seen, on every quality level |
+| **Smooth** | The usual view on Medium has at most 0.6 million triangles, no shader reads more than 14 pictures, and stepping down never takes a look step away |
+| **Loading** | The first picture waits only for what one sees in it; everything else comes in while the player looks round |
+
+**Done on 29 Dec** (what exactly stands in `docs/PROGRESS.md`). Only the user's laptop can tell how fast it really runs. **STOP:** Phase 2 waits for the user's word.
+
 ### Order of work: the core look and architecture come first
 1. The layout data, the road, kerb and pavement geometry, and the camera (pan, zoom, clamp).
 2. **The look:** night lighting, fake lamp pools, the window shader, bloom, tilt-shift, vignette, colour grade, snowfall. Placeholders stand in until the GLBs arrive.

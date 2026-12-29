@@ -22,7 +22,7 @@ npm run shoot -- --draft --views cat-trees-0,cat-trees-1-0-d --query "yaw=45&pit
 
 **To ship them with the game:** `npm run draft && npm run models` writes `public/models` (all but the pipeline test), and `npm run verify-models` checks what is in there. Positions are rounded to a millimetre on the way.
 
-**The city:** `city` is the game's start, `city-whole` the whole town, and `city-near`, `-half`, `-square`, `-park`, `-shops`, `-rows`, `-homes`, `-downtown`, `-rink`, `-hall`, `-church`, `-chapel`, `-school`, `-river`, `-bridges`, `-lofts`, `-market`, `-lake`, `-street` and `-roofs` its parts (`src/world/city.ts`). `t=20` shows the 20th second.
+**The city:** `city` is the game's start, `city-whole` the whole town, and `city-near`, `-half`, `-square`, `-park`, `-shops`, `-rows`, `-homes`, `-downtown`, `-towers`, `-rink`, `-hall`, `-church`, `-chapel`, `-school`, `-river`, `-bridges`, `-lofts`, `-market`, `-lake`, `-street` and `-roofs` its parts (`src/world/city.ts`). `t=20` shows the 20th second.
 
 **While working on the map:** `npm run check:city -- --plan` leaves the traffic out (5 seconds), and `--map file.json` writes down where everything stands.
 
@@ -50,6 +50,8 @@ npm run shoot -- --draft --views cat-trees-0,cat-trees-1-0-d --query "yaw=45&pit
 
 - **Vehicles** (`kit/vehicles.py`): sedan, wagon, pickup, van, school bus and the snowplough. Their wheels are parts that turn (`_PART`), and `snowed_in` buries one in snow.
 - **More kit modules:** `skyline.py` (tall towers), `flats.py` (blocks of flats, lofts, offices), `landmarks.py`, `bridges.py`, `grounds.py` (park, gardens and lake).
+- **What stands on flat roofs** (`kit/decks.py`): roof gardens with planks, firs and strings of bulbs, winter gardens, landing pads, cooling towers that steam, terraces, a glowing snowflake. Three towers choose theirs with `"roof"` in `catalogue.json` (`garden`, `pad`, `winter garden`).
+- **Office windows** take their seeds from `building.tenants`: neighbours on a floor share one, so they are lit together.
 - **Streets** (`kit/avenue.py`): the 12 m wide road with parking at the kerb, its crosswalk, crossing and bend, and 56 m long pavements. The snow on them is not in the models: the browser draws it.
 - **Traffic light:** every lamp is a part of its own, and the browser says which one is on.
 - **Backs of houses** (`kit/rears.py`, `wall_windows_*`): plain back walls with a few lit windows, because one can walk round a block.
@@ -95,7 +97,8 @@ Nobody places lamps for the browser. When a model is built, the kit finds everyt
 - **What gives light:** colours with a `glow` in `palette.json` (a street lamp's globe is 1, a Christmas bulb 2) and lit windows (`surfaces.lit` says how many of a kind are). `surfaces.light` holds the colour of each kind of window.
 - **A source** has a `kind`, a place (`at`), a `power` and a `colour`, or for windows and signs half their width (`half`) and which way they shine (`way`). Windows near the ground also have half their height (`tall`): only these throw a shaft of light on to the pavement. At most 24 for each model.
 - **Sign boards:** `parts.sign_board` hides a slim lamp in the colour `sign_lamp` under its cap, so every sign made with it is lit. Letters in `bulb_warm` glow by themselves (diner, hotels, cinema). A board in the colour `sign_lit` is lit from inside (the cinema's marquee).
-- **Floodlights:** build a wall inside `with k.floodlit(foot, reach):` and it is lit from its foot upwards. `towers.lamp_line` puts the lamps there (colour `flood_lamp`). This light is baked into `_SHADE`, so it costs nothing while the game runs and also shows on Low.
+- **Floodlights:** build a wall inside `with k.floodlit(foot, reach):` and it is lit from its foot upwards. `towers.lamp_line` puts the lamps there (colour `flood_lamp`). This light is baked into `_SHADE`, so it costs nothing while the game runs.
+- **Lamps high up:** the browser lights the first 12 m above the ground only. For a lamp on a roof, `k.lamplit(x, y, z, reach, power)` bakes its pool of light in as well.
 - **Anything tall** gets a red `roofs.beacon` on its tip.
 - **In the browser**, `src/world/lamps.ts` lights everything near a source, and `beams.ts` makes its light show in the air.
 

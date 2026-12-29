@@ -214,7 +214,8 @@ export class Ways {
     let far: number = Ways.FAR;
     for (const [ax, az, ex, ez, half] of this.parts.at(x, z)) {
       const t = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez)));
-      far = Math.min(far, Math.hypot(ax + t * ex - x, az + t * ez - z) - half);
+      const [dx, dz] = [ax + t * ex - x, az + t * ez - z];
+      far = Math.min(far, Math.sqrt(dx * dx + dz * dz) - half);
     }
     return far;
   }
@@ -258,5 +259,9 @@ export function footprint({ model, x, z, turn }: Spot, most = Infinity): [x0: nu
 }
 
 /** Metres from a place to a rectangle (0 inside it). */
-export const outside = ([x0, x1, z0, z1]: readonly [number, number, number, number], x: number, z: number): number => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
+export function outside([x0, x1, z0, z1]: readonly [number, number, number, number], x: number, z: number): number {
+  const dx = Math.max(x0 - x, 0, x - x1);
+  const dz = Math.max(z0 - z, 0, z - z1);
+  return Math.sqrt(dx * dx + dz * dz); // Math.hypot() is many times slower, and the land asks millions of times
+}
 

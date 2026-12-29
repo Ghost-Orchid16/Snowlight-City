@@ -36,6 +36,7 @@ export class Renderer {
     this.three.outputColorSpace = SRGBColorSpace;
     this.three.toneMapping = AgXToneMapping;
     this.three.toneMappingExposure = 1;
+    this.three.shadowMap.enabled = true;
     this.three.shadowMap.type = PCFShadowMap;
     this.three.info.autoReset = false;
     // three adds up the textures of both halves of a shader, and warns every frame when the sum is above the limit of
@@ -51,10 +52,10 @@ export class Renderer {
     return this.preset;
   }
 
-  applyPreset(preset: QualityPreset): void {
+  /** `scale`: draw the picture smaller than the preset says (1: as it says). */
+  applyPreset(preset: QualityPreset, scale = 1): void {
     this.preset = preset;
-    this.three.shadowMap.enabled = preset.shadows;
-    this.three.setPixelRatio(pixelRatioFor(preset));
+    this.three.setPixelRatio(pixelRatioFor(preset, scale));
     this.resize();
   }
 

@@ -198,6 +198,8 @@ interface MultiDraw {
 
 const NONE = new Int32Array(0);
 
+type Remake = (material: Material, flat: boolean) => Material;
+
 /** What one camera sees of a shelf: which shapes, and for each of them which copies. */
 interface List {
   readonly texture: DataTexture;
@@ -252,7 +254,7 @@ const eyeAt = new Vector3();
 
 export class Stock {
   readonly group = new Group();
-  /** Draw nothing in a finer look than this: for the mirror. */
+  /** Draw nothing in a finer look than this, and nothing that lies flat unless it is 0: for the mirror. */
   least: Look = 0;
   private readonly table: DataTexture;
   private readonly data: Float32Array;
@@ -342,32 +344,47 @@ export class Stock {
     }
   }
 
-  /** Put the shapes of some looks into memory, in meshes of their own. `remake` gives the materials that they are drawn with. */
-  shelve(looks: readonly Look[], remake: (material: Material) => Material = (material) => material): Group {
+  /** Put the shapes of some looks into memory, in meshes of their own. `remake` gives the materials that they are drawn with. What lies flat has a palette mesh to itself: only there are roads. */
+  shelve(looks: readonly Look[], remake?: Remake): Group {
+    const work = this.shelving(looks, remake);
+    for (;;) {
+      const { done, value } = work.next();
+      if (done) return value;
+    }
+  }
+
+  /** The same bit by bit, so that the game can go on in between. Until it is done, nothing changes. */
+  *shelving(looks: readonly Look[], remake: Remake = (material) => material): Generator<void, Group> {
     const { kinds, shelfOf, mirrored, kindOf } = this;
+    const taken: number[] = [];
     const flips = new Set([...kindOf.keys()].filter((i) => mirrored[i]).map((i) => kindOf[i]!));
-    const by = new Map<string, { material: Material; shapes: { shape: BufferGeometry; twice: boolean; slot: number }[] }>();
-    kinds.forEach((kind, k) => {
+    const by = new Map<string, { material: Material; flat: boolean; shapes: { shape: BufferGeometry; twice: boolean; slot: number }[] }>();
+    for (const [k, kind] of kinds.entries()) {
       for (const look of looks) {
         const model = kind.looks[look];
         const slot = 6 * k + 2 * look;
         if (!model || shelfOf[slot]! >= 0) continue;
         for (const { mesh, key } of parts(model)) {
-          const all = by.get(key) ?? { material: mesh.material as Material, shapes: [] };
-          by.set(key, all);
+          const flat = kind.flat === true && key === 'M_Palette';
+          const all = by.get(flat ? `${key}:flat` : key) ?? { material: mesh.material as Material, flat, shapes: [] };
+          by.set(flat ? `${key}:flat` : key, all);
           all.shapes.push({ shape: tidy(mesh.geometry, key, this.moving), twice: flips.has(k), slot });
+          yield;
         }
-        shelfOf[slot] = shelfOf[slot + 1] = this.shelves.length;
+        taken.push(slot);
       }
-    });
+    }
     const group = new Group();
     this.group.add(group);
     if (!by.size) return group;
     const shelf: Shelf = { meshes: [], first: [], count: [] };
+    for (const slot of taken) shelfOf[slot] = shelfOf[slot + 1] = this.shelves.length;
     this.shelves.push(shelf);
-    for (const [key, { material, shapes }] of by) {
-      const layer = new Layer(this.table, pack(shapes), remake(material));
+    for (const [key, { material, flat, shapes }] of by) {
+      const layer = new Layer(this.table, pack(shapes), remake(material, flat));
       layer.name = `${this.name}:${key}`;
+      // What is near hides much of what is further off, and both hide most of what lies on the ground.
+      layer.renderOrder = shapes.every(({ slot }) => kinds[Math.floor(slot / 6)]!.flat) ? 2 : looks.includes(0) ? 0 : 1;
       const [first, count] = [new Int32Array(shelfOf.length), new Int32Array(shelfOf.length)];
       let at = 0;
       for (const { shape, twice, slot } of shapes) {
@@ -470,9 +487,10 @@ export class Stock {
       this.views.set(camera, view);
     }
     seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    if (view.version !== this.version || view.least !== this.least || !view.seen.equals(seen)) {
+    const least = shadow ? 0 : this.least; // three draws the shadows during the first picture that needs them, and that may be the mirror's
+    if (view.version !== this.version || view.least !== least || !view.seen.equals(seen)) {
       view.version = this.version;
-      view.least = this.least;
+      view.least = least;
       view.seen.copy(seen);
       this.pick(view, camera, shadow);
     }
@@ -488,8 +506,8 @@ export class Stock {
   }
 
   /** Look for everything that a camera sees, and put it into lists. */
-  private pick({ lists }: View, camera: Camera, shadow: boolean): void {
-    const { balls, order, chosen, slots, tally, cursor, kinds, shelfOf, least } = this;
+  private pick({ lists, least }: View, camera: Camera, shadow: boolean): void {
+    const { balls, order, chosen, slots, tally, cursor, kinds, shelfOf } = this;
     frustum.setFromProjectionMatrix(seen);
     const { planes } = frustum;
     eyeAt.setFromMatrixPosition(camera.matrixWorld);
@@ -505,7 +523,7 @@ export class Stock {
         const [x, y, z, r] = [balls[4 * i]!, balls[4 * i + 1]!, balls[4 * i + 2]!, balls[4 * i + 3]!];
         for (const { normal, constant } of planes) if (normal.x * x + normal.y * y + normal.z * z + constant < -r) continue copies;
         const slot = this.slot(i, least, shadow);
-        if (slot < 0 || (shadow && kinds[this.kindOf[i]!]!.flat)) continue;
+        if (slot < 0 || ((shadow || least > 0) && kinds[this.kindOf[i]!]!.flat)) continue;
         if (tally[slot]! === 0) found.push(slot);
         tally[slot]! += 1;
         chosen[many] = i;
@@ -513,7 +531,7 @@ export class Stock {
         many += 1;
       }
     }
-    // What lies flat comes last: most of it is hidden by what stands on it.
+    // What lies flat comes last here too.
     const flat = (slot: number): boolean => kinds[Math.floor(slot / 6)]!.flat === true;
     const sorted = [...found.filter((slot) => !flat(slot)), ...found.filter(flat)];
     this.shelves.forEach((shelf, s) => {

@@ -2,9 +2,107 @@
 
 Updated at the end of every work session. Newest entries first.
 
+## Status: 29 Dec 2026, high-rises, speed and loading (waiting for the user)
+
+**Asked by the user on 28 Dec,** with a picture of downtown from above: "wait all these high rise buildings doesnt follow the rules i told for a good look which were those 12 keywords … also its very laggy and it take alot of time just to load so fix it that fully loads fast and is smooth while playing then i will tell if to start phase 2".
+
+**What the picture showed:** the game had dropped to Low because the laptop was too slow, and Low switched off shadows, mirrors, mist, light in the air, relief and tilt-shift. On top of that, the lightest models of the towers, which one sees from up there, had windows lit at random and bare roofs.
+
+**Next:** the user looks at it on the laptop. [Pull request 3](https://github.com/Ghost-Orchid16/Snowlight-City/pull/3) into `main` is open (asked for by the user on 29 Dec), with a preview at `https://deploy-preview-3--snowlight-city.netlify.app/?fps`. Merging it is up to the user, and Phase 2 still waits for the user's word.
+
+### High-rises with all twelve look steps (done)
+
+- **Offices are lit by floor and tenant,** not window by window: rows of one to four rooms share their light, some floors work late and a few are dark. Every tenant has lamps of another colour.
+- **Every tower has a top worth looking at** (`blender/kit/decks.py`, new): stepped crowns with lines of lamps, winter gardens with palms, landing pads, cooling towers that steam, roof terraces with firs, bare trees and strings of bulbs, a glowing snowflake. Hotels, flats, trade houses and lofts have furnished roofs too, and a lamp at the door to the roof.
+- **The same from afar:** the lightest models kept their floors, crowns and gardens, because those are what one sees from above.
+- **Floodlight fades** up the wall as real light does. Lamps on roofs are baked into the models (`Kit.lamplit`).
+- **Glass mirrors** the lamp-lit street and the sky.
+- **Warm haze between the houses,** lit by the street lamps, as one sees it from high above, and **powder snow off the towers,** where some wind always blows.
+
+### Smooth while playing (done, but only the laptop can tell)
+
+- **What was worked out for every pixel in every picture is drawn once now,** before the first picture: the light of all lamps (a 3-D picture of the city's air), what things are made of, the rooms behind the windows, drifts, tracks and ice (`lamps.ts`, `finishes.ts`, `rooms.ts`).
+- **The moon's shadows stay** until the view leaves what they cover. What moves has a small shadow map of its own.
+- **Every level shows all twelve look steps.** Low and Medium share their shaders, so the game can step down while somebody plays without stopping the picture. It also makes the picture smaller, in steps, before it gives up detail.
+
+| Usual view, Medium | Before | Now |
+| --- | --- | --- |
+| Triangles | 1.08 million | 0.52 million |
+| Draw calls (single draws inside them) | 73 (750) | 52 to 57 (about 340) |
+| Script for one picture, here | 9.2 ms | 6.4 ms |
+
+### Loading (done)
+
+- **In two waves:** the first picture needs 33 files. The rest comes in while the player looks round already, a few milliseconds of work at a time. Until a model has come in, its lightest version stands for it.
+- **Everything at once:** the files are asked for before the map is worked out, and the shaders are built in the background from the first moment on.
+
+| Start of the finished build, at 30 Mbit/s, without the drawing | Before | Now |
+| --- | --- | --- |
+| Time until the game shows | 11.3 s | 4.7 s |
+| Files for it | 58 (12.2 MB) | 33 (5.6 MB) |
+
+This machine is about two to three times slower than a laptop, but it also leaves out the graphics card's part.
+
+**For testing:** `?fps` at the end of the address shows pictures a second, the quality level and how long the start took.
+
+### What each quality level shows
+
+| | Low | Medium | High |
+|---|---|---|---|
+| All twelve look steps | yes | yes | yes |
+| Largest picture, against the screen's pixels | 1 | 1.5 | 2 |
+| Moon shadows | even blur, 1536 | even blur, 2048 | sharp at the foot, softer further away, 4096 |
+| Soft shade | in the models and on the ground | same | same, plus fine contact shade |
+| Mirror in ice, water and road | a third of the size | same | half the size |
+| Mist, light in the air | yes | yes | finer, plus moonbeams |
+| Full detail reaches | 70 % as far | as usual | 130 % as far |
+| Snowflakes | 1,500 | 4,000 | 7,000 |
+| Cars, people | 200, 500 | 330, 850 | 420, 1,000 |
+
+**Auto** begins on Medium. Below 45 pictures a second for 5 s it goes one step down: Medium at 80 % of the size, Low at 80 %, Low at 65 %.
+
+### Found and fixed on the way
+
+- **All 22 views were laid beside the approved pictures.** That showed three things the faster drawing had spoiled: the market's glass roof looked tiled (it has its own kind of glass now, `glass_lantern`), high lamps and roof signs no longer lit the snow around them (baked in now), and the new haze turned the river brown.
+- **Two kinds of towers** had become a few centimetres too wide for their lots.
+
+### Check results (29 Dec, cloud)
+
+- **`npm run typecheck` and `npm run build`:** no errors. The whole game is 14.03 MB in 73 files (limit: 15 MB).
+- **`npm run verify-models`:** 1,126 passed, 0 failed, 90 warnings (window panes whose UVs span their texel, on purpose).
+- **`npm run check:blender`:** 67 kit tests in 7 files passed. **`check:gaps`:** 698 models from up to 24 sides, no see-through holes. **`check:masks`** and **`check:textures`:** no problems. **`check:water`:** no floe touches anything.
+- **`npm run check:city`:** nothing stands in another's way, also with the wider towers. In half an hour of full traffic (420 cars and ploughs, 771 people) nobody is run over and no car drives into another. It also checks that what stands near the start is in the first files.
+- **`npm run check:camera`:** 16 checks passed.
+- **`npm run shoot -- --prod`, 23 views:** on High at 1920x1080 and on Medium at 1366x768, all looked at, and downtown on Low. No errors or warnings in the console, 37 to 63 draw calls (limit: 300).
+- **Stepping down,** tried in the finished build: left to itself on this slow machine it goes from Medium to Low while it runs, without an error and with the whole look.
+
+### Not verified, and honest notes
+
+- **Pictures a second, the time to load and the smoothness on the laptop:** this machine has no graphics card. `?fps` shows the real numbers.
+- **The graphics driver** still has to prepare the shaders on the first start. They are shorter now, and later starts reuse them.
+- **The sloping glass roofs** of the winter gardens look a little olive from very far away.
+
+### Simplifications (each to be restored or decided)
+
+- **Light of the street lamps** ends 12 m above the ground, and a surface shows one glint from the middle of the lamps near it, not one for each. Lamps higher up are baked into the models instead, all in one warm colour.
+- **Finishes:** no parallax in joints and no worn edges any more, and round things take their pattern from one side.
+- **Rooms** are pictures from one slant. They do not shift with the view any more, and things in lit rooms look grey in street light.
+- **Snow and ice:** no prints of strayed tyres, snow takes its drifts from one side, and the white walls of cracks in ice are drawn for one slant. Water looks three instead of five times into the mirror.
+- **The mirror** shows the lightest models without the ground, in every other picture. As before it shows no falling snow, powder or mist, and rests when the camera is higher than 130 m.
+- **Glass mirrors** the light of the street and the sky, not the houses across it.
+- **Shadows:** those of people and cars only show when the camera is nearer than 260 m. Low and Medium look 4 instead of 9 times for soft edges. Ice floes throw none. As before, houses throw none into the mist and snowbanks none on the road.
+- **People outside the picture** take one long step in four, and what moves is only drawn within 25 m of the picture.
+- **While it starts,** families further off show their lightest models until the second wave is in.
+- **The warm haze** shows from high above only. Near the ground it washed out the streets, and there the light of every lamp shows in the air anyway. Powder blows off the towers only, not off other houses in the city (it does on the night table).
+- **The shafts of light from shop windows** still end 300 m away.
+- **The night table** (review view only): the tyre tracks on its road look blotchier than before.
+- **Still to come in their own phases:** as listed on 28 Dec.
+
 ## Status: 28 Dec 2026, Phase 1, second round: ten times bigger (approved)
 
-**Approved by the user on 28 Dec:** "phase 1 approved but first create pr dont start with phase 2". **Next:** the pull request into `main`. Phase 2 does not start before the user says so.
+**Approved by the user on 28 Dec:** "phase 1 approved but first create pr dont start with phase 2". The user merged [pull request 2](https://github.com/Ghost-Orchid16/Snowlight-City/pull/2) into `main` on 28 Dec, so all of Phase 1 is there. **Next:** Phase 2, but not before the user says so.
+
+**Netlify is connected to the repository now:** it builds a preview of every pull request (`https://deploy-preview-<number>--snowlight-city.netlify.app`), and may publish `main` when something is merged.
 
 The user did not approve the first round: "its still too small i want its to 10x the size it has now … without any compromisation in the content and code so make it".
 
@@ -678,6 +776,12 @@ Then open http://localhost:5173/?dev. The FPS panel is at the top left.
 - **Laptop:** Windows with Blender 5.3.1. It runs every Blender build and does the real FPS testing.
 
 ## Decisions log
+- **28 Dec, every quality level shows all twelve look steps (user):** the laptop had dropped to Low, which left most of them out. Low now differs in sizes and numbers only, and shares its shaders with Medium.
+- **28 Dec, auto quality goes down in smaller steps** than SPEC §12 says ("drop one quality level"): it first makes the picture smaller, then changes the level. The limit stays the same: 45 pictures a second for 5 s.
+- **28 Dec, draw once and look it up:** light, finishes, rooms and snow are drawn into pictures when the game starts, instead of being worked out for every pixel in every picture. Everything still comes from code; there are no image files.
+- **28 Dec, loading in two waves:** what stands near the start comes first. `check:city` fails if something there is not in the first files.
+- **29 Dec, offices are lit by tenant:** a run of windows on a floor shares its seed. Towers have furnished tops by type, listed under `roof` in `catalogue.json`.
+- **29 Dec, `?fps` is in the released game,** so that the user can report real numbers. It loads nothing extra.
 - **25 Dec, ten times bigger (user):** "i dont approve phase 1 its still too small i want its to 10x the size it has now". Read as ten times the area (120 blocks instead of 12), because ten times in every direction would be endless.
 - **26 Dec, our own drawing class** (`stock.ts`) in place of three's `BatchedMesh`: each copy needs its own look, colours and curtains, and shadows need another choice of looks than the picture. It uses the same browser feature.
 - **26 Dec, blocks by rules, landmarks by hand:** what everybody passes is made by hand, the streets between follow rules with seeds that belong to the place, so the city is the same on every computer.

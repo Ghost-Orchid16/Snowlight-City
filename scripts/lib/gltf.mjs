@@ -101,11 +101,17 @@ export async function buildModels({ srcDir, outDir, skip = [], log = console.log
   const manifest = { version: MANIFEST_VERSION, models: {} };
   mkdirSync(outDir, { recursive: true });
 
+  /** What models say about themselves (lamps, smoke, the shade on the ground). The lightest version says it too: the city begins with that one. */
+  const said = new Map();
   const sources = listGlbs(srcDir).filter((path) => !skip.includes(basename(path, '.glb')));
   for (const source of sources) {
     const name = basename(source, '.glb');
     const sourceBytes = readFileSync(source);
     const document = await io.readBinary(new Uint8Array(sourceBytes));
+    for (const node of document.getRoot().listNodes()) {
+      if (!name.endsWith('_least')) said.set(node.getName(), node.getExtras());
+      else node.setExtras({ ...said.get(node.getName().replace(/_least$/, '')), ...node.getExtras() });
+    }
     await optimizeDocument(document);
     const output = await io.writeBinary(document);
     const file = `${name}.glb`;

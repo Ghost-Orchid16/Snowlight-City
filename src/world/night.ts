@@ -7,6 +7,7 @@
  */
 import { BufferAttribute, BufferGeometry, Color, DirectionalLight, HemisphereLight, Mesh, ShaderMaterial, Vector3, Vector4, type IUniform, type Scene, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
 import type { QualityPreset } from '../config/quality';
+import { GRAIN, LAYER } from '../core/layers';
 import { Moon } from './moon';
 import { noiseSheet, SHEET_PARS } from './noiseSheet';
 import { setSwitches } from './switches';
@@ -70,8 +71,8 @@ vec3 nightAir( vec3 colour, vec3 world ) {
 export function nightfall(shader: WebGLProgramParametersWithUniforms, world: string): void {
   Object.assign(shader.uniforms, uniforms);
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', `#include <common>\n#if NIGHT > 0\n${NIGHT_PARS}\n#endif`)
-    .replace('#include <tonemapping_fragment>', `#if NIGHT > 0\n  gl_FragColor.rgb = nightAir( max( gl_FragColor.rgb, 0.0 ), ${world} );\n#endif\n#include <tonemapping_fragment>`)
+    .replace('#include <common>', `#include <common>\n#if NIGHT > 0\n${NIGHT_PARS}${GRAIN}\n#endif`)
+    .replace('#include <tonemapping_fragment>', `#if NIGHT > 0\n  gl_FragColor.rgb = lightGrain( nightAir( max( gl_FragColor.rgb, 0.0 ), ${world} ) );\n#endif\n#include <tonemapping_fragment>`)
     .replace('#include <fog_fragment>', '');
 }
 
@@ -91,6 +92,7 @@ function backdrop(): Mesh {
     fragmentShader: /* glsl */ `
       varying vec3 way;
       ${NIGHT_PARS}
+      ${GRAIN}
       void main() {
         vec3 to = normalize( way );
         vec3 sky = nightSky( to );
@@ -103,7 +105,7 @@ function backdrop(): Mesh {
           sky += vec3( 0.045, 0.066, 0.108 ) * ( exp( - 0.75 * max( off - 1.0, 0.0 ) ) + 0.35 * exp( - 0.16 * off ) - 0.0075 );
           sky = mix( sky, face, 1.0 - smoothstep( 1.0 - px, 1.0, off ) );
         }
-        gl_FragColor = vec4( sky, 1.0 );
+        gl_FragColor = vec4( lightGrain( sky ), 1.0 );
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -124,8 +126,10 @@ export class Night {
     uniforms.surfSheet.value = noiseSheet();
     setSwitches({ NIGHT: 1 });
     this.moon = new Moon(new DirectionalLight(new Color(0.55, 0.74, 1), 0.86), MOON_WAY);
-    scene.add(this.moon.light, this.moon.light.target);
-    scene.add(new HemisphereLight(new Color(0.36, 0.56, 1), new Color(0.2, 0.27, 0.48), 0.27));
+    const sky = new HemisphereLight(new Color(0.36, 0.56, 1), new Color(0.2, 0.27, 0.48), 0.27);
+    // Nothing in the air takes their light. But without them there three.js would look for all shaders anew, twice in every picture.
+    for (const light of [this.moon.light, sky]) light.layers.enable(LAYER.air);
+    scene.add(this.moon.light, this.moon.light.target, sky);
     scene.add(backdrop());
     scene.background = null;
     scene.fog = null;

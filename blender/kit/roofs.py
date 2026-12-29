@@ -32,6 +32,19 @@ def _buried(blocks, cell):
     return skip
 
 
+def _lines(lo, hi, spans):
+    """Where a sheet of snow has corners along one way: at its rims and a little inside them, at what stands on it, and in between."""
+    lines = [lo, hi] + ([lo + 1.1, hi - 1.1] if hi - lo > 3.6 else [])
+    for edge in sorted(e for span in spans if span[1] - span[0] > 1.5 for e in span):
+        if all(abs(edge - line) > 0.45 for line in lines):
+            lines.append(edge)
+    out = []
+    for a, b in zip(sorted(lines), sorted(lines)[1:]):
+        count = max(1, int(round((b - a) / 2.4)))
+        out += [a + (b - a) * i / count for i in range(count)]
+    return out + [hi]
+
+
 def snow_ring(k, x0, x1, y0, y1, z, width, seed):
     """Snow right round a ledge or a parapet top `width` wide; the rectangle is its outer edge."""
     t = width / 2.0
@@ -67,7 +80,8 @@ def flat_roof(k, x0, x1, y0, y1, z_roof, z_parapet, *, wall, coping="limestone",
         origin, U, (u0, u1) = inner[side]
         k.put(shapes.wall(u0, u1, z_roof, z_parapet, (origin, U, (0.0, 0.0, 1.0))), wall)
     if shapes.COARSE == 2:
-        k.snow(shapes.snow_field(ix0, ix1, iy0, iy1, z_roof, snow_t))
+        hidden = lambda x, y: any(a < x < c and e < y < f for a, c, e, f in blocks)
+        k.snow(shapes.sheet(_lines(ix0, ix1, [b[:2] for b in blocks]), _lines(iy0, iy1, [b[2:] for b in blocks]), z_roof + 0.7 * snow_t, hidden))
         rims = {"f": (x0, x1, y0, iy0), "b": (x0, x1, iy1, y1), "l": (x0, ix0, iy0, iy1), "r": (ix1, x1, iy0, iy1)}
         for side in sides:
             a, b, c, e = rims[side]
@@ -257,10 +271,13 @@ def water_tower(k, x, y, z, *, radius=1.25, height=2.3, legs=2.2, seed=1):
 
 
 def bulkhead(k, x0, x1, y0, y1, z, height, *, swatch="brick_red", door="door_green", seed=1):
-    """A rooftop stair bulkhead: a brick box with a door on its -y face and a snowy flat top."""
+    """A rooftop stair bulkhead: a brick box with a door on its -y face, a lamp beside it and a snowy flat top."""
     k.put(cube((x0, y0, z), (x1, y1, z + height), 0.02, ("-z",)), swatch)
     xm = (x0 + x1) / 2.0
     k.put(cube((xm - 0.42, y0 - 0.04, z + 0.05), (xm + 0.42, y0, z + min(2.0, height - 0.18)), 0.01, ("+y",)), door)
+    with k.b.at(m_translate((0.0, y0, 0.0))):
+        parts.wall_lantern(k, xm + 0.62, z + 1.75)
+    k.lamplit(xm + 0.62, y0 - 0.4, z + 1.7, 4.5, 0.9)
     k.put(cube((x0 - 0.06, y0 - 0.06, z + height), (x1 + 0.06, y1 + 0.06, z + height + 0.1), 0.015), "limestone")
     k.snow(shapes.snow_field(x0 - 0.04, x1 + 0.04, y0 - 0.04, y1 + 0.04, z + height + 0.1, 0.12, cell=0.3, seed=seed))
     return (x0, x1, y0, y1)

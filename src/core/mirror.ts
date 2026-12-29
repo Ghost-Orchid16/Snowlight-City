@@ -1,15 +1,15 @@
 /**
- * The mirror (look step 8): what ice, open water and wet road show upside down, on Medium and High.
+ * The mirror (look step 8): what ice, open water and wet road show upside down.
  *
  * It is the `Reflector` of three.js, driven by hand: it draws the city once more, as seen from under the
- * mirror, at a part of the size. Only one height can be a mirror at a time (docs/PLAN.md): the water where
+ * mirror, at a part of the size, and for every other picture only. Only one height can be a mirror at a time (docs/PLAN.md): the water where
  * there is some in view, the road elsewhere. When that changes, the one picture fades out before the other
  * fades in. Shaders look into it with mirrorSees(), which also bends the view on ripples and blurs it on frost.
  */
-import { HalfFloatType, LinearMipmapLinearFilter, Matrix4, PlaneGeometry, Vector3, Vector4, type IUniform, type PerspectiveCamera, type Scene, type Texture, type WebGLRenderer } from 'three';
+import { LinearMipmapLinearFilter, Matrix4, PlaneGeometry, Vector3, Vector4, type IUniform, type PerspectiveCamera, type Scene, type Texture, type WebGLRenderer } from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { setSwitches } from '../world/switches';
-import { LAYER } from './layers';
+import { LAYER, LIGHT } from './layers';
 
 /** Seconds for one picture to fade out, and for the next to fade in. */
 const FADE = 0.35;
@@ -94,12 +94,12 @@ export class Mirror {
   private height = 1;
   private shown = 1;
   private level: number | null = null;
+  private next: number | null = null;
+  private rests = true;
 
   constructor() {
     const { texture } = this.reflector.getRenderTarget();
-    texture.type = HalfFloatType;
-    texture.generateMipmaps = true;
-    texture.minFilter = LinearMipmapLinearFilter;
+    Object.assign(texture, { ...LIGHT, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
     uniforms.mirrorMap.value = texture;
     this.reflector.rotation.x = -Math.PI / 2;
   }
@@ -122,16 +122,18 @@ export class Mirror {
     if (this.share > 0) this.reflector.getRenderTarget().setSize(Math.ceil(this.width * this.share), Math.ceil(this.height * this.share));
   }
 
-  /** Draw what it shows, before the picture itself. `level`: the height that should be a mirror now, or null for none. */
-  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, level: number | null, dt: number): void {
+  /** Draw what it shows, before the picture itself. `wanted`: says which height should be a mirror now, or null for none. */
+  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, wanted: (camera: PerspectiveCamera) => number | null, dt: number): void {
     if (this.share <= 0) return;
-    this.level ??= level;
-    if (level !== this.level) {
+    this.rests = !this.rests;
+    if (!this.rests) this.next = wanted(camera);
+    this.level ??= this.next;
+    if (this.next !== this.level) {
       this.shown = Math.max(0, this.shown - dt / FADE);
-      if (this.shown === 0) this.level = level;
+      if (this.shown === 0) this.level = this.next;
     } else this.shown = Math.min(1, this.shown + dt / FADE);
     uniforms.mirrorPlane.value.set(this.level ?? 0, this.level === null ? 0 : this.shown * this.shown * (3 - 2 * this.shown), 0, 0);
-    if (this.level === null) return;
+    if (this.level === null || this.rests) return;
 
     const { reflector } = this;
     camera.updateMatrixWorld();

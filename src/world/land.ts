@@ -14,7 +14,7 @@ import { ICE } from './landmarks';
 import { BLOCKS, blockAt, chance, EDGE, RIVER_ROW, SANTA_HILL, STREETS, STREETS_X, STREETS_Z, type Block, type Spot } from './layout';
 import { outside } from './lots';
 import { POND_OUTLINE, SLEDGE_HILL } from './park';
-import { bankHeight, even, layLand, lump, Shore, WATER_LEVEL, type Pond, type River } from './shore';
+import { bankHeight, layLand, lump, measure, Shore, WATER_LEVEL, type Pond, type River } from './shore';
 import { Stock, type Kind } from './stock';
 import { alone } from './yards';
 
@@ -168,29 +168,19 @@ export function layCountry(land: Land, snow: Material): Stock {
   const kinds: Kind[] = [];
   /** One piece, in steps of about `cell` metres where it is near, and of two and four times that further off. */
   const piece = (x0: number, x1: number, z0: number, z1: number, cell: number): void => {
-    // All three are made from the heights at the same places: to ask for one takes time.
-    const known = new Map<number, number>();
-    const height = (x: number, z: number): number => {
-      const key = 65536 * Math.round(64 * (x - x0) + 999) + Math.round(64 * (z - z0) + 999);
-      const had = known.get(key);
-      if (had !== undefined) return had;
-      const y = land.height(x, z);
-      known.set(key, y);
-      return y;
-    };
     const steps = [x1 - x0, z1 - z0].map((long) => 4 * Math.max(1, Math.round(long / (4 * cell)))) as [number, number];
-    const [xs, zs] = [even(x0, x1 - x0, (x1 - x0) / steps[0]), even(z0, z1 - z0, (z1 - z0) / steps[1])];
-    const looks = [1, 2, 4].map((times) => {
-      const some = (all: readonly number[]): number[] => all.filter((_, n) => n % times === 0);
-      const geometry = layLand(some(xs), some(zs), [xs[1]! - xs[0]!, zs[1]! - zs[0]!], height, Math.min(1.5, 0.3 * times * cell));
+    const heights = measure(x0, x1, z0, z1, steps, (x, z) => land.height(x, z));
+    const looks = [1, 2, 4].map((every) => {
+      const geometry = layLand(heights, every, Math.min(1.5, 0.3 * every * cell));
       return geometry.getIndex()!.count ? new Mesh(geometry, snow) : null;
     });
     if (looks[0]) kinds.push({ looks, reach: REACH, flat: true });
   };
   /** The ground between two lines, in parts of about so many metres. */
   const parts = (from: number, to: number, size: number): (readonly [number, number])[] => {
-    const lines = even(from, to - from, size);
-    return lines.slice(1).map((line, i) => [lines[i]!, line] as const);
+    const count = Math.max(1, Math.round((to - from) / size));
+    const line = (n: number): number => from + ((to - from) * n) / count;
+    return Array.from({ length: count }, (_, i) => [line(i), line(i + 1)] as const);
   };
   for (const { x0, x1, z0, z1, kind } of BLOCKS) {
     for (const [a, b] of parts(x0, x1, 56)) for (const [c, d] of parts(z0, z1, 48)) piece(a, b, c, d, kind === 'PK' && b > -145 && d > -20 ? 0.5 : 1);
