@@ -362,7 +362,7 @@ async function boot(): Promise<void> {
   const lamps = gatherLamps(placed);
   layLamps(renderer.three, lamps);
   if (!off.has('volume')) veil?.setLamps(lamps);
-  if (night && !city && !off.has('spray')) scene.add(makeSpray(findEdges(placed)));
+  if (night && !off.has('spray')) scene.add(city ? makeSpray(findEdges(city.towers, 2.4), 2.4) : makeSpray(findEdges(placed)));
   setLitAmount(lit);
   setWindowGlow(lit);
   const middle = bounds.getCenter(new Vector3());

@@ -35,15 +35,15 @@ class Built(dict):
 
 BUILT = Built()
 BUILDING_FAMILIES = ("rowhouses", "houses", "shops", "stores", "civic", "landmarks", "towers", "skyline", "apartments", "flats", "lofts")
-BUDGETS = {"rowhouses": 13000, "houses": 16000, "shops": 14000, "civic": 20000, "towers": 20000, "apartments": 26000,
+BUDGETS = {"rowhouses": 13000, "houses": 16000, "shops": 14000, "civic": 20000, "towers": 23000, "apartments": 26000,
            "street": 4000, "people": 4500, "trees": 21000, "trees_far": 1500, "water": 2000, "vehicles": 6000,
-           "rowhouses_far": 3700, "houses_far": 6000, "shops_far": 4400, "civic_far": 5400, "towers_far": 6800, "apartments_far": 11000,
+           "rowhouses_far": 3700, "houses_far": 6000, "shops_far": 4400, "civic_far": 5400, "towers_far": 9500, "apartments_far": 11500,
            "street_far": 1900, "people_far": 1200, "vehicles_far": 1900,
-           "rowhouses_least": 400, "houses_least": 320, "shops_least": 340, "civic_least": 1100, "towers_least": 1500, "apartments_least": 850,
+           "rowhouses_least": 420, "houses_least": 320, "shops_least": 380, "civic_least": 1100, "towers_least": 3500, "apartments_least": 1400,
            "street_least": 130, "people_least": 60, "vehicles_least": 400, "trees_least": 280,
-           "stores": 17500, "landmarks": 30000, "skyline": 32000, "flats": 30000, "lofts": 25000, "bridges": 20000, "park": 6000, "yard": 2000, "lake": 6500,
-           "stores_far": 6300, "landmarks_far": 13000, "skyline_far": 17000, "flats_far": 11500, "lofts_far": 11500, "bridges_far": 11000, "park_far": 3700, "yard_far": 700, "lake_far": 2800,
-           "stores_least": 420, "landmarks_least": 2900, "skyline_least": 3100, "flats_least": 1150, "lofts_least": 1750, "bridges_least": 2000, "park_least": 760, "yard_least": 110, "lake_least": 850}
+           "stores": 17500, "landmarks": 30000, "skyline": 34000, "flats": 30500, "lofts": 25500, "bridges": 20000, "park": 6000, "yard": 2000, "lake": 6500,
+           "stores_far": 6300, "landmarks_far": 13000, "skyline_far": 17000, "flats_far": 12000, "lofts_far": 12000, "bridges_far": 11000, "park_far": 3700, "yard_far": 700, "lake_far": 2800,
+           "stores_least": 420, "landmarks_least": 3000, "skyline_least": 5400, "flats_least": 1650, "lofts_least": 2300, "bridges_least": 2000, "park_least": 760, "yard_least": 110, "lake_least": 850}
 DEEPEST = {family + look: -1.65 for family in ("water", "bridges", "lake") for look in ("", "_far", "_least")}  # what goes down into the water; nothing else reaches below -0.31
 
 
@@ -236,7 +236,7 @@ class TestEveryModel(unittest.TestCase):
         for name in GLASS:
             surface = PALETTE.surfaces["swatches"][name]
             self.assertEqual(PALETTE.srgb8(name), PALETTE.srgb8("window_glass"), "%s: glass is one colour, what lies behind it differs" % name)
-            self.assertIn(surface["behind"], ("home", "plain", "office", "cafe", "hall", "stained", "shop"), name)
+            self.assertIn(surface["behind"], ("home", "plain", "office", "cafe", "hall", "garden", "stained", "shop"), name)
             self.assertEqual("goods" in surface, surface["behind"] == "shop", name)
             self.assertEqual("cloth" in surface, surface["behind"] == "cafe", name)
 

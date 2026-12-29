@@ -8,7 +8,7 @@ bake() gives a finished mesh
 - `_SHADE` = (shade, glow) on every corner:
     shade  how much of its sky is hidden by things near it (0 open, 1 shut in)
     glow   how much of what it sees are the model's own lit windows and lamps (0 to 1), and the light of
-           floodlights that shine up its walls (Kit.floodlit in kit/parts.py)
+           floodlights that shine up its walls and of lamps on its roofs (Kit.floodlit and Kit.lamplit)
 - `ground` in its extras: a small picture of the shade that the model lays on the ground around it, for
   the browser to put on the map wherever the model stands (src/world/shade.ts).
 
@@ -20,7 +20,7 @@ second, coarser grid, whose cells know how full they are. Standard library only;
 import base64
 import math
 
-from .mesh import v_cross, v_len, v_norm
+from .mesh import v_cross, v_dot, v_len, v_norm, v_sub
 
 NAME = "_SHADE"
 RANGE = 3.0  # metres: things further away hide nothing
@@ -34,7 +34,7 @@ STEPS = 64  # values are rounded to steps of 1 / 64: they pack better, and nobod
 RAYS = 36  # directions over the whole sphere; a corner uses those on its side
 LEAFY = {"fir_green": 0.35, "fir_light": 0.35, "fir_core": 0.35, "garland_green": 0.35}  # how much a cut-out card covers
 SPARSE = 0.2  # any other card: twigs, railings
-FLOOD = 0.45  # the glow at the foot of a floodlit wall
+FLOOD = 0.62  # the glow at the foot of a floodlit wall
 
 
 def _sphere(count):
@@ -289,7 +289,18 @@ def _solids(mesh, palette):
 
 def _flooded(z, n, foot, reach):
     """The light from lamps along the foot of a wall: most of it down there, none on top of things."""
-    return FLOOD * max(0.0, 1.0 - max(0.0, z - foot) / reach) * min(1.0, max(0.0, 1.0 - 1.6 * n[2]))
+    return FLOOD * max(0.0, 1.0 - max(0.0, z - foot) / reach) ** 1.8 * min(1.0, max(0.0, 1.0 - 1.6 * n[2]))
+
+
+def _pools(p, n, pools):
+    """The light of the lamps on roofs (Kit.lamplit) at a point that faces n."""
+    light = 0.0
+    for lamp, reach, power in pools:
+        way = v_sub(lamp, p)
+        far = v_len(way)
+        if far < reach:
+            light += power * (1.0 - far / reach) ** 2 * (0.4 + 0.6 * max(0.0, v_dot(way, n) / max(far, 1e-6)))
+    return light
 
 
 def _corners(mesh, grid):
@@ -328,7 +339,8 @@ def _corners(mesh, grid):
                 break
         shade, glow = (shade / weight, glow / weight) if weight else (1.0, 0.0)
         if key[0] in floods:
-            glow = min(1.0, glow + _flooded(z, n, *floods[key[0]]))
+            glow += _flooded(z, n, *floods[key[0]])
+        glow = min(1.0, glow + _pools((x, y, z), n, mesh.pools))
         shades[key] = (round(shade * STEPS) / STEPS, round(glow * STEPS) / STEPS)
     return [shades[(tri[k], mesh.normals[3 * t + k])] for t, tri in enumerate(mesh.triangles) for k in range(3)]
 

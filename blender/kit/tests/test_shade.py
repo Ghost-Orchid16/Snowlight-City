@@ -113,7 +113,7 @@ class Shade(unittest.TestCase):
         side = lambda p, n: abs(n[2]) < 0.1  # noqa: E731
         self.assertEqual(glow(lambda p, n: side(p, n) and abs(p[0]) > 0.9), {0.0})
         self.assertEqual(glow(lambda p, n: side(p, n) and abs(p[0]) < 0.6 and p[2] < 2.1), {steps(shade.FLOOD)})
-        self.assertEqual(glow(lambda p, n: side(p, n) and p[2] > 5.9), {steps(shade.FLOOD / 2.0)})
+        self.assertEqual(glow(lambda p, n: side(p, n) and p[2] > 5.9), {steps(shade.FLOOD * 0.5 ** 1.8)})
         self.assertEqual(glow(lambda p, n: n[2] > 0.9), {0.0})
 
     def test_real_models(self):

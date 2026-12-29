@@ -6,6 +6,8 @@
  *   and the ground? It lies knee-deep in the streets and thicker over the water, in wisps. In the streets
  *   the wind moves them (wind.ts), over a river they go with the water (the flow map of shore.ts).
  * - It takes the light of the moon, and that of lamps and shop windows near it (lamps.ts).
+ * - Above it hangs a thin haze between the houses. The street lamps light it from below: from high above, that
+ *   is how one sees the streets glow.
  * - The light in the air itself comes on top: the bells of the street lamps and the shafts of the windows
  *   (beams.ts), and on High moonbeams between the roofs (moonbeams.ts).
  */
@@ -120,6 +122,18 @@ void main() {
       left *= 1.0 - taken;
     }
   }
+  #if LAMPS > 0
+    // The haze in the streets, looked at in two heights: how much of the way lies near each, and how bright it is there.
+    // From low down one would see those two as lines, but there the light of every single lamp shows in the air.
+    float down = abs( way.y );
+    for ( int i = 0; i < 2 && down > 0.15; i ++ ) {
+      float high = i < 1 ? 2.5 : 7.0, there = ( high - from.y ) / steep;
+      if ( there > 0.0 && there < metres ) {
+        vec3 place = from + ray * there;
+        light += lampsAt( place ) * ( 0.075 * smoothstep( 0.15, 0.6, down ) / down * smoothstep( 0.0, 4.0, ( metres - there ) * longer ) * left * nightClear( longer * there ) );
+      }
+    }
+  #endif
   #if BEAMS > 0
     float bright = texelFetch( veilBeams, ivec2( gl_FragCoord.xy ), 0 ).r;
     light += veilHaze * ( ( 1.0 + 2.5 * toMoon * toMoon * toMoon ) * ( 1.0 - exp( - 0.22 * bright ) ) );

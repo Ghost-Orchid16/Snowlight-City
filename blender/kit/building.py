@@ -63,7 +63,7 @@ class Building:
         self.b.paint("concrete")
         self.k = parts.Kit(self.b)
         self.blocks = []
-        self._windows = 0
+        self._windows = self._tenants = 0
 
     def colour(self, key, default):
         return self.colours.get(key, default)
@@ -76,6 +76,37 @@ class Building:
         self._windows += 1
         return round(0.02 + 0.96 * parts.rand(self.iseed + 7, self._windows), 4)
 
+    def tenants(self, counts, floors):
+        """Seeds for the windows of an office building: whoever has a few rooms side by side, also round a corner,
+        works in all of them or has gone home from all of them. counts: how many windows each side has, in their
+        order round the building. Gives back seed(side, floor, window)."""
+        first, total = {}, 0
+        for side, count in counts.items():
+            first[side], total = total, total + count
+        self._tenants += 1
+        table = []
+        for floor in range(floors):
+            dice, drawn = self.iseed + 7919 * self._tenants + 211 * floor, [0]
+
+            def draw():
+                drawn[0] += 1
+                return parts.rand(dice, drawn[0])
+
+            night = draw()  # on some floors all lights are on, on some hardly any
+            row, at = [0.0] * total, int(draw() * total)
+            left = total
+            while left > 0:
+                lit = draw() < (0.95 if night < 0.06 else 0.12 if night < 0.2 else 0.5)
+                rooms = min(left, 1 + int(draw() * (9.0 if night < 0.06 else 3.6)))
+                own = int(101.0 * draw())
+                while ((own * 37) % 101 < 101.0 * self.b.palette.surfaces["lit"]["office"]) != lit:
+                    own = (own + 1 + int(97.0 * draw())) % 101
+                for _ in range(rooms):
+                    row[at] = round((own + 101 * int(10.0 * draw()) + 0.5) / 1024.0, 5)
+                    at, left = (at + 1) % total, left - 1
+            table.append(row)
+        return lambda side, floor, window: table[floor][first[side] + window]
+
     def block(self, x0, x1, y0, y1, z0, z1, wall, sides=SIDES):
         blk = Block(x0, x1, y0, y1, z0, z1, wall, sides)
         self.blocks.append(blk)
@@ -87,11 +118,12 @@ class Building:
         with self.b.at(m_translate(origin), m_rotate("z", angle)):
             yield
 
-    def walls(self, block):
+    def walls(self, block, breaks=()):
+        """breaks: heights at which the walls have corners, for light that changes on the way up (Kit.floodlit)."""
         for side in block.sides:
             u0, u1 = block.span(side)
             with self.facade(block, side):
-                self.k.put(shapes.wall(u0, u1, block.z0, block.z1, parts.WALL_FRAME, block.openings[side]), block.wall)
+                self.k.put(shapes.wall(u0, u1, block.z0, block.z1, parts.WALL_FRAME, block.openings[side], breaks_v=breaks), block.wall)
 
     def grid(self, block, side, columns, floors, width, *, margin=None):
         """Window rectangles (x0, x1, z0, z1) on a side: `columns` evenly spaced across it, one per

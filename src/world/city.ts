@@ -139,6 +139,8 @@ export interface City {
   readonly chunks: Chunks;
   /** All that has a place of its own, for its lamps and the shade on the ground. */
   readonly placed: readonly Placed[];
+  /** The tall buildings of downtown: the wind blows powder off their roofs. */
+  readonly towers: readonly Placed[];
   /** The traffic lights and the people who stand about: their parts move, so life.ts draws them. */
   readonly signals: readonly Standing[];
   readonly standing: readonly Standing[];
@@ -235,7 +237,8 @@ export async function makeCity(renderer: WebGLRenderer, assets: Assets, dress: (
   const isSignal = ({ model }: Spot): boolean => model === 'street/traffic_light';
   const signals = streets.filter(isSignal).map(put);
   const standing = standingPeople().map(put);
-  const placed = [...streets.filter((spot) => !isSignal(spot)), ...KERB_CARS, ...blockSpots(), ...BRIDGES, ...quays(), ...riverside(shore), ...woods()].map(put);
+  const spots = [...streets.filter((spot) => !isSignal(spot)), ...KERB_CARS, ...blockSpots(), ...BRIDGES, ...quays(), ...riverside(shore), ...woods()];
+  const placed = spots.map(put);
 
   const things = new Stock('Things', placed);
   const shelve = async (pause?: () => Promise<void>): Promise<void> => {
@@ -262,6 +265,7 @@ export async function makeCity(renderer: WebGLRenderer, assets: Assets, dress: (
     land,
     chunks,
     placed: [...placed, ...signals, ...standing],
+    towers: placed.filter((_, n) => /^(towers|skyline)/.test(spots[n]!.model)),
     signals,
     standing,
     kind,

@@ -7,6 +7,7 @@
  *   `_WINDOW` picks the picture, so no two windows need to look the same. A wide pane shows several, side by side.
  * - Most windows are lit; which ones follows from the seed by the rule that the kit uses too (blender/kit/shade.py).
  *   In a few of the dark rooms somebody watches television.
+ * - The panes mirror the night sky, or, seen from above, the street in front of them with its lamps.
  */
 import { CITY_PARS } from './lamps';
 import { ROOM_PARS } from './rooms';
@@ -29,14 +30,36 @@ if ( _window.x > 0.5 ) {
 }
 `;
 
-/** Declarations for the palette shader. It needs surfHash(), `surfKind`, the colours of snow.ts, and `cityLit` and `cityTime` of lamps.ts. */
+/**
+ * Declarations for the palette shader. It needs surfHash(), `surfKind`, the colours of snow.ts, `cityLit`, `cityTime` and lampsAt() of
+ * lamps.ts, and nightSky() of night.ts.
+ */
 export const WINDOW_PARS = /* glsl */ `
 ${CITY_PARS}
 ${ROOM_PARS}
 varying vec4 vWindow;
 vec3 winShine = vec3( 0.0 ); // the light that comes out
 
-// kind: of glass. a, b, posX, posY: how the place on the pane and the surface point change from this pixel to its neighbours.
+#if LAMPS > 0
+vec3 lampsAt( vec3 place );
+#endif
+vec3 winMirrors( vec3 way ) {
+#if NIGHT > 0
+  vec3 seen = nightSky( way );
+  #if LAMPS > 0
+    if ( way.y < 0.0 ) { // the snow down there, with the light of the lamps on it
+      float far = vSurfWorld.y / max( - way.y, 0.02 );
+      vec2 there = vSurfWorld.xz + way.xz * min( far, 400.0 );
+      seen = mix( nightHaze + 0.5 * lampsAt( vec3( there.x, 1.0, there.y ) ), seen, smoothstep( 100.0, 300.0, far ) );
+    }
+  #endif
+  return seen;
+#else
+  return vec3( 0.01, 0.018, 0.03 );
+#endif
+}
+
+// kind: of glass. a, b, posX, posY: how the place on the pane and the place in the city change from this pixel to its neighbours.
 vec3 winLook( int kind, vec2 a, vec2 b, vec3 posX, vec3 posY ) {
   vec4 room = roomKinds[ 2 * kind ], more = roomKinds[ 2 * kind + 1 ];
   float seed = floor( vWindow.y ), own = mod( seed, 101.0 );
@@ -53,6 +76,7 @@ vec3 winLook( int kind, vec2 a, vec2 b, vec3 posX, vec3 posY ) {
   bool on = mod( own * 37.0, 101.0 ) < more.y;
   float pick = surfHash( vec2( seed + 0.13, dot( tile, vec2( 3.1, 7.7 ) ) + 0.71 ) );
   float lamp = more.w > 0.5 ? seed : own; // whose lamp this is
+  bool office = more.w < 0.5 && more.y < 101.0; // one tenant likes it bright, the next one works by a warm desk lamp
   float turn = clamp( ( cityLit - 0.9 * surfHash( vec2( lamp, 50.3 ) ) ) * 10.0, 0.0, 1.0 ); // the city's lights go on one by one
   if ( fract( 37.0 * pick ) < 0.5 && ! rose ) at.x = 1.0 - at.x;
   vec4 seen = textureGrad( rooms, vec3( at, rose ? 0.0 : room.z + floor( on ? pick * room.w : room.w + pick * more.x ) ), a * many * part, b * many * part );
@@ -60,8 +84,9 @@ vec3 winLook( int kind, vec2 a, vec2 b, vec3 posX, vec3 posY ) {
   vec3 look;
   if ( on ) {
     look = 0.6 * seen.aaa;
-    float warm = surfHash( vec2( lamp, 53.3 ) );
-    winShine = seen.rgb * mix( vec3( 1.06, 0.92, 0.74 ), vec3( 0.97, 1.04, 1.16 ), warm ) * ( ROOM_RANGE * turn * mix( 0.6, 1.25, surfHash( vec2( lamp, 54.3 ) ) ) );
+    float cool = surfHash( vec2( lamp, 53.3 ) ), bright = surfHash( vec2( lamp, 54.3 ) );
+    if ( office ) cool *= cool;
+    winShine = seen.rgb * mix( vec3( 1.06, office ? 0.84 : 0.92, office ? 0.5 : 0.74 ), vec3( 0.97, 1.04, 1.16 ), cool ) * ( ROOM_RANGE * turn * ( office ? mix( 0.35, 1.6, bright * bright ) : mix( 0.6, 1.25, bright ) ) );
   } else {
     look = 0.35 * seen.rgb; // little of the street's light gets in, and less comes out again
     winShine = roomGold * ( seen.a * turn );
@@ -71,18 +96,19 @@ vec3 winLook( int kind, vec2 a, vec2 b, vec3 posX, vec3 posY ) {
       winShine += look * mix( vec3( 0.2, 0.36, 0.75 ), vec3( 0.42, 0.52, 0.72 ), bright ) * ( 5.0 * turn * mix( 0.5, 1.1, bright ) );
     }
   }
-  // The glass mirrors a little sky, more of it at a flat angle.
-  float glance = 1.0 - clamp( dot( normalize( vSurfView ), normalize( vSurfNormal ) ), 0.0, 1.0 );
-  float sky = 0.05 + 0.5 * glance * glance * glance * glance;
-  winShine *= 1.0 - sky;
-  return mix( look, vec3( 0.017, 0.031, 0.05 ), sky );
+  // More is mirrored at a flat angle, and by the coated glass of office towers.
+  vec3 view = normalize( vSurfWorld - cameraPosition ), facing = normalize( cross( posX, posY ) );
+  float glance = 1.0 - abs( dot( view, facing ) );
+  float share = ( office ? 0.16 : 0.05 ) + 0.5 * glance * glance * glance * glance;
+  winShine = mix( winShine, winMirrors( reflect( view, facing ) ), share );
+  return look * ( 1.0 - share );
 }
 `;
 
 /** Runs after the palette colour is read, and sets `winShine`. Derivatives are taken outside the branch, as GLSL asks. */
 export const WINDOW_MAP = /* glsl */ `
 {
-  vec3 posX = dFdx( vSurfPos ), posY = dFdy( vSurfPos );
+  vec3 posX = dFdx( vSurfWorld ), posY = dFdy( vSurfWorld );
   vec2 paneX = dFdx( vWindow.zw ), paneY = dFdy( vWindow.zw );
   if ( vWindow.x > 0.5 && surfKind == SURF_GLASS ) diffuseColor.rgb = winLook( int( surfProps.g * 255.0 + 0.5 ), paneX, paneY, posX, posY );
 }

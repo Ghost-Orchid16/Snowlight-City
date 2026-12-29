@@ -180,7 +180,7 @@ def wall(u0, u1, v0, v1, frame, holes=(), breaks_u=(), breaks_v=()):
     origin, U, V = frame
     normal = v_norm(v_cross(U, V))
     if COARSE == 2:
-        holes = breaks_u = breaks_v = ()
+        holes = breaks_u = ()
 
     def key(x):
         return round(float(x), 6)
@@ -828,6 +828,18 @@ def snow_field(x0, x1, y0, y1, z, thickness, cell=0.35, seed=3, noise=0.22, edge
                 continue
             for corners in _bulge(i, j, lambda a, b: grid[b][a]):
                 piece.add_face([ids[b][a] for a, b in corners], [normal(a, b) for a, b in corners])
+    return piece
+
+
+def sheet(xs, ys, z, skip=None):
+    """A flat sheet that looks up, over a grid of lines: its corners can be in shade or in warm light (kit/shade.py).
+    skip(x, y) -> True leaves out the cell centred there."""
+    piece = Piece()
+    ids = [[piece.add_point((x, y, z)) for x in xs] for y in ys]
+    for j in range(len(ys) - 1):
+        for i in range(len(xs) - 1):
+            if skip is None or not skip(0.5 * (xs[i] + xs[i + 1]), 0.5 * (ys[j] + ys[j + 1])):
+                piece.add_face([ids[j][i], ids[j][i + 1], ids[j + 1][i + 1], ids[j + 1][i]], [(0.0, 0.0, 1.0)] * 4)
     return piece
 
 

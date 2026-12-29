@@ -73,6 +73,11 @@ class Kit:
         yield
         self.b.mesh.floods.append((first, len(self.b.mesh.triangles), foot, reach))
 
+    def lamplit(self, x, y, z, reach, power=0.5):
+        """Lamps at a place high above the street, on a roof or a terrace. The browser's own lamp light ends far
+        below, so theirs is baked into whatever lies within `reach` metres (kit/shade.py)."""
+        self.b.mesh.pools.append((self.b.placed((x, y, z)), reach, power))
+
     def put(self, piece, swatch, **kw):
         with self.b.using(swatch=swatch):
             self.b.add(piece, **kw)

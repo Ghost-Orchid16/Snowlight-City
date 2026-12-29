@@ -921,6 +921,7 @@
       "w": 20.0,
       "d": 18.0,
       "floors": 14,
+      "roof": "garden",
       "colours": {
         "spandrel": "glass_spandrel",
         "mullion": "steel",
@@ -935,6 +936,7 @@
       "w": 16.0,
       "d": 14.0,
       "floors": 12,
+      "roof": "pad",
       "podium": 3.0,
       "sign": "TOWER ONE",
       "colours": {
@@ -951,6 +953,7 @@
       "w": 22.0,
       "d": 16.0,
       "floors": 10,
+      "roof": "winter garden",
       "band": 1.4,
       "panel": 2.2,
       "colours": {

@@ -1,5 +1,6 @@
 /**
- * Powder that gusts blow off high places (look step 10): off the edges of roofs, awnings and tree tops.
+ * Powder that gusts blow off high places (look step 10): off the edges of roofs, awnings and tree tops, and
+ * in the city off its towers.
  *
  * Nobody has to say where. Once, when the city is built, its snow is laid on a grid from above. Wherever
  * high snow ends and there is a drop behind it, downwind, powder can come loose. While a gust blows
@@ -15,7 +16,6 @@ import { noiseSheet, SHEET_PARS } from './noiseSheet';
 import { followSwitches } from './switches';
 import { WIND_PARS, WIND_UNIFORMS, WIND_WAY } from './wind';
 
-const CELL = 0.35; // metres
 /** Snow lower than this stays where it is, and the drop behind an edge must be at least so deep (metres). */
 const HIGH = 2.6;
 const DROP = 0.7;
@@ -32,8 +32,9 @@ export const halton = (n: number, base: number): number => {
   return sum;
 };
 
-/** Places where high snow ends and the wind can take it along. */
-export function findEdges(placed: readonly Placed[]): Vector3[] {
+/** Places where high snow ends and the wind can take it along. `great`: how much coarser the grid is that finds them, and how much further apart they are. */
+export function findEdges(placed: readonly Placed[], great = 1): Vector3[] {
+  const cellSize = 0.35 * great; // metres
   const tops = new Map<string, Vector3>();
   const key = (i: number, j: number): string => `${i},${j}`;
   const matrix = new Matrix4();
@@ -53,7 +54,7 @@ export function findEdges(placed: readonly Placed[]): Vector3[] {
       corner.b.fromBufferAttribute(position, at[1]!);
       corner.c.fromBufferAttribute(position, at[2]!);
       if (corner.getNormal(normal).y < 0.4) continue;
-      const many = Math.ceil((2.5 * corner.getArea()) / CELL ** 2);
+      const many = Math.ceil((2.5 * corner.getArea()) / cellSize ** 2);
       for (let k = 0; k < many; k += 1) {
         n += 1;
         let u = halton(n, 2);
@@ -75,7 +76,7 @@ export function findEdges(placed: readonly Placed[]): Vector3[] {
       for (let i = 0; i < points.length; i += 3) {
         const at = new Vector3(points[i], points[i + 1], points[i + 2]).applyMatrix4(matrix);
         if (at.y < HIGH) continue;
-        const cell = key(Math.floor(at.x / CELL), Math.floor(at.z / CELL));
+        const cell = key(Math.floor(at.x / cellSize), Math.floor(at.z / cellSize));
         if ((tops.get(cell)?.y ?? -Infinity) < at.y) tops.set(cell, at);
       }
     });
@@ -87,7 +88,7 @@ export function findEdges(placed: readonly Placed[]): Vector3[] {
     if (Math.max(...behind) > at.y - DROP) continue;
     const before = tops.get(key(Math.round(i - STRETCH * WIND_WAY.x), Math.round(j - STRETCH * WIND_WAY.z)));
     if (!before || Math.abs(before.y - at.y) > 1) continue;
-    if (edges.every((edge) => edge.distanceToSquared(at) > APART ** 2)) edges.push(at);
+    if (edges.every((edge) => edge.distanceToSquared(at) > (APART * great) ** 2)) edges.push(at);
   }
   return edges;
 }
@@ -118,16 +119,16 @@ void main() {
   gl_PointSize = 1.0;
   float life = 4096.0 / floor( 4096.0 / mix( 1.5, 3.4, lot.x ) + 0.5 );
   float part = fract( cityTime / life + lot.y ), age = part * life;
-  // A gust takes its time to cross the city: roof after roof smokes.
-  float blow = windGust( cityTime - age - dot( position, WIND_WAY ) / 14.0 );
+  // A gust takes its time to cross the city: roof after roof smokes. High up some wind is always left.
+  float blow = max( windGust( cityTime - age - dot( position, WIND_WAY ) / 14.0 ), GREAT > 1.0 ? 0.55 * windPower : 0.0 );
   float free = smoothstep( 0.2 + 0.4 * lot.z, 0.95, blow );
   if ( free <= 0.0 ) return;
 
   float other = fract( 9.7 * lot.z + 3.1 * lot.x ), third = fract( 5.3 * lot.w + 7.9 * lot.y );
   // It jumps up, is carried off, slower and slower, and then sinks behind the edge, curling.
-  float carried = mix( 2.0, 4.4, lot.w ) * blow * ( 1.0 - exp( - 0.8 * age ) ) / 0.8;
-  float up = mix( 0.1, 0.62, other ) * ( 1.0 - exp( - 3.5 * age ) ) - mix( 0.1, 0.24, third ) * age * age;
-  float aside = ( third - 0.5 ) * ( 1.1 + 0.4 * age ) + 0.14 * sin( 2.6 * age + 6.2832 * other );
+  float carried = GREAT * mix( 2.0, 4.4, lot.w ) * blow * ( 1.0 - exp( - 0.8 * age ) ) / 0.8;
+  float up = GREAT * ( mix( 0.1, 0.62, other ) * ( 1.0 - exp( - 3.5 * age ) ) - mix( 0.1, 0.24, third ) * age * age );
+  float aside = GREAT * ( third - 0.5 ) * ( 1.1 + 0.4 * age ) + 0.14 * sin( 2.6 * age + 6.2832 * other );
   vec3 place = position + WIND_WAY * carried + vec3( - WIND_WAY.z, 0.0, WIND_WAY.x ) * aside + vec3( 0.0, up + 0.1 * sin( 3.4 * age + 6.2832 * lot.w ), 0.0 );
 
   vec3 light = spraySky;
@@ -137,9 +138,9 @@ void main() {
   vec4 seen = viewMatrix * vec4( place, 1.0 );
   vec2 streak = ( viewMatrix * vec4( WIND_WAY, 0.0 ) ).xy;
   vDrawn = vec4( streak / max( length( streak ), 0.05 ), lot.zw * 7.0 - 0.03 * age );
-  float size = ( grain > 0.5 ? mix( 0.035, 0.07, other ) : 0.7 + mix( 0.8, 1.6, other ) * age ) * sprayPixels / - seen.z;
+  float size = ( grain > 0.5 ? mix( 0.035, 0.07, other ) : GREAT * ( 0.7 + mix( 0.8, 1.6, other ) * age ) ) * sprayPixels / - seen.z;
   float drawn = clamp( size, 2.0, 240.0 );
-  float solid = free * smoothstep( 0.0, 0.1, part ) * ( 1.0 - part ) * ( grain > 0.5 ? 0.95 : 0.3 * ( 1.0 - 0.5 * part ) );
+  float solid = free * smoothstep( 0.0, 0.1, part ) * ( 1.0 - part ) * ( grain > 0.5 ? 0.95 : ( GREAT > 1.0 ? 0.6 : 0.3 ) * ( 1.0 - 0.5 * part ) );
   vSpray = vec4( light * ( grain > 0.5 ? 0.8 + 0.5 * sin( 7.0 * age + 6.2832 * lot.w ) : 0.8 ), solid * min( 1.0, size * size / ( drawn * drawn ) ) );
   vPlace = vec3( - seen.z, max( 0.06, 0.5 * drawn / sprayPixels * - seen.z ), grain );
   gl_Position = projectionMatrix * seen;
@@ -199,7 +200,8 @@ export function setPuffView(tall: number, fov: number): void {
   PUFF_UNIFORMS.sprayPixels.value = tall / (2 * Math.tan((fov * Math.PI) / 360));
 }
 
-export function makeSpray(edges: readonly Vector3[]): Points {
+/** `great`: how much larger its clouds are than off a house. */
+export function makeSpray(edges: readonly Vector3[], great = 1): Points {
   const each = PUFFS + GRAINS;
   const count = edges.length * each;
   const position = new Float32Array(3 * count);
@@ -215,5 +217,5 @@ export function makeSpray(edges: readonly Vector3[]): Points {
   geometry.setAttribute('position', new BufferAttribute(position, 3));
   geometry.setAttribute('lot', new BufferAttribute(lot, 4));
   geometry.setAttribute('grain', new BufferAttribute(grain, 1));
-  return makePuffs('Spray', geometry, PUFF_UNIFORMS, VERTEX, PUFF_FRAGMENT);
+  return makePuffs('Spray', geometry, PUFF_UNIFORMS, `#define GREAT ${great.toFixed(1)}\n${VERTEX}`, PUFF_FRAGMENT);
 }

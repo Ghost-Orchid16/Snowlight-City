@@ -5,7 +5,7 @@ Generic names only.
 
 import math
 
-from . import letters, parts, roofs, shapes, trees
+from . import decks, letters, parts, roofs, shapes, trees
 from .building import PROFILES, SIDES, Building
 from .mesh import m_translate
 from .shapes import box_between as cube
@@ -127,9 +127,8 @@ def courtyard(spec, palette):
     if spec.get("water_tower"):
         blocks.append(roofs.water_tower(k, x1 - 4.4, yc + 3.4, top, seed=B.iseed + 9))
     roofs.flat_roof(k, x0, x1, yc + t, y1, top - 0.05, high, wall=wall, coping=stone, thick=t, blocks=blocks, seed=B.iseed + 10, sides="blr", coping_sides="")
-    for wing, sides in ((left, "flr"), (right, "flr")):
-        roofs.flat_roof(k, wing.x0, wing.x1, wing.y0, yc + t, top - 0.05, high, wall=wall, coping=stone, thick=t, blocks=[roofs.vent(k, 0.5 * (wing.x0 + wing.x1), y0 + 3.0, top)],
-                        seed=B.iseed + 11, sides=sides, coping_sides="")
+    for wing, stands in ((left, roofs.vent(k, 0.5 * (left.x0 + left.x1), y0 + 3.0, top)), (right, decks.garden(k, right.x0 + 1.1, right.x1 - 1.1, y0 + 1.4, y0 + 6.2, top - 0.05, B.iseed + 41, firs=3))):
+        roofs.flat_roof(k, wing.x0, wing.x1, wing.y0, yc + t, top - 0.05, high, wall=wall, coping=stone, thick=t, blocks=[stands], seed=B.iseed + 11, sides="flr", coping_sides="")
     return B.finish()
 
 
@@ -281,7 +280,7 @@ def loft(spec, palette):
     else:
         blocks = [roofs.water_tower(k, x1 - 4.0, y1 - 4.0, top, radius=1.6, height=2.9, legs=2.8, seed=B.iseed + 2),
                   roofs.bulkhead(k, x0 + 2.2, x0 + 5.4, 0.8, 4.0, top - 0.05, 3.0, swatch=wall, door=leaf, seed=B.iseed + 3),
-                  roofs.skylight(k, -2.0, 1.2, 0.2, 4.6, top, seed=B.iseed + 4), roofs.ac_unit(k, 3.6, -3.4, top, w=1.6, d=1.2, h=1.0, seed=B.iseed + 5),
+                  roofs.skylight(k, -2.0, 1.2, 0.2, 4.6, top, seed=B.iseed + 4), decks.garden(k, 2.4, 8.2, -4.2, 0.4, top - 0.05, B.iseed + 5, firs=3),
                   roofs.vent(k, -5.0, -3.0, top, 0.9)]
         text, yy = spec["sign"], y0 + 1.3  # the name on the roof, in letters of light
         wide = letters.text_width(text, tall)
@@ -360,7 +359,8 @@ def office_house(spec, palette):
             parts.band(k, u0 - 0.1, u1 + 0.1, top - 0.75, 0.3, 0.14, trim)
     crown(k, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], top, trim, B.iseed + 5, scale=1.9, back=0.2)
     blocks = [roofs.bulkhead(k, x0 + 2.0, x0 + 5.6, 0.0, 3.6, top - 0.05, 3.2, swatch=wall, seed=B.iseed + 6),
-              roofs.ac_unit(k, x1 - 3.0, -2.6, top, w=1.8, d=1.3, h=1.1, seed=B.iseed + 7), roofs.ac_unit(k, x1 - 3.0, 0.2, top, w=1.8, d=1.3, h=1.1, seed=B.iseed + 8)]
+              roofs.ac_unit(k, x1 - 3.0, 0.2, top, w=1.8, d=1.3, h=1.1, seed=B.iseed + 8), decks.cooling_tower(k, x1 - 3.0, -3.4, top, seed=B.iseed + 7),
+              decks.glasshouse(B, -0.2 * w, 0.2 * w, y0 + 1.8, y0 + 5.8, top - 0.05, 1.0, 1.7, frame=frame, foot=trim)]
     if spec.get("water_tower", True):
         blocks.append(roofs.water_tower(k, x1 - 3.4, y1 - 3.4, top, radius=1.5, height=2.7, legs=2.6, seed=B.iseed + 9))
     roofs.flat_roof(k, x0, x1, y0, y1, top - 0.05, high, wall=wall, coping=trim, blocks=blocks, seed=B.iseed + 10, coping_sides="")

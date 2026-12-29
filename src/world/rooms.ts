@@ -51,6 +51,7 @@ const ROOMS = {
   hall: { size: [2.4, 3.2], lit: 2, dark: 0 },
   stained: { size: [1.35, 2.7], lit: 3, dark: 0 },
   shop: { size: [2.8, 3.4], lit: 3, dark: 0 },
+  garden: { size: [3, 3.2], lit: 5, dark: 0 },
 } as const;
 type Room = keyof typeof ROOMS;
 /** Texels each way. */
@@ -70,6 +71,8 @@ const BASICS = {
   SHADE: 'paint_teal',
   LAMP: 'lamp_gold',
   NIGHT: 'cold_slate',
+  LEAF: 'paint_sage',
+  FERN: 'fir_light',
 };
 const FABRICS = PICTURES.length;
 const STAINED = FABRICS + 1;
@@ -461,6 +464,42 @@ void winStained() {
   winAdd( mix( colour * 0.8, WIN_LEAD * 0.12, line ), 1.0 );
 }
 
+// A leaf of a palm: it bows over from where it grows, and is cut into fingers.
+void winFrond( vec2 q, float angle, float size ) {
+  float c = cos( angle ), s = sin( angle );
+  q = vec2( c * q.x + s * q.y, c * q.y - s * q.x ) / size;
+  q.y += ( c > 0.0 ? 0.45 : - 0.45 ) * q.x * q.x;
+  float wide = 0.4 * sqrt( max( q.x, 0.0 ) ) * ( 1.0 - q.x );
+  float finger = abs( fract( 8.0 * ( q.x - 0.7 * abs( q.y ) ) ) - 0.5 );
+  winAdd( WIN_LEAF, winX( min( wide - abs( q.y ), 0.12 * ( 0.4 - finger ) ) * size ) * step( 0.0, q.x ) );
+}
+
+// Palms, bushes and flowers under glass, round a lamp.
+void winGarden() {
+  winLampAt = vec4( vec2( mix( 0.2, 0.8, winRand( 30.0 ) ), mix( 0.25, 0.75, winRand( 40.0 ) ) ) * winSize + winSlope * - 0.9, 0.9, 1.1 );
+  for ( int n = 0; n < 2; n ++ ) {
+    float at = float( n ), depth = 0.3 + 0.5 * at;
+    vec2 q = winLayer( depth ) - vec2( winRand( 31.0 + at ), winRand( 33.0 + at ) ) * winSize - winSlope * depth;
+    float size = mix( 0.6, 1.1, winRand( 35.0 + at ) ), lamp = winLampOn( vec3( winLayer( depth ), depth ) );
+    for ( int i = 0; i < 7; i ++ ) {
+      winThrough = lamp * ( 0.9 + 0.15 * float( i ) );
+      winFrond( q, 0.9 * float( i ) + 6.2832 * winRand( 37.0 + at ), size );
+    }
+  }
+  float near = length( winLayer( winLampAt.z ) - winLampAt.xy );
+  winOwn += WIN_LAMP * ( winLeft * ( winX( 0.14 - near ) + 0.3 / ( 1.0 + 14.0 * near * near ) ) );
+  for ( int i = 0; i < 26; i ++ ) {
+    float at = float( i ), depth = 1.0 + 0.04 * at, size = mix( 0.32, 0.7, winRand( 60.0 + at ) );
+    vec2 q = winLayer( depth ) - vec2( winRand( 90.0 + at ), winRand( 120.0 + at ) ) * winSize - winSlope * depth;
+    float leaves = surfHash( floor( q / 0.09 ) + at );
+    vec3 colour = mix( WIN_LEAF, WIN_FERN, 0.7 * winRand( 150.0 + at ) );
+    if ( winRand( 180.0 + at ) < 0.3 ) colour = mix( colour, winRand( 210.0 + at ) < 0.5 ? WIN_RED : WIN_WHITE, step( 0.72, leaves ) ); // in flower
+    winThrough = winLampOn( vec3( winLayer( depth ), depth ) ) * ( 0.3 + 1.1 * leaves ) * smoothstep( - 1.3 * size, 0.7 * size, q.y );
+    winAdd( colour, winX( size * ( 0.88 + 0.12 * sin( 5.0 * atan( q.y, q.x ) + at ) ) - length( q ) ) );
+  }
+  winEnd( mix( WIN_WOOD, WIN_CREAM, 0.4 ), 0.2, vec4( winLayer( 2.0 ), 2.0, 2.0 ) );
+}
+
 // A row of pictures side by side, every other one or so mirrored.
 float winTile( float x, float size, float n ) {
   float at = mod( x, size );
@@ -544,6 +583,8 @@ void main() {
     winHall();
   #elif ROOM == 5
     winStained();
+  #elif ROOM == 7
+    winGarden();
   #else
     winShop( choice );
   #endif
@@ -599,7 +640,7 @@ export async function drawRooms(renderer: WebGLRenderer): Promise<void> {
   const materials: ShaderMaterial[] = [];
   const plan = (behind: Room, layer: number, lit: boolean, style: number, choice = 0, size: readonly [number, number] = ROOMS[behind].size): void => {
     const own = { size: { value: new Vector2(...size) }, seed: { value: 7 * layer + 5 }, style: { value: style }, choice: { value: choice }, light: { value: new Color(0, 0, 0) } };
-    if (lit) own.light.value.set(LIGHT[behind]).multiplyScalar(behind === 'home' || behind === 'plain' ? 1.5 : 2);
+    if (lit) own.light.value.set(LIGHT[behind]).multiplyScalar(behind === 'home' || behind === 'plain' ? 1.5 : behind === 'garden' ? 3.5 : 2);
     materials[layer] = new ShaderMaterial({ name: `Room ${behind}`, defines: { ROOM: Object.keys(ROOMS).indexOf(behind), RANGE: RANGE.toFixed(1) }, fragmentShader: DRAWING, uniforms: { ...shared, ...own } });
   };
   plan('stained', 0, true, 0, 0, [2.5, 2.5]);
