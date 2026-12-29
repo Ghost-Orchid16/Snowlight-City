@@ -78,7 +78,7 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     softShadows: true,
     mirror: 1 / 2,
     ambientOcclusion: true,
-    veil: [2, 8, 12],
+    veil: [3, 8, 12],
     reach: [0.9, 1.4],
     snowflakes: 7000,
     snowMaskSize: 5120,
