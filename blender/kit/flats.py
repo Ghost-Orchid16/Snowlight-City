@@ -288,6 +288,7 @@ def loft(spec, palette):
             px = (0.5 * wide - 0.3) * (i - 1)
             k.put(cube((px - 0.05, yy + 0.02, top - 0.05), (px + 0.05, yy + 0.12, top + 1.55), 0.0), IRON)
             k.put(shapes.tube([(px, yy + 0.07, top + 1.4), (px, yy + 1.4, top)], 0.04, segments=4), IRON)
+            k.lamplit(px, yy, top + 1.9, 6.0, 0.7)
         k.put(cube((-wide / 2.0 - 0.3, yy, top + 1.45), (wide / 2.0 + 0.3, yy + 0.14, top + 1.55), 0.0), IRON)
         k.puts(letters.text_pieces(text, 0.0, top + 1.55, tall, depth=0.09, y_face=yy + 0.1, back=True), B.colour("letters", "bulb_warm"))
     if spec.get("stack"):

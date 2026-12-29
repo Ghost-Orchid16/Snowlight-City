@@ -236,7 +236,7 @@ class TestEveryModel(unittest.TestCase):
         for name in GLASS:
             surface = PALETTE.surfaces["swatches"][name]
             self.assertEqual(PALETTE.srgb8(name), PALETTE.srgb8("window_glass"), "%s: glass is one colour, what lies behind it differs" % name)
-            self.assertIn(surface["behind"], ("home", "plain", "office", "cafe", "hall", "garden", "stained", "shop"), name)
+            self.assertIn(surface["behind"], ("home", "plain", "office", "cafe", "hall", "garden", "lantern", "stained", "shop"), name)
             self.assertEqual("goods" in surface, surface["behind"] == "shop", name)
             self.assertEqual("cloth" in surface, surface["behind"] == "cafe", name)
 

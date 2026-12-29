@@ -52,6 +52,7 @@ const ROOMS = {
   stained: { size: [1.35, 2.7], lit: 3, dark: 0 },
   shop: { size: [2.8, 3.4], lit: 3, dark: 0 },
   garden: { size: [3, 3.2], lit: 5, dark: 0 },
+  lantern: { size: [4.8, 2.2], lit: 1, dark: 0 },
 } as const;
 type Room = keyof typeof ROOMS;
 /** Texels each way. */
@@ -585,6 +586,8 @@ void main() {
     winStained();
   #elif ROOM == 7
     winGarden();
+  #elif ROOM == 8
+    winEnd( WIN_CREAM, 0.2, vec4( winLayer( 0.6 ), 0.6, 0.0 ) ); // one looks straight in through the roof: no floor, only the glow
   #else
     winShop( choice );
   #endif
@@ -640,7 +643,7 @@ export async function drawRooms(renderer: WebGLRenderer): Promise<void> {
   const materials: ShaderMaterial[] = [];
   const plan = (behind: Room, layer: number, lit: boolean, style: number, choice = 0, size: readonly [number, number] = ROOMS[behind].size): void => {
     const own = { size: { value: new Vector2(...size) }, seed: { value: 7 * layer + 5 }, style: { value: style }, choice: { value: choice }, light: { value: new Color(0, 0, 0) } };
-    if (lit) own.light.value.set(LIGHT[behind]).multiplyScalar(behind === 'home' || behind === 'plain' ? 1.5 : behind === 'garden' ? 3.5 : 2);
+    if (lit) own.light.value.set(LIGHT[behind]).multiplyScalar(behind === 'home' || behind === 'plain' || behind === 'lantern' ? 1.5 : behind === 'garden' ? 3.5 : 2);
     materials[layer] = new ShaderMaterial({ name: `Room ${behind}`, defines: { ROOM: Object.keys(ROOMS).indexOf(behind), RANGE: RANGE.toFixed(1) }, fragmentShader: DRAWING, uniforms: { ...shared, ...own } });
   };
   plan('stained', 0, true, 0, 0, [2.5, 2.5]);

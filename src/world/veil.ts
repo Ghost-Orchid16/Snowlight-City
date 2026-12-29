@@ -123,14 +123,14 @@ void main() {
     }
   }
   #if LAMPS > 0
-    // The haze in the streets, looked at in two heights: how much of the way lies near each, and how bright it is there.
-    // From low down one would see those two as lines, but there the light of every single lamp shows in the air.
-    float down = abs( way.y );
-    for ( int i = 0; i < 2 && down > 0.15; i ++ ) {
+    // The haze between the houses, looked at in two heights: how much of the way lies near each, and how bright it is there.
+    // It shows from high above, and looking down: nearer, the light of every single lamp shows in the air (beams.ts).
+    // None over water, which lies lower than the streets: it would turn brown.
+    float down = abs( way.y ), much = smoothstep( 60.0, 260.0, from.y ) * smoothstep( 0.15, 0.6, down ) * smoothstep( - 0.5, - 0.1, from.y + steep * metres );
+    for ( int i = 0; i < 2 && much > 0.0; i ++ ) {
       float high = i < 1 ? 2.5 : 7.0, there = ( high - from.y ) / steep;
       if ( there > 0.0 && there < metres ) {
-        vec3 place = from + ray * there;
-        light += lampsAt( place ) * ( 0.075 * smoothstep( 0.15, 0.6, down ) / down * smoothstep( 0.0, 4.0, ( metres - there ) * longer ) * left * nightClear( longer * there ) );
+        light += lampsAt( from + ray * there ) * ( 0.075 * much / down * smoothstep( 0.0, 4.0, ( metres - there ) * longer ) * left * nightClear( longer * there ) );
       }
     }
   #endif

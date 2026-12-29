@@ -486,6 +486,7 @@ def apartment(spec, palette, hotel=False):
         yy = y0 + 2.0
         for px in (-tw / 2.0 + 0.4, tw / 2.0 - 0.4):
             k.put(cube((px - 0.06, yy, z_top), (px + 0.06, yy + 0.12, z_top + 2.2), 0.0), IRON)
+            k.lamplit(px, yy, z_top + 2.8, 6.0, 0.7)
         k.put(cube((-tw / 2.0, yy - 0.04, z_top + 2.2), (tw / 2.0, yy + 0.08, z_top + 2.3), 0.0), IRON)
         k.puts(letters.text_pieces(text, 0.0, z_top + 2.3, hgt, depth=0.08, y_face=yy, back=True), "bulb_warm")
         blocks.append((-tw / 2.0, tw / 2.0, yy - 0.1, yy + 0.2))
