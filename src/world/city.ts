@@ -260,7 +260,7 @@ export async function makeCity(renderer: WebGLRenderer, assets: Assets, dress: (
   const floes = new Floes(FLOES.map(([name]) => kind(`water/${name}`)), shore, FLOE_LANES, FLOE_FIELD);
   rest.add(smoke.points, floes.group);
   dress(rest);
-  floes.group.traverse((object) => (object.castShadow = false)); // they drift, and the shadows of the city stay as they are (moon.ts)
+  rest.traverse((object) => (object.castShadow = false)); // water hides nothing, and floes drift while the shadows of the city stay as they are (moon.ts)
   root.add(chunks.group, rest);
 
   return {

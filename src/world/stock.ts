@@ -58,7 +58,7 @@ export interface Kind {
   readonly looks: (Object3D | null)[];
   /** Metres from the camera: beyond the first number the light version does, beyond the second the lightest, and beyond the third nothing. */
   readonly reach: readonly [light: number, lightest: number, gone: number];
-  /** It lies flat on the ground: it throws no shadow, and is drawn after what stands on it. */
+  /** It lies flat on the ground: it throws no shadow. */
   readonly flat?: boolean;
 }
 
