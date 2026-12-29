@@ -68,7 +68,13 @@ This machine is about two to three times slower than a laptop, but it also leave
 
 ### Check results (29 Dec, cloud)
 
-@@CHECKS@@
+- **`npm run typecheck` and `npm run build`:** no errors. The whole game is 14.03 MB in 73 files (limit: 15 MB).
+- **`npm run verify-models`:** 1,126 passed, 0 failed, 90 warnings (window panes whose UVs span their texel, on purpose).
+- **`npm run check:blender`:** 67 kit tests in 7 files passed. **`check:gaps`:** 698 models from up to 24 sides, no see-through holes. **`check:masks`** and **`check:textures`:** no problems. **`check:water`:** no floe touches anything.
+- **`npm run check:city`:** nothing stands in another's way, also with the wider towers. In half an hour of full traffic (420 cars and ploughs, 771 people) nobody is run over and no car drives into another. It also checks that what stands near the start is in the first files.
+- **`npm run check:camera`:** 16 checks passed.
+- **`npm run shoot -- --prod`, 23 views:** on High at 1920x1080 and on Medium at 1366x768, all looked at, and downtown on Low. No errors or warnings in the console, 37 to 63 draw calls (limit: 300).
+- **Stepping down,** tried in the finished build: left to itself on this slow machine it goes from Medium to Low while it runs, without an error and with the whole look.
 
 ### Not verified, and honest notes
 
