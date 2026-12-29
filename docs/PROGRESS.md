@@ -8,7 +8,7 @@ Updated at the end of every work session. Newest entries first.
 
 **What the picture showed:** the game had dropped to Low because the laptop was too slow, and Low switched off shadows, mirrors, mist, light in the air, relief and tilt-shift. On top of that, the lightest models of the towers, which one sees from up there, had windows lit at random and bare roofs.
 
-**Next:** the user looks at it on the laptop. Phase 2 still waits for the user's word.
+**Next:** the user looks at it on the laptop. [Pull request 3](https://github.com/Ghost-Orchid16/Snowlight-City/pull/3) into `main` is open (asked for by the user on 29 Dec), with a preview at `https://deploy-preview-3--snowlight-city.netlify.app/?fps`. Merging it is up to the user, and Phase 2 still waits for the user's word.
 
 ### High-rises with all twelve look steps (done)
 
