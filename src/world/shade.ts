@@ -71,8 +71,8 @@ vec2 shadeOwn() { return clamp( vShade, 0.0, 1.0 ); }
 // How much of the sky's light gets to a place, from 0 to 1.
 float shadeOpen( vec3 world, vec3 facing ) {
   float low = 1.0 - smoothstep( 0.0, 1.5, world.y );
-  vec2 at = ( world.xz + 0.3 * facing.xz - shadeRect.xy ) * shadeRect.zw;
-  float ground = textureLod( shadeGround, at, 0.0 ).r * low * mix( 0.45, 1.0, clamp( facing.y, 0.0, 1.0 ) );
+  float ground = 0.0;
+  if ( low > 0.0 ) ground = textureLod( shadeGround, ( world.xz + 0.3 * facing.xz - shadeRect.xy ) * shadeRect.zw, 0.0 ).r * low * mix( 0.45, 1.0, clamp( facing.y, 0.0, 1.0 ) );
   return ( 1.0 - 0.94 * shadeOwn().x ) * ( 1.0 - 0.9 * ground );
 }
 

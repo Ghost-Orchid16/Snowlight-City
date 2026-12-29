@@ -31,7 +31,8 @@ def quay_straight(spec, palette):
     k = A.k
     L = spec.get("length", 4.0)
     x0, x1 = -L / 2.0, L / 2.0
-    k.put(cube((x0, 0.0, WATER - 0.7), (x1, 0.6, -0.15), 0.0, ("-z", "+z")), "granite")
+    top = -0.15 if shapes.COARSE < 2 else 0.0  # the lightest version leaves out the thin stones along the edge
+    k.put(cube((x0, 0.0, WATER - 0.7), (x1, 0.6, top), 0.0, ("-z", "+z")), "granite")
     k.put(cube((x0 - 0.27, -0.07, WATER - 0.7), (x0 + 0.27, 0.45, -0.15), 0.02, ("-z",)), "granite_kerb")
     stones = int(round(L / 1.33))
     for i in range(stones):
@@ -147,5 +148,5 @@ def reeds(spec, palette):
             tip = (top[0] + 0.2 * math.cos(way), top[1] + 0.2 * math.sin(way), top[2] - 0.12 - 0.1 * r[0])
             k.put(shapes.tube([top, tip], 0.008, segments=3, radii=[0.008, 0.002]), STRAW)
     k.snow(shapes.ellipsoid((0.0, 0.0, -0.05), (1.25 * spread, 0.95 * spread, 0.13), 12, 6,
-                            bump=lambda i, j: 0.88 + 0.24 * parts.rand(A.seed + 3, 12 * j + i)))
+                            bump=None if shapes.COARSE else lambda i, j: 0.88 + 0.24 * parts.rand(A.seed + 3, 12 * j + i)))
     return A.finish()

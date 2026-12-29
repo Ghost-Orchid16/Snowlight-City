@@ -59,9 +59,11 @@ vec3 nightAir( vec3 colour, vec3 world ) {
   float top = abs( cameraPosition.y - nightMist.x ) * nightMist.y, foot = max( world.y - nightMist.x, 0.0 ) * nightMist.y;
   float drop = top - foot;
   float mist = nightMist.z * far * ( abs( drop ) > 1e-3 ? ( exp( - foot ) - exp( - top ) ) / drop : exp( - foot ) );
-  vec2 drift = vec2( 0.8, - 0.6 ) * nightMist.w; // with the wind
-  float patches = textureLod( surfSheet, world.xz / 47.0 - drift / 47.0, 2.0 ).r + textureLod( surfSheet, world.zx / 19.0 + drift / 31.0, 2.0 ).b;
-  mist *= clamp( 2.6 * patches - 1.6, 0.25, 2.2 );
+  if ( mist > 0.002 ) { // on the roofs it is too thin to be seen
+    vec2 drift = vec2( 0.8, - 0.6 ) * nightMist.w; // with the wind
+    float patches = textureLod( surfSheet, world.xz / 47.0 - drift / 47.0, 2.0 ).r + textureLod( surfSheet, world.zx / 19.0 + drift / 31.0, 2.0 ).b;
+    mist *= clamp( 2.6 * patches - 1.6, 0.25, 2.2 );
+  }
   colour = mix( colour, nightHaze, 1.0 - exp( - mist ) );
   return mix( nightSky( ray / far ), colour, nightClear( far ) );
 }

@@ -4,7 +4,7 @@
  *
  * URL options:
  *   ?dev                     dev panel (dev server only, never in the production build)
- *   ?quality=low|medium|high|auto
+ *   ?quality=low|medium|high|extreme|auto   without it, what the settings say (src/ui/settings.ts)
  *   ?fps                     how fast it runs, on which quality level, and how long it took to load
  *   ?now=2026-12-24T23:55:00&speed=10   fake clock (see src/core/time.ts)
  *   ?view=city-<place>       the city from a fixed place (src/world/city.ts lists them)
@@ -38,22 +38,26 @@ import {
   PlaneGeometry,
   Scene,
   Vector3,
+  type Material,
   type Object3D,
 } from 'three';
 import { CAMERA } from './config/game';
-import { AUTO_QUALITY, parseQualitySetting, QUALITY_PRESETS, resolveQuality, stepsOf, type QualitySetting } from './config/quality';
+import { AUTO_QUALITY, parseQualitySetting, QUALITY_PRESETS, resolveQuality, stepsOf, type QualityPreset, type QualitySetting } from './config/quality';
 import { Assets, type LoadedModel } from './core/assets';
 import { CameraRig, placeCamera } from './core/camera';
 import { events } from './core/events';
 import { Input } from './core/input';
 import { Loop } from './core/loop';
+import { cardName, measure } from './core/meter';
 import { Mirror } from './core/mirror';
 import { Post } from './core/post';
 import { Renderer, type FrameStats } from './core/renderer';
+import { loadSettings, saveSettings } from './core/save';
 import { GameClock } from './core/time';
 import { showFps } from './ui/fps';
 import { showHint } from './ui/hint';
 import { endLoading, showLoaded } from './ui/loading';
+import { addSettings } from './ui/settings';
 import { OVERVIEW_ROWS, detailBox, fitCamera, labelItems, layoutRow, layoutRows, parseCatalogueView } from './world/catalogue';
 import { applyClay, STUDIO_FLOOR, studioBackdrop, studioLights } from './world/clay';
 import { gatherLamps, layLamps, setCityTime, setLitAmount } from './world/lamps';
@@ -65,7 +69,7 @@ import { PLAIN, ROAM } from './world/land';
 import { Life } from './world/life';
 import { applySurfaces } from './world/surfaces';
 import { swatchColor } from './world/palette';
-import { drawFinishes } from './world/finishes';
+import { drawFinishes, showFinishes } from './world/finishes';
 import { drawRooms } from './world/rooms';
 import { layGroundShade, setWindowGlow } from './world/shade';
 import { Snowfall } from './world/snowfall';
@@ -114,8 +118,9 @@ const REVIEW_VIEWS: Record<string, ReviewView> = {
   figureback: { target: [-3.55, 1.0, 8.7], yaw: -140, pitch: 10, distance: 6.2, fov: 30 },
 };
 
-/** Metres: from further off nobody could see the shadows of people and cars. */
+/** Metres: from further off nobody could see the shadows of people and cars, and from this far on what their legs and wheels do in shadows and mirrors. */
 const SHADOWS_SEEN = 260;
+const LEGS_SEEN = 60;
 
 /** The part of the ground that a camera sees: x and z of two corners. */
 function groundInView(camera: PerspectiveCamera): [number, number, number, number] {
@@ -135,7 +140,8 @@ function groundInView(camera: PerspectiveCamera): [number, number, number, numbe
 
 function enableShadows(root: Object3D): void {
   root.traverse((object) => {
-    if ((object as Mesh).isMesh) {
+    const { isMesh, material } = object as Mesh;
+    if (isMesh && (material as Material).colorWrite !== false) {
       object.castShadow = true;
       object.receiveShadow = true;
     }
@@ -154,7 +160,9 @@ async function boot(): Promise<void> {
   const studio = clay || params.has('studio') || (catalogue !== null && !params.has('night'));
   const surfaces = !clay && !params.has('flat');
   const off = new Set((params.get('off') ?? '').split(','));
-  let qualitySetting: QualitySetting = parseQualitySetting(params.get('quality')) ?? 'auto';
+  const saved = loadSettings();
+  let qualitySetting: QualitySetting = parseQualitySetting(params.get('quality')) ?? saved.quality;
+  let { maxFps } = saved;
 
   const canvas = document.querySelector<HTMLCanvasElement>('#scene');
   const ui = document.querySelector<HTMLElement>('#ui');
@@ -222,6 +230,7 @@ async function boot(): Promise<void> {
   // Models stand right on the ground: keep it behind them in depth, also at a flat angle.
   Object.assign(ground.material, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
   ground.receiveShadow = true;
+  ground.renderOrder = 5; // it lies under the whole city: painted first, nearly all of it would be covered again
   if (!studio && surfaces) {
     ground.material.name = 'M_Snow';
     applySurfaces(ground);
@@ -238,23 +247,38 @@ async function boot(): Promise<void> {
 
   // --- Quality ----------------------------------------------------------------------------
   let step = 0; // of stepsOf(qualitySetting)
+  /** What a level switches on and off in the shaders. */
+  const setShaders = (preset: QualityPreset): void => {
+    moon.applyPreset(preset);
+    post?.setContact(preset.ambientOcclusion && !off.has('shade') && !off.has('contact'), params.has('contact'));
+    const [texel, looks, beams] = preset.veil;
+    veil?.setLevel(texel, looks, off.has('volume') ? 0 : beams);
+  };
   const setQuality = (setting: QualitySetting, at = 0): void => {
     qualitySetting = setting;
     step = at;
     const [level, scale] = stepsOf(setting)[step]!;
     const preset = QUALITY_PRESETS[level];
     renderer.applyPreset(preset, scale);
-    moon.applyPreset(preset);
-    post?.setContact(preset.ambientOcclusion && !off.has('shade') && !off.has('contact'), params.has('contact'));
+    setShaders(preset);
     mirror?.setShare(off.has('reflection') ? 0 : preset.mirror);
-    const [texel, looks, beams] = preset.veil;
-    veil?.setLevel(texel, looks, off.has('volume') ? 0 : beams);
     snowfall?.setCount(preset.snowflakes, calm ? 0.5 : 1);
-    city?.chunks.setReach(preset.reach);
     life?.applyPreset(preset);
     events.emit('quality:changed', { setting, level });
   };
   setQuality(qualitySetting);
+  let wanted = qualitySetting;
+  /** While the game runs. High has other shaders than Medium: the last picture stays until they are made. */
+  const choose = async (setting: QualitySetting): Promise<void> => {
+    wanted = setting;
+    loop.stop();
+    setShaders(resolveQuality(setting));
+    await new Promise((go) => window.setTimeout(go, 50)); // the page says first what it is doing
+    await Promise.all([post?.compile(scene), post?.prepare()]);
+    if (setting !== wanted) return; // somebody has chosen something else meanwhile
+    setQuality(setting);
+    loop.start();
+  };
 
   // Everything that can be done already goes on while the models come in.
   const early = [post?.compile(scene), post?.prepare(), ...(surfaces ? [drawFinishes(renderer.three), drawRooms(renderer.three)] : [])];
@@ -292,18 +316,20 @@ async function boot(): Promise<void> {
     moves.push(table.update);
   } else if (inCity) {
     city = await makeCity(renderer.three, assets, dress, sources, (root) => void post?.compile(root), reached);
-    city.chunks.setReach(renderer.quality.reach);
     scene.add(city.root);
     ground.position.y = PLAIN;
     bounds.copy(city.bounds);
     placed = city.placed;
     layGroundShade(renderer.three, placed, SHADE_FIELD);
     veil?.setMist(MIST_FIELD, off.has('mist') ? 0 : 1);
-    moves.push(city.update);
     life = new Life(renderer.three, city, renderer.quality);
     dress(life.root);
     life.root.traverse((object) => (object.castShadow = false)); // they have a shadow map of their own
     scene.add(life.root);
+    renderer.onResize(() => {
+      city!.chunks.setReach(renderer.reach);
+      life!.setReach(renderer.reach);
+    });
     renderer.three.shadowMap.autoUpdate = false;
   } else if (catalogue) {
     const testAsset = await assets.model(overview ? OVERVIEW_ROWS[0] : catalogue.family);
@@ -387,6 +413,7 @@ async function boot(): Promise<void> {
     night?.update(away, time);
     for (const move of moves) move(time);
     const seen = groundInView(camera);
+    city?.update(time, seen, camera.position, renderer.reach);
     life?.update(time, camera.position, target, seen);
     post?.setFocus(away);
     veil?.setFocus(away);
@@ -395,36 +422,36 @@ async function boot(): Promise<void> {
     setPuffView(tall, camera.fov);
     if (city) {
       city.chunks.update(camera.position);
-      const sinking = rig !== null && city.chunks.clear(camera.position, target, dt);
-      if (moon.follow(camera, bounds, city.chunks.top(...seen)) || sinking) renderer.three.shadowMap.needsUpdate = true;
-      moon.throwMoving(renderer.three, away < SHADOWS_SEEN ? (from) => life!.drawDepth(from) : null);
+      showFinishes((2 * Math.tan(MathUtils.degToRad(0.5 * camera.fov)) * camera.position.y) / tall);
+      if (rig) city.chunks.clear(camera.position, target, dt);
+      if (moon.follow(camera, bounds, city.chunks.top(...seen))) renderer.three.shadowMap.needsUpdate = true;
+      moon.throwMoving(renderer.three, away < SHADOWS_SEEN ? (from) => life!.drawDepth(from, away < LEGS_SEEN ? 1 : 2) : null);
     } else if (tableView) moon.follow(camera, bounds);
     else moon.cover(bounds);
     if (mirror && table) mirror.render(renderer.three, scene, camera, table.mirrorLevel, dt);
-    if (mirror && city) city.chunks.simply(() => mirror.render(renderer.three, scene, camera, city!.mirrorLevel, dt));
+    if (mirror && city) life!.simply(away < LEGS_SEEN ? 1 : 2, () => city!.chunks.simply(() => mirror.render(renderer.three, scene, camera, city!.mirrorLevel, dt)));
     if (post) post.render(dt);
     else renderer.three.render(scene, camera);
   });
   // Auto quality (docs/SPEC.md 12): too slow for a while without a break, and it goes a step down.
+  let whole = false; // the city is all there
   let pace = 0; // seconds a frame, evened out
   let slow = 0; // seconds
   loop.onAfterRender(({ dt }) => {
+    const floor = (whole ? 1 : AUTO_QUALITY.loading) * Math.min(AUTO_QUALITY.fpsFloor, maxFps > 0 ? AUTO_QUALITY.ofLimit * maxFps : Infinity);
     pace += 0.05 * (dt - pace);
-    slow = pace > 1 / AUTO_QUALITY.fpsFloor ? slow + dt : 0;
+    slow = pace > 1 / floor ? slow + dt : 0;
     const last = stepsOf(qualitySetting).length - 1;
     if (step === last || slow < AUTO_QUALITY.windowSeconds) return;
     slow = 0;
-    setQuality(qualitySetting, Math.min(last, step + (pace > 2 / AUTO_QUALITY.fpsFloor ? 2 : 1)));
+    setQuality(qualitySetting, Math.min(last, step + (pace > 2 / floor ? 2 : 1)));
   });
-  if (params.has('fps')) {
-    const { domElement } = renderer.three;
-    loop.onAfterRender(
-      showFps(ui, () => {
-        const [level, scale] = stepsOf(qualitySetting)[step]!;
-        return `${level} ${100 * scale} %, ${domElement.width} x ${domElement.height}`;
-      }),
-    );
-  }
+  const gl = renderer.three.getContext() as WebGL2RenderingContext;
+  const picture = (): string => {
+    const [level, scale] = stepsOf(qualitySetting)[step]!;
+    return `${level} ${100 * scale} %, ${renderer.canvas.width} x ${renderer.canvas.height}`;
+  };
+  if (params.has('fps')) showFps(ui, loop, gl, picture);
   let frames = 0;
   loop.onAfterRender((frame) => {
     frames = frame.frame;
@@ -439,6 +466,18 @@ async function boot(): Promise<void> {
   await reached(1);
   await Promise.all([...early, post?.compile(scene, (share) => show({ shaders: share }))]);
   loop.start();
+  if (rig) {
+    loop.setLimit(maxFps);
+    addSettings(ui, input, { quality: qualitySetting, maxFps }, {
+      change: async (next) => {
+        saveSettings(next);
+        loop.setLimit((maxFps = next.maxFps));
+        if (next.quality !== wanted) await choose(next.quality);
+      },
+      watch: (tell) => measure(loop, gl, (speed) => tell(speed, picture())),
+      card: cardName(gl),
+    });
+  }
   if (city && !atOnce) {
     let since = 0;
     let share = 4; // milliseconds of work in every picture: a little of the time that one takes
@@ -448,7 +487,10 @@ async function boot(): Promise<void> {
       share = Math.max(4, 0.15 * (performance.now() - since));
       since = performance.now();
     });
-    void finished.then(() => (renderer.three.shadowMap.needsUpdate = true));
+    void finished.then(() => {
+      renderer.three.shadowMap.needsUpdate = true;
+      whole = true;
+    });
   }
 
   // --- Debug hook (screenshots / dev only) and dev panel ------------------------------------
@@ -474,7 +516,7 @@ async function boot(): Promise<void> {
       loop,
       clock,
       getQuality: () => qualitySetting,
-      setQuality,
+      setQuality: (setting) => void choose(setting),
     });
   }
 }

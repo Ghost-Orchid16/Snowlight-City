@@ -412,10 +412,10 @@ def _guard(k, half=0.68, height=0.5, seed=1, far=False):
     iron = "iron_black"
     corners = [(-half, -half), (half, -half), (half, half), (-half, half)]
     if far:  # its dark outline round a flat bed of snow
-        rail = 0.03
+        rail = 0.015
         for side in (-half, half):
-            k.put(cube((-half - rail, side - rail, 0.6 * height), (half + rail, side + rail, height), 0.0), iron)
-            k.put(cube((side - rail, rail - half, 0.6 * height), (side + rail, half - rail, height), 0.0, ("-y", "+y")), iron)
+            k.put(cube((-half - rail, side - rail, 0.84 * height), (half + rail, side + rail, height), 0.0), iron)
+            k.put(cube((side - rail, rail - half, 0.84 * height), (side + rail, half - rail, height), 0.0, ("-y", "+y")), iron)
         k.snow(shapes.quad((-half, -half, 0.06), (half, -half, 0.06), (half, half, 0.06), (-half, half, 0.06)))
         return
     for x, y in corners:
@@ -450,15 +450,15 @@ def _bulb(k, p, colour, size=1.0, far=False):
     k.put(shapes.lathe([(r * size, z * size) for r, z in profile], 4 if far else 5, p), colour)
 
 
-def _wound_lights(k, skeleton, colours, scale, far=False):
+def _wound_lights(k, skeleton, colours, scale, far=False, few=False):
     """Fairy lights wound round the trunk and the bigger limbs, in a spiral. On top of a limb they lie
-    on its snow. From afar: fewer, larger ones."""
-    count = 0
+    on its snow. From afar: fewer, larger ones. few: fewer still, and none on the thinner limbs."""
+    count, few = 0, few or shapes.COARSE == 2
     for b in skeleton:
-        if b.level > (1 if far else 2):
+        if b.level > (1 if few else 2):
             continue
         first = 0.1 if b.level == 0 else 0.04
-        n = int(b.length * (0.98 - first) / ((0.12 if b.level == 0 else 0.16) * (3.0 if far else 1.0)))
+        n = int(b.length * (0.98 - first) / ((0.12 if b.level == 0 else 0.16) * (3.0 if few else 1.6 if far else 1.0)))
         for j in range(n):
             count += 1
             if shapes.COARSE == 2 and count % 4:
@@ -678,12 +678,13 @@ def _foliage(k, z, radius, drop, rise, neck_radius, seed, swatch):
     k.put(shapes.loft([hem, middle, neck], closed=True, caps=((0.0, 0.0, z - 0.25 * drop), None)), swatch)
 
 
-def light_fir(k, height, levels, tiers, greens, seed):
+def light_fir(k, height, levels, tiers, greens, seed, full=False):
     """A small conifer, or one seen from afar: tiers of snowy cut-out fronds that hang over each other
-    round a dark core.
+    round a dark core. full: round a green body instead, where the tiers are too few to fill it.
     Returns points near their tips, for lights."""
     dice, ends = Dice(seed), []
-    k.put(shapes.lathe([(0.3 * levels[0][1], levels[0][0]), (0.03, 0.95 * height)], 6, (0.0, 0.0, 0.0), caps=("flat", None)), "fir_core")
+    wide, colour = (0.6, greens[0]) if full else (0.3, "fir_core")
+    k.put(shapes.lathe([(wide * levels[0][1], levels[0][0]), (0.03, 0.95 * height)], 6, (0.0, 0.0, 0.0), caps=("flat", None)), colour)
     steps = []
     for i in range(tiers + 1):
         x = i * (len(levels) - 1.0) / tiers
@@ -699,7 +700,7 @@ def light_fir(k, height, levels, tiers, greens, seed):
             out, across = (math.cos(a), math.sin(a), 0.0), (-math.sin(a), math.cos(a), 0.0)
             reach = length * dice(0.94, 1.1)
             rib = _rib((0.0, 0.0, z + 0.9 * gap), out, reach, 0.16, 0.1 + 1.1 * gap / reach)
-            _frond(k, rib, across, (0.62 if count == 7 else 0.78) * reach, 0.34, (0.0, 0.5, 1.0) if i < tiers // 2 else (0.0, 1.0),
+            _frond(k, rib, across, (0.62 if count == 7 else 0.78) * reach, 0.34, (0.0, 0.5, 1.0) if i < tiers // 2 and not shapes.COARSE else (0.0, 1.0),
                    "needles_snowy", greens[(i + b) % len(greens)], b % 2 == 1, bend=1.1)
             ends.append(rib(0.88))
     return ends

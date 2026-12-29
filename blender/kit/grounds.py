@@ -349,7 +349,7 @@ def rink(spec, palette):
     """A rink on a square: smooth ice between white boards, with a way in on both long sides."""
     A = Asset(spec, palette)
     k = A.k
-    w, d, r, steps = 0.5 * spec["w"], 0.5 * spec["d"], 3.4, 2 if shapes.COARSE else 5
+    w, d, r, steps = 0.5 * spec["w"], 0.5 * spec["d"], 3.4, 5 if shapes.COARSE < 2 else 2
     corner = [math.radians(90.0 * i / steps) for i in range(steps + 1)]
     outline = [(sx * (w - r + r * math.cos(a)), sy * (d - r + r * math.sin(a))) for sx, sy, turns in ((1, 1, corner), (-1, 1, corner[::-1]), (-1, -1, corner), (1, -1, corner[::-1])) for a in turns]
     k.put(shapes.loft([[(x, y, 0.0) for x, y in outline], [(x, y, 0.06) for x, y in outline]], caps=(None, "flat"), smooth=False), "ice_pale", keep=True)

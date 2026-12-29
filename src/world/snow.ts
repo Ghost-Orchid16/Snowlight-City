@@ -21,6 +21,7 @@ float snowPx = 1.0; // metres to a pixel
 vec3 snowPaint( vec4 look ) { return mix( snowColour, snowHollow, 0.55 * look.r ) * ( 0.75 + 0.5 * look.g ); }
 
 // Two sizes of crystals, about as many to a stretch of screen however near or far. How bright one here can be, and when its turn comes.
+bool snowFound = false;
 vec2 snowCrystals = vec2( 0.0 ), snowTurns = vec2( 0.0 );
 void snowFind() {
   float level = log2( 13.0 * snowPx ), larger = fract( level );
@@ -28,18 +29,22 @@ void snowFind() {
   vec2 one = textureLod( finishes, vec3( at, CRYSTALS.x ), 0.0 ).rg, two = textureLod( finishes, vec3( 0.5 * at, CRYSTALS.x ), 0.0 ).rg;
   snowCrystals = vec2( one.r * ( 1.0 - larger ), two.r * larger );
   snowTurns = 9.0 * vec2( one.g, two.g ) + vec2( dot( floor( at ), vec2( 0.37, 0.61 ) ), dot( floor( 0.5 * at ), vec2( 0.37, 0.61 ) ) );
+  snowFound = true;
 }
 // Each flashes when a light happens to catch it, and they take turns as the view moves.
-float snowGlints( vec3 halfway ) { return dot( snowCrystals, smoothstep( 0.9, 1.0, fract( snowTurns + dot( halfway, vec3( 5.0, 9.0, 4.0 ) ) ) ) ); }
+float snowGlints( vec3 halfway ) {
+  if ( finishShows <= 0.0 ) return 0.0; // from high up there is nothing to be seen of them
+  if ( ! snowFound ) snowFind();
+  return finishShows * dot( snowCrystals, smoothstep( 0.9, 1.0, fract( snowTurns + dot( halfway, vec3( 5.0, 9.0, 4.0 ) ) ) ) );
+}
 `;
 
 /** After the lights: snow in the shade takes the blue of the sky, and crystals flash where light falls on it. */
 export const SNOW_LIGHT = /* glsl */ `
 if ( snowy > 0.0 ) {
-  snowFind();
   reflectedLight.indirectDiffuse *= mix( vec3( 1.0 ), ${SNOW_SHADE}, snowy );
   #if NUM_DIR_LIGHTS > 0
-    reflectedLight.directDiffuse *= 1.0 + 9.0 * snowy * snowGlints( normalize( directionalLights[ 0 ].direction + geometryViewDir ) );
+    if ( reflectedLight.directDiffuse.b > 0.0 ) reflectedLight.directDiffuse *= 1.0 + 9.0 * snowy * snowGlints( normalize( directionalLights[ 0 ].direction + geometryViewDir ) );
   #endif
 }
 `;
@@ -57,8 +62,9 @@ bool snowFlat, snowSide; // seen from above, or from the side and then from the 
   vec3 px = dFdx( vSurfPos ), py = dFdy( vSurfPos );
   snowPx = max( length( px ), length( py ) );
   // Where one side takes over from the other, the picture fades.
-  float shows = abs( 2.0 * steep - 1.0 ) * ( snowFlat ? 1.0 : smoothstep( 0.0, 0.25, abs( n.x - n.z ) ) );
-  vec4 look = mix( vec4( 0.28, 0.5, 0.5, 0.5 ), texture( finishes, vec3( snowAt * SNOW.y, SNOW.x ) ), shows );
+  float shows = finishShows * abs( 2.0 * steep - 1.0 ) * ( snowFlat ? 1.0 : smoothstep( 0.0, 0.25, abs( n.x - n.z ) ) );
+  vec4 look = vec4( 0.28, 0.5, 0.5, 0.5 );
+  if ( finishShows > 0.0 ) look = mix( look, texture( finishes, vec3( snowAt * SNOW.y, SNOW.x ) ), shows );
   diffuseColor.rgb = snowPaint( look );
   surfLean = 2.0 * look.ba - 1.0;
   #if BANK > 0 // it has been on the road, and is dark at its foot, until snow has covered that

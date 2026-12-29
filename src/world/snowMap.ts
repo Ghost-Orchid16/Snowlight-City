@@ -123,7 +123,7 @@ const NONE: Amounts = [0, 0, 0, 0];
 /** Strokes that one draw call takes. */
 const MOST = 1536;
 /** The map is refilled in so many strips, one after the other, and each of them so many times a second. */
-const STRIPS = 10;
+const STRIPS = 60;
 const ROUNDS = 1;
 
 const VERTEX = /* glsl */ `

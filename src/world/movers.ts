@@ -12,7 +12,8 @@
  *   40-46      traffic lights    lamps, on or off                     a.x: one bit for each
  */
 import { DataTexture, FloatType, Matrix4, MeshDepthMaterial, RGBAFormat, type Camera, type Group, type IUniform, type Material, type Mesh, type Vector3, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
-import { Stock, type Copy } from './stock';
+import type { QualityPreset } from '../config/quality';
+import { Stock, type Copy, type Look } from './stock';
 
 /** Copies to a row of the table, two texels each. */
 const ROW = 64;
@@ -104,7 +105,7 @@ export class Movers {
   private readonly data: Float32Array;
   private readonly moves: IUniform<DataTexture>;
   private readonly depth: MeshDepthMaterial;
-  private reach = 1;
+  private reach: QualityPreset['reach'] = [1, 1];
 
   /** The copies, in the order of their numbers. All of them are hidden at first. */
   constructor(copies: readonly Copy[]) {
@@ -130,6 +131,13 @@ export class Movers {
     return this.stock.group;
   }
 
+  /** Draw them in no finer look than this while `draw` runs: for their shadows and for the mirror. */
+  simply(least: Look, draw: () => void): void {
+    this.stock.least = least;
+    draw();
+    this.stock.least = 0;
+  }
+
   /** Draw how deep they are, for their shadows. */
   drawDepth(renderer: WebGLRenderer, camera: Camera): void {
     const looks = this.group.children.flatMap((shelf) => shelf.children as Mesh[]).map((mesh) => ({ mesh, material: mesh.material as Material }));
@@ -141,8 +149,8 @@ export class Movers {
     for (const { mesh, material } of looks) Object.assign(mesh, { visible: true, material });
   }
 
-  /** From the quality preset: 1 as usual, less to go over to light versions sooner. */
-  setReach(reach: number): void {
+  /** From the quality preset and the size of the picture (Renderer). */
+  setReach(reach: QualityPreset['reach']): void {
     this.reach = reach;
   }
 
@@ -160,6 +168,6 @@ export class Movers {
   /** When all of them have been put. */
   send(eye: Vector3): void {
     this.moves.value.needsUpdate = true;
-    this.stock.look(eye, this.reach);
+    this.stock.look(eye, ...this.reach);
   }
 }

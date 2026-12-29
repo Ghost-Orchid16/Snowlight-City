@@ -43,7 +43,8 @@ BUDGETS = {"rowhouses": 13000, "houses": 16000, "shops": 14000, "civic": 20000, 
            "street_least": 130, "people_least": 60, "vehicles_least": 400, "trees_least": 280,
            "stores": 17500, "landmarks": 30000, "skyline": 34000, "flats": 30500, "lofts": 25500, "bridges": 20000, "park": 6000, "yard": 2000, "lake": 6500,
            "stores_far": 6300, "landmarks_far": 13000, "skyline_far": 17000, "flats_far": 12000, "lofts_far": 12000, "bridges_far": 11000, "park_far": 3700, "yard_far": 700, "lake_far": 2800,
-           "stores_least": 420, "landmarks_least": 3000, "skyline_least": 5400, "flats_least": 1650, "lofts_least": 2300, "bridges_least": 2000, "park_least": 760, "yard_least": 110, "lake_least": 850}
+           "stores_least": 420, "landmarks_least": 3000, "skyline_least": 5400, "flats_least": 1650, "lofts_least": 2300, "bridges_least": 2000, "park_least": 760, "yard_least": 110, "lake_least": 850,
+           "water_far": 900, "water_least": 300}
 DEEPEST = {family + look: -1.65 for family in ("water", "bridges", "lake") for look in ("", "_far", "_least")}  # what goes down into the water; nothing else reaches below -0.31
 
 

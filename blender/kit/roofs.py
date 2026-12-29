@@ -24,20 +24,17 @@ def _drift_shape(blocks, amount=0.55, reach=0.3):
     return shape
 
 
-def _buried(blocks, cell):
+def _holes(blocks, cell):
+    """Where there is no snow (x0, x1, y0, y1): under what stands on the roof, as far as whole cells of it are. In the
+    light versions what is small has none: it sticks through the snow."""
     h = cell / 2.0 + 0.02
-
-    def skip(x, y):
-        return any(a + h < x < c - h and e + h < y < f - h for a, c, e, f in blocks)
-    return skip
+    return [(a + h, c - h, e + h, f - h) for a, c, e, f in blocks if not shapes.COARSE or min(c - a, f - e) > 2.6]
 
 
-def _lines(lo, hi, spans):
-    """Where a sheet of snow has corners along one way: at its rims and a little inside them, at what stands on it, and in between."""
-    lines = [lo, hi] + ([lo + 1.1, hi - 1.1] if hi - lo > 3.6 else [])
-    for edge in sorted(e for span in spans if span[1] - span[0] > 1.5 for e in span):
-        if all(abs(edge - line) > 0.45 for line in lines):
-            lines.append(edge)
+def _lines(lo, hi, edges):
+    """Where a sheet of snow has corners along one way: at its rims and a little inside them, at the edges of its holes, and in between."""
+    lines = [lo, hi] + [edge for edge in edges if lo < edge < hi]
+    lines += [line for line in ([lo + 1.1, hi - 1.1] if hi - lo > 3.6 else []) if all(abs(edge - line) > 0.45 for edge in edges)]
     out = []
     for a, b in zip(sorted(lines), sorted(lines)[1:]):
         count = max(1, int(round((b - a) / 2.4)))
@@ -65,6 +62,9 @@ def flat_roof(k, x0, x1, y0, y1, z_roof, z_parapet, *, wall, coping="limestone",
     if cell is None:  # finer on small roofs, coarser on big ones
         cell = max(0.35, min(0.8, math.sqrt((x1 - x0) * (y1 - y0)) / 22.0))
     t = thick
+    holes = _holes(blocks, cell)
+    at = [sorted({edge for hole in holes for edge in hole[i:i + 2]}) for i in (0, 2)]
+    hidden = lambda x, y: any(a < x < c and e < y < f for a, c, e, f in holes)
     if shapes.COARSE == 2 and brimful:
         k.snow(shapes.snow_field(x0, x1, y0, y1, z_parapet, snow_t))
         return
@@ -80,8 +80,7 @@ def flat_roof(k, x0, x1, y0, y1, z_roof, z_parapet, *, wall, coping="limestone",
         origin, U, (u0, u1) = inner[side]
         k.put(shapes.wall(u0, u1, z_roof, z_parapet, (origin, U, (0.0, 0.0, 1.0))), wall)
     if shapes.COARSE == 2:
-        hidden = lambda x, y: any(a < x < c and e < y < f for a, c, e, f in blocks)
-        k.snow(shapes.sheet(_lines(ix0, ix1, [b[:2] for b in blocks]), _lines(iy0, iy1, [b[2:] for b in blocks]), z_roof + 0.7 * snow_t, hidden))
+        k.snow(shapes.sheet(_lines(ix0, ix1, at[0]), _lines(iy0, iy1, at[1]), z_roof + 0.7 * snow_t, hidden))
         rims = {"f": (x0, x1, y0, iy0), "b": (x0, x1, iy1, y1), "l": (x0, ix0, iy0, iy1), "r": (ix1, x1, iy0, iy1)}
         for side in sides:
             a, b, c, e = rims[side]
@@ -116,11 +115,11 @@ def flat_roof(k, x0, x1, y0, y1, z_roof, z_parapet, *, wall, coping="limestone",
         snow_ring(k, x0, x1, y0, y1, zc, t, seed + 3)
     if brimful:
         k.snow(shapes.snow_field(x0 + 0.03, x1 - 0.03, y0 + 0.03, y1 - 0.03, z_parapet, 0.7 * snow_t, cell=cell, seed=seed, noise=0.3, scale=1.3,
-                                 edge_width=0.4, shape=_drift_shape(list(blocks)), skip=_buried(list(blocks), cell)))
+                                 edge_width=0.4, shape=_drift_shape(list(blocks)), skip=hidden, at=at))
         return
     edges = {"-x": "wall", "+x": "wall", "-y": "wall", "+y": "wall"}
     k.snow(shapes.snow_field(ix0, ix1, iy0, iy1, z_roof, snow_t, cell=cell, seed=seed, noise=0.3, scale=1.3,
-                             shape=_drift_shape(list(blocks)), skip=_buried(list(blocks), cell), edges=edges))
+                             shape=_drift_shape(list(blocks)), skip=hidden, at=at, edges=edges))
 
 
 def gable_roof(k, x0, x1, y0, y1, z_eave, pitch, *, swatch="shingle_grey", wall="paint_white", trim="wood_white",
@@ -267,6 +266,8 @@ def water_tower(k, x, y, z, *, radius=1.25, height=2.3, legs=2.2, seed=1):
     k.snow(shapes.lathe([(a, b + 0.05) for a, b in snow], 18, (x, y, tank_z + height), caps=(None, None)))
     k.snow(shapes.snow_field(x - r - 0.15, x + r + 0.15, y - r - 0.15, y + r + 0.15, z + legs + 0.02, 0.06, cell=0.3, seed=seed,
                              shape=lambda px, py: 1.0 if math.hypot(px - x, py - y) > r - 0.05 else 0.3))
+    if shapes.COARSE:  # snow lies under it too
+        return (x, x, y, y)
     return (x - lx - 0.1, x + lx + 0.1, y - lx - 0.1, y + lx + 0.1)
 
 

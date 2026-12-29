@@ -105,15 +105,15 @@ def glasshouse(B, x0, x1, y0, y1, z, eave, rise, *, frame, foot):
     return (x0, x1, y0, y1)
 
 
-def fir(k, x, y, z, high, seed):
-    """A small fir in a tub, with coloured lights."""
+def fir(k, x, y, z, high, seed, tiers=3):
+    """A small fir in a tub, with coloured lights. tiers: how many its light version has."""
     k.put(cube((x - 0.42, y - 0.42, z), (x + 0.42, y + 0.42, z + 0.55), 0.02, ("-z",)), "wood_brown")
     with k.b.at(m_translate((x, y, z + 0.5))):
-        if shapes.COARSE:
+        if shapes.COARSE == 2:
             trees._least_fir(k, high, 0.36 * high, 0.05 * high, "fir_green", seed)
         else:
-            trees.light_fir(k, high, [(0.06 * high, 0.36 * high), (0.33 * high, 0.28 * high), (0.62 * high, 0.18 * high), (0.9 * high, 0.05 * high)], 4, ("fir_green", "fir_light"), seed)
-        count, size = (18, 0.055) if not shapes.COARSE else ((12, 0.08) if shapes.COARSE == 1 else (8, 0.15))
+            trees.light_fir(k, high, [(0.06 * high, 0.36 * high), (0.33 * high, 0.28 * high), (0.62 * high, 0.18 * high), (0.9 * high, 0.05 * high)], tiers if shapes.COARSE else 4, ("fir_green", "fir_light"), seed, full=shapes.COARSE)
+        count, size = (18, 0.055) if not shapes.COARSE else ((3 * tiers + 2, 0.08) if shapes.COARSE == 1 else (8, 0.15))
         for i in range(count):
             t = (i + 0.5) / count
             a, r = 2.4 * i, (0.36 * (1.0 - 0.88 * t) + 0.03) * high
@@ -129,7 +129,7 @@ def bare_tree(k, x, y, z, scale, seed):
     skeleton = trees.grow("sapling", seed, scale)
     with k.b.at(m_translate((x, y, z + 0.5))):
         trees._far_tree(k, {}, skeleton, scale, seed)
-        trees._wound_lights(k, skeleton, ["bulb_warm"], scale, True)
+        trees._wound_lights(k, skeleton, ["bulb_warm"], scale, True, few=True)
     return (x - 0.5, x + 0.5, y - 0.5, y + 0.5)
 
 
@@ -192,7 +192,7 @@ def terrace(B, outer, inner, z):
             x, y = place(lo + (hi - lo) * i / count if n in (0, 3) else hi - (hi - lo) * i / count, 0.5 * deep + 0.1)
             seed = B.iseed + int(10 * z) + 17 * n + i
             if n < 2:
-                found.append(fir(k, x, y, z, min(3.2, 1.25 * deep + 0.2) * (1.1 if i == 0 else 0.82 + 0.2 * parts.rand(seed, 1)), seed))
+                found.append(fir(k, x, y, z, min(3.2, 1.25 * deep + 0.2) * (1.1 if i == 0 else 0.82 + 0.2 * parts.rand(seed, 1)), seed, tiers=2))
             elif i % 2:
                 found.append(_unit(k, x, y, z, min(1.5, deep - 0.9), seed))
     return found

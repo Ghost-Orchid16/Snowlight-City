@@ -79,7 +79,7 @@ def bridge_stone(spec, palette):
         for i in range(int(2.0 * HALF / 0.46) if shapes.COARSE != 2 else 0):
             x = -HALF + 0.46 * (i + 0.5)
             if all(abs(x - p) > 0.5 for p in posts):
-                k.put(shapes.lathe([(0.06, 0.0), (0.1, 0.2), (0.05, 0.46), (0.085, 0.72)], 5, (x, 0.0, 0.2), caps=(None, None)), stone)
+                k.put(shapes.lathe([(0.06, 0.0), (0.1, 0.2), (0.05, 0.46), (0.085, 0.72)], 4 if shapes.COARSE else 5, (x, 0.0, 0.2), caps=(None, None)), stone)
         for x in posts:
             x = max(-HALF + 0.36, min(HALF - 0.36, x))
             k.put(cube((x - 0.36, -0.34, 0.02), (x + 0.36, 0.34, 1.24), 0.02, ("-z",)), stone)

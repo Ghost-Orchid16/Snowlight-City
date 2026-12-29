@@ -4,9 +4,10 @@
  * time alone, so nothing has to be worked out step by step, and floes in one lane never catch up.
  * `npm run check:water` makes sure that no floe ever touches another, a rock or a bank.
  */
-import { Euler, Matrix4, Quaternion, Vector3, type Group, type Object3D, type Vector4Tuple } from 'three';
+import { Euler, Matrix4, Quaternion, Vector3, type Group, type Vector4Tuple } from 'three';
+import type { QualityPreset } from '../config/quality';
 import { WATER_LEVEL, type Shore } from './shore';
-import { stockOf, type Stock } from './stock';
+import { Stock, type Kind } from './stock';
 
 const STEP = 1; // seconds between the points of a lane
 const MOST = 6000; // points: something that is on its way for longer is stuck
@@ -96,17 +97,19 @@ export class Floes {
   private readonly stock: Stock;
   private readonly floes: readonly Floe[];
 
-  constructor(models: readonly Object3D[], shore: Shore, lanes: readonly LanePlan[], rect: Vector4Tuple) {
+  constructor(kinds: readonly Kind[], shore: Shore, lanes: readonly LanePlan[], rect: Vector4Tuple) {
     this.floes = layFloes(shore, lanes, rect);
-    this.stock = stockOf(this.floes.map(({ model }) => ({ model: models[model]!, matrix: new Matrix4() })), 'Floes', true);
-    this.update(0);
+    this.stock = new Stock('Floes', this.floes.map(({ model }) => ({ kind: kinds[model]!, matrix: new Matrix4() })), true);
+    this.stock.shelve([0, 1, 2]);
+    this.update(0, new Vector3(), [1, 1]); // the river may not come into view for a while
   }
 
   get group(): Group {
     return this.stock.group;
   }
 
-  update(time: number): void {
+  /** `time`: seconds, `eye`: from where they are seen, `reach`: see Renderer. */
+  update(time: number, eye: Vector3, reach: QualityPreset['reach']): void {
     this.floes.forEach((floe, i) => {
       const { lane, turn, spin, wobble } = floe;
       const [x, z, seconds] = floeSpot(floe, time);
@@ -118,6 +121,7 @@ export class Floes {
       size.setScalar(0.4 + 0.6 * up);
       this.stock.put(i, matrix.compose(place, way.setFromEuler(tilt), size));
     });
+    this.stock.look(eye, ...reach);
   }
 }
 

@@ -12,7 +12,8 @@
  * And a tall house that stands between the camera and the place that it looks at, or right before the lens, sinks
  * into the snow, and comes up again when it is out of the way: some towers are taller than the camera is high.
  */
-import { Box3, Group, MathUtils, Matrix4, Ray, Vector3, type Object3D } from 'three';
+import { Box3, Group, MathUtils, Ray, Vector3, type Object3D } from 'three';
+import type { QualityPreset } from '../config/quality';
 import { LOTS } from './lots';
 import type { Placed, Stock } from './stock';
 
@@ -28,14 +29,13 @@ const TALL = 6;
 
 const sight = new Ray();
 const spot = new Vector3();
-const down = new Matrix4();
 
 export class Chunks {
   readonly group = new Group();
   private readonly tall: readonly Box3[];
-  private readonly high: { readonly index: number; readonly matrix: Matrix4; readonly box: Box3; sunk: number }[];
+  private readonly high: { readonly index: number; readonly box: Box3; sunk: number }[];
   private readonly last = new Vector3(Infinity, Infinity, Infinity);
-  private reach = 1;
+  private reach: QualityPreset['reach'] = [1, 1];
 
   /** `things`: all that `placed` lists, in the same order. `ground`: what lies under it. `lower`: hears of every house that sinks, and how far. */
   constructor(private readonly things: Stock, private readonly ground: readonly Stock[], placed: readonly Placed[], private readonly lower: (index: number, by: number) => void) {
@@ -48,11 +48,11 @@ export class Chunks {
       return own.clone().applyMatrix4(matrix);
     });
     this.tall = boxes.filter(({ max }) => max.y > TALL);
-    this.high = placed.flatMap(({ model, matrix }, index) => (model.name in LOTS && boxes[index]!.max.y > HIGH ? [{ index, matrix, box: boxes[index]!, sunk: 0 }] : []));
+    this.high = placed.flatMap(({ model }, index) => (model.name in LOTS && boxes[index]!.max.y > HIGH ? [{ index, box: boxes[index]!, sunk: 0 }] : []));
   }
 
-  /** From the quality preset: 1 as usual, less to go over to light versions sooner. */
-  setReach(reach: number): void {
+  /** From the quality preset and the size of the picture (Renderer). */
+  setReach(reach: QualityPreset['reach']): void {
     this.reach = reach;
     this.last.setScalar(Infinity);
   }
@@ -61,26 +61,25 @@ export class Chunks {
   update(eye: Vector3): void {
     if (eye.distanceTo(this.last) < 0.03 * eye.y) return;
     this.last.copy(eye);
-    for (const stock of [this.things, ...this.ground]) stock.look(eye, this.reach);
+    const [full, light] = this.reach;
+    this.things.look(eye, full, light);
+    for (const stock of this.ground) stock.look(eye, light, light); // wherever nothing stands, the shape of the snow is all there is to see
   }
 
-  /** Let tall houses sink that stand between a camera and the place on the ground that it looks at. `dt`: seconds. It says whether any of them has moved. */
-  clear(eye: Vector3, target: Vector3, dt: number): boolean {
+  /** Let tall houses sink that stand between a camera and the place on the ground that it looks at. `dt`: seconds. */
+  clear(eye: Vector3, target: Vector3, dt: number): void {
     const far = eye.distanceTo(target);
-    let moved = false;
     sight.set(target, spot.subVectors(eye, target).normalize());
     for (const high of this.high) {
-      const { box, index, matrix } = high;
+      const { box, index } = high;
       const inTheWay = box.distanceToPoint(eye) < LENS * far || (far < CLOSE && sight.intersectBox(box, spot) !== null && spot.y < eye.y && !box.containsPoint(target));
       if (high.sunk === Number(inTheWay)) continue;
-      moved = true;
       high.sunk = MathUtils.damp(high.sunk, Number(inTheWay), SINK, dt);
       if (Math.abs(high.sunk - Number(inTheWay)) < 0.002) high.sunk = Number(inTheWay);
       const by = high.sunk * (box.max.y + 1);
-      this.things.put(index, down.makeTranslation(0, -by, 0).multiply(matrix));
+      this.things.sink(index, by, high.sunk === 1);
       this.lower(index, by);
     }
-    return moved;
   }
 
   /** The highest thing in a part of the ground (x and z of two corners), in metres. */

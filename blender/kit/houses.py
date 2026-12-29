@@ -96,6 +96,8 @@ def house(spec, palette):
     B.walls(base)
     B.walls(main)
 
+    lip = 0.05 if not shapes.COARSE else 0.015  # of the board at the foot: with few corners the windows' light runs all along it
+
     def cased_window(rect, seed, front=True):
         a, c, z0, z1 = rect
         parts.window(k, a, c, z0, z1, seed, recess=0.12, bars=bars if front else "1/1", sash_swatch=trim, reveal=trim,
@@ -106,7 +108,7 @@ def house(spec, palette):
         for a, c in ((x0, x0 + 0.15), (x1 - 0.15, x1)):
             k.put(cube((a, -0.04, fb), (c, 0.0, z_eave), 0.0, ("+y", "-z")), trim)
         parts.band(k, x0, x1, z_eave - 0.22, 0.22, 0.04, trim)
-        parts.band(k, x0 - 0.02, x1 + 0.02, fb - 0.05, 0.08, 0.05, trim)
+        parts.band(k, x0 - 0.02, x1 + 0.02, fb - 0.05, 0.08, lip, trim)
         for rect in front:
             cased_window(rect, B.window_seed())
         surround = "pediment" if porch_kind == "none" else "casing"
@@ -132,7 +134,7 @@ def house(spec, palette):
                 cased_window(rect, B.window_seed(), front=False)
             u0, u1 = main.span(side)
             parts.band(k, u0, u1, z_eave - 0.22, 0.22, 0.04, trim)
-            parts.band(k, u0 - 0.02, u1 + 0.02, fb - 0.05, 0.08, 0.05, trim)
+            parts.band(k, u0 - 0.02, u1 + 0.02, fb - 0.05, 0.08, lip, trim)
     if wing is not None:
         with B.facade(wing, "front"):
             wx = (wing.x0 + wing.x1) / 2.0

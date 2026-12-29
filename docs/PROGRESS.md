@@ -2,13 +2,109 @@
 
 Updated at the end of every work session. Newest entries first.
 
-## Status: 29 Dec 2026, high-rises, speed and loading (waiting for the user)
+## Status: 29 Dec 2026, an even frame rate, and settings (waiting for the user)
+
+**Asked by the user on 29 Dec,** with the `?fps` line of the laptop (44 fps, Medium 80 %): "when it is at rest it went to 70 fps at medium but as i play it and move it arround the fps get lower and gets to low from medium quality but it load fast now … check all te code and fix it for fps and quality … my laptop is good enough to get high qualty at 100 fps ig … add a settings panel which i can choose the max fps and quality i want low medium high extreme".
+
+**Next:** the user looks at it on the laptop and reads the numbers in the settings. [Pull request 4](https://github.com/Ghost-Orchid16/Snowlight-City/pull/4) into `main` is open (asked for by the user on 29 Dec), with a preview at `https://deploy-preview-4--snowlight-city.netlify.app`. Merging it is up to the user, and Phase 2 still waits for the user's word.
+
+### What was wrong (found by reading the whole way of a picture through the code)
+
+- **While moving:** a house that sinks out of the way moved its shadow with it. So the moon's shadows of the whole view were drawn again up to 60 times a second, with all their triangles. Now a sunk house keeps its shadow, and they are drawn again two or three times a second, when the view leaves what they cover.
+- **At rest:** the city's shader, by far the dearest part, also ran for things that something nearer then covered. Now the depth of what stands is drawn first, and colours only where they stay. On average it runs 1.7 times for a pixel at the start.
+- **Detail that nobody could see:** how far off things were drawn in full did not ask how large the picture is, and bricks, boards and ripples in the snow were still looked up from so high that a pixel holds several of them. Now detail follows the size of the picture, and from high up those patterns are their mean.
+- **High** paid much for little: every pixel looked 29 times into the moon's shadows, also where no edge of a shadow is near, and cars and people had a shadow map as large as the city's, emptied and drawn for every picture.
+- **Auto** judged the speed while the rest of the city was still coming in, and went from Medium to Low in two large steps. Now half the limit counts until the city is whole, and there are four sizes of Medium before Low.
+- **One shader** was still being made in the middle of the game (the river's shadow, which nobody sees). It is gone.
+
+**In motion, on Medium at 1920 by 912** (the size of the laptop's picture):
+
+| | Before | Now | At rest |
+| --- | --- | --- | --- |
+| Moon's shadows drawn, a second | 20 to 60 | 2 to 3 | 0 |
+| Triangles a picture, at the start | 0.90 to 0.99 million | 0.46 to 0.51 million | 0.46 million |
+| Triangles a picture, downtown | 1.38 to 1.53 million | 0.67 to 0.83 million | 0.67 million |
+| Data sent to the graphics card, a picture | 0.8 to 1.4 MB | 0.16 to 0.19 MB | 0.16 MB |
+
+**What a picture costs** (milliseconds of drawing in software here, both versions measured in turn; only the shares count):
+
+| At 1920 by 912 | Before | Now | Saved |
+| --- | --- | --- | --- |
+| Medium, at the start | 2,719 | 1,809 | 33 % |
+| Medium, downtown | 3,998 | 2,682 | 33 % |
+| Medium, from 620 m | 3,196 | 2,330 | 27 % |
+| Medium, from 1,000 m | 3,813 | 2,863 | 25 % |
+| Medium, the whole town (2,000 m) | 3,142 | 2,481 | 21 % |
+| High, at the start | 4,480 | 2,327 | 48 % |
+| High, downtown | 5,956 | 3,159 | 47 % |
+
+High costs less now than Medium did before.
+
+### Settings (done)
+
+- **A sign** that hangs from the button at the top right, or from Esc. The city goes on behind it, so everybody sees at once what a choice does.
+- **Quality:** Auto, Low, Medium, High and Extreme (new, by the user's word). A level that somebody chose stays; only Auto steps down.
+- **Max FPS:** 30, 60, 90, 120, 144 or no limit. It keeps the pictures evenly spaced on every screen, and saves heat and battery.
+- **What it shows:** pictures a second, the time that our code and the graphics card take for one, the size of the picture, and **which graphics card the browser uses**. Laptops with two of them often give the browser the weaker one.
+- **Kept in the browser** for the next visit (`localStorage`, `snowlight-save-v1`). `?quality=` in the address still wins.
+- **Not yet in it:** sound, reduced motion, "Reset progress" and the rest of SPEC 11 come with what they belong to.
+
+### What each quality level shows
+
+| | Low | Medium | High | Extreme |
+|---|---|---|---|---|
+| All twelve look steps | yes | yes | yes | yes |
+| Largest picture, against the screen's pixels | 1 | 1.5 | 2 | 1.25 times the screen's own, at most 2 |
+| Moon shadows | even blur, 1536 | even blur, 2048 | sharp at the foot, softer further away, 4096 | as High |
+| Soft shade | in the models and on the ground | same | plus fine contact shade | as High |
+| Mirror in ice, water and road | a third of the size | same | half the size | full size |
+| Mist, light in the air | yes | yes | plus moonbeams | plus moonbeams, and finer |
+| Full detail reaches (a picture 1,000 pixels high) | 52 m | 69 m | 94 m | 146 m |
+| Snowflakes | 1,500 | 4,000 | 7,000 | 10,000 |
+| Cars, people | 200, 500 | 330, 850 | 420, 1,000 | 420, 1,000 |
+| Cost at the start, against Medium | 1 (its picture is a third smaller on the laptop) | 1 | 1.3 | 2.6 |
+
+**Auto** begins on Medium. Below 45 pictures a second for 5 s (or below three quarters of the limit that somebody set) it goes one step down: Medium at 90, 80 and 70 % of the size, then Low at 80 and 65 %. While the rest of the city still comes in, only half of that counts as too slow.
+
+### Found and fixed on the way
+
+- **Numbers corrected:** the data sent to the graphics card while moving was 0.8 to 1.4 MB a picture, not the 7.6 MB first reported.
+- **Stripes in the snow on roofs** on High, coarse shadows on snow: the soft shadow's looks lie on one spiral now.
+- **Lit firs and the chapel's tower** kept their lights in the lighter models.
+- **Tried and left out,** because it gained too little for the code it needed: another order for land and streets, and a fourth, still lighter version of every model for the view from high above. The mean of the rooms behind the windows was taken back, too: it made the winter gardens look tiled.
+
+### Check results (29 Dec, cloud)
+
+- **`npm run typecheck` and `npm run build`:** passed. The build is 14.12 MB in 75 files (budget 15 MB).
+- **`npm run verify-models`:** 1,162 checks passed, 0 failed, 90 warnings (the known ones: colours read a little beside the middle of their field).
+- **`npm run check:gaps`:** 717 models, no see-through holes. It found one in the new lightest quay wall, whose edge stones are too thin for that version. It is closed.
+- **`npm run check:blender`:** 67 kit tests in 7 files passed. **`check:masks`**, **`check:textures`**, **`check:water`**, **`check:city`** (420 cars and ploughs, 771 people, half an hour) and **`check:camera`** (16 checks): OK.
+- **`npm run check:settings`** (new): 21 checks OK. Every limit holds on screens from 60 to 240 Hz, the sign works with mouse and keys and has room on small screens, and the next visit finds the same choice.
+- **Pictures, finished build:** all 23 views on Medium at 1366 by 768, ten on High, two on Extreme and two on Low at 1920 by 1080. No console problem in any of them. 39 to 61 draw calls on Medium, 50 to 67 on High. Laid beside the approved pictures: the same look, and the dark blotches in the snow of a roof on High are gone.
+- **The start** (finished build, line of 30 Mbit/s, without drawing): 4.3 s until one can play.
+- **Auto in the finished build,** left to itself on this slow machine: Medium 100 %, 80 %, Low 80 %, 65 %, without an error, the first step 12 s after the start. Afterwards the whole town is there.
+
+### Not verified, and honest notes
+
+- **High at 100 pictures a second on the laptop is the aim, not a result.** This machine has no graphics card. If the 70 of the laptop came from the graphics card alone, the shares above make 75 to 105 on Medium and 55 to 80 on High on the same card (the lower numbers if the 70 was reached at 80 % of the size, as in the user's picture). So 100 on High most likely needs the stronger card of a laptop with two.
+- **Which card the browser uses** is shown in the settings. If it is the weaker one: Windows Settings, System, Display, Graphics, add the browser, Options, High performance, then start the browser again.
+
+### Simplifications (each to be restored or decided)
+
+- **Detail further away** follows the size of the picture now, so small pictures and low levels show less of it than on 28 Dec. Thin things (cables, bars, posts) far away throw a weaker shadow or none, because their lighter models do.
+- **A house that sinks out of the way** keeps its shadow.
+- **Shadows and mirror images of cars and people** come from their lighter models, and their shadow map has at most 2,048 pixels each way.
+- **From high up** (it begins between 420 and 590 m on the laptop's picture) bricks, boards and ripples in the snow are their mean colour, and snow crystals do not flash. Side by side it cannot be told apart.
+- **Snowbanks** have fewer corners, and the blur of the tilt-shift fewer looks where it is small. Neither can be seen.
+- **The mist on High** is drawn as coarse as on Medium, with more looks. Extreme has the fine one.
+
+## Status: 29 Dec 2026, high-rises, speed and loading (merged)
 
 **Asked by the user on 28 Dec,** with a picture of downtown from above: "wait all these high rise buildings doesnt follow the rules i told for a good look which were those 12 keywords … also its very laggy and it take alot of time just to load so fix it that fully loads fast and is smooth while playing then i will tell if to start phase 2".
 
 **What the picture showed:** the game had dropped to Low because the laptop was too slow, and Low switched off shadows, mirrors, mist, light in the air, relief and tilt-shift. On top of that, the lightest models of the towers, which one sees from up there, had windows lit at random and bare roofs.
 
-**Next:** the user looks at it on the laptop. [Pull request 3](https://github.com/Ghost-Orchid16/Snowlight-City/pull/3) into `main` is open (asked for by the user on 29 Dec), with a preview at `https://deploy-preview-3--snowlight-city.netlify.app/?fps`. Merging it is up to the user, and Phase 2 still waits for the user's word.
+**Merged by the user on 29 Dec** ([pull request 3](https://github.com/Ghost-Orchid16/Snowlight-City/pull/3)). On the laptop it loads fast now (4.6 s), but it slowed down while playing: see above.
 
 ### High-rises with all twelve look steps (done)
 
@@ -776,6 +872,10 @@ Then open http://localhost:5173/?dev. The FPS panel is at the top left.
 - **Laptop:** Windows with Blender 5.3.1. It runs every Blender build and does the real FPS testing.
 
 ## Decisions log
+- **29 Dec, settings with Extreme and max FPS (user):** "add a settings panel which i can choose the max fps and quality i want low medium high extreme". SPEC 11 lists Auto, Low, Medium and High; Extreme and the limit come on top of that. The rest of SPEC 11 (sound, motion, reset) comes with what it belongs to.
+- **29 Dec, detail follows the size of the picture:** how far off a model is drawn in full is a share of the picture's height in pixels. A small laptop does not pay for what only a large screen can show.
+- **29 Dec, depth first:** what stands is drawn twice, first only how deep it is, then its colours. The extra triangles cost far less than the colours that would be covered again.
+- **29 Dec, Auto is patient:** four sizes of Medium come before Low, and while the city still comes in only a really slow computer (below half the limit) is judged. It first waited until the city was whole, but then a slow computer had no help for half a minute.
 - **28 Dec, every quality level shows all twelve look steps (user):** the laptop had dropped to Low, which left most of them out. Low now differs in sizes and numbers only, and shares its shaders with Medium.
 - **28 Dec, auto quality goes down in smaller steps** than SPEC §12 says ("drop one quality level"): it first makes the picture smaller, then changes the level. The limit stays the same: 45 pictures a second for 5 s.
 - **28 Dec, draw once and look it up:** light, finishes, rooms and snow are drawn into pictures when the game starts, instead of being worked out for every pixel in every picture. Everything still comes from code; there are no image files.

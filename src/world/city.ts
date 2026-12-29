@@ -9,6 +9,7 @@
  */
 import { Box3, Group, Matrix4, Quaternion, Vector3, type Material, type Mesh, type Object3D, type PerspectiveCamera, type Vector4Tuple, type WebGLRenderer } from 'three';
 import { CAMERA } from '../config/game';
+import type { QualityPreset } from '../config/quality';
 import type { Assets, LoadedModel } from '../core/assets';
 import { fileOf, FIRST_FILES, LATER_FILES, modelUrl } from '../core/files';
 import { waterInView } from '../core/mirror';
@@ -76,11 +77,13 @@ const MIRROR_TOP = 130;
 
 /** Metres from the camera: from here on the light version of a model does, then the lightest, and in the end nothing. */
 export const REACH: readonly (readonly [RegExp, Kind['reach']])[] = [
-  [/^trees\//, [60, 330, Infinity]],
+  [/^trees\//, [100, 330, Infinity]],
   [/^people\//, [54, 190, 900]],
   [/^vehicles\//, [92, 250, Infinity]],
   [/^street\/(avenue|pavement|streetlight|traffic|arch|string|festoon)/, [104, 260, Infinity]],
-  [/^(street|water|park|yard|lake)\//, [104, 260, 560]],
+  [/^(street|water)\//, [104, 260, 560]],
+  [/^(park|yard|lake)\//, [104, 320, 750]],
+  [/^(skyline|towers)\//, [104, 380, Infinity]],
   [/./, [104, 300, Infinity]],
 ];
 
@@ -150,8 +153,8 @@ export interface City {
   finish(pause?: () => Promise<void>): Promise<void>;
   /** All there is of the world: what shadows fall on. */
   readonly bounds: Box3;
-  /** Moves what drifts on the river. `time`: seconds. */
-  update(time: number): void;
+  /** Moves what drifts on the river, if that is in view. `time`: seconds, `view`: what the camera sees of the ground (x0, z0, x1, z1), `eye`: where it is, `reach`: see Renderer. */
+  update(time: number, view: readonly [number, number, number, number], eye: Vector3, reach: QualityPreset['reach']): void;
   /** The height that should be a mirror for this view: the water if there is some to see, or else the road. From high up, nothing. */
   mirrorLevel(camera: PerspectiveCamera): number | null;
 }
@@ -254,10 +257,10 @@ export async function makeCity(renderer: WebGLRenderer, assets: Assets, dress: (
 
   const root = new Group();
   root.name = 'City';
-  const floes = new Floes(FLOES.map(([name]) => kind(`water/${name}`).looks[0]!), shore, FLOE_LANES, FLOE_FIELD);
+  const floes = new Floes(FLOES.map(([name]) => kind(`water/${name}`)), shore, FLOE_LANES, FLOE_FIELD);
   rest.add(smoke.points, floes.group);
   dress(rest);
-  floes.group.traverse((object) => (object.castShadow = false)); // they drift, and the shadows of the city stay as they are (moon.ts)
+  rest.traverse((object) => (object.castShadow = false)); // water hides nothing, and floes drift while the shadows of the city stay as they are (moon.ts)
   root.add(chunks.group, rest);
 
   return {
@@ -280,7 +283,10 @@ export async function makeCity(renderer: WebGLRenderer, assets: Assets, dress: (
       await shelve(pause);
     },
     bounds: new Box3(new Vector3(RIM[0], -1, RIM[1]), new Vector3(RIM[2], chunks.top(-Infinity, -Infinity, Infinity, Infinity), RIM[3])),
-    update: (time) => floes.update(time),
+    update: (time, [x0, z0, x1, z1], eye, reach) => {
+      const [x, z, wide, deep] = FLOE_FIELD;
+      if (x0 < x + wide && x1 > x && z0 < z + deep && z1 > z) floes.update(time, eye, reach);
+    },
     mirrorLevel: (camera) => (camera.position.y > MIRROR_TOP ? null : waterInView(camera, WATER_LEVEL, (x, z) => shore.at(x, z).out > 0.3) > 0.12 ? WATER_LEVEL : ROAD_LEVEL),
   };
 }

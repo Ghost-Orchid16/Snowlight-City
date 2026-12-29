@@ -1,16 +1,17 @@
 /**
  * Quality presets (docs/SPEC.md §12). The renderer and world systems read these;
- * the settings menu (Phase 3) and the auto quality (src/main.ts) switch them.
+ * the settings (src/ui/settings.ts) and the auto quality (src/main.ts) switch them.
  *
  * Every level shows all twelve look steps (user, 28 Dec 2026). Low and Medium draw the same things with the same
  * shaders and differ in sizes and numbers only, so that the auto quality can step down while somebody plays: a
- * new shader would stop the picture for a moment. What costs too much for them comes on top on High.
+ * new shader would stop the picture for a moment. What costs too much for them comes on top on High. Extreme
+ * is High with larger numbers.
  */
 
-export type QualityLevel = 'low' | 'medium' | 'high';
+export type QualityLevel = 'low' | 'medium' | 'high' | 'extreme';
 export type QualitySetting = 'auto' | QualityLevel;
 
-export const QUALITY_LEVELS: readonly QualityLevel[] = ['low', 'medium', 'high'];
+export const QUALITY_LEVELS: readonly QualityLevel[] = ['low', 'medium', 'high', 'extreme'];
 
 export interface QualityPreset {
   readonly level: QualityLevel;
@@ -28,8 +29,11 @@ export interface QualityPreset {
    * of sight, and looks for moonbeams (0: none).
    */
   readonly veil: readonly [step: number, looks: number, beams: number];
-  /** How far things are drawn in full detail (src/world/chunks.ts), against the usual distance. */
-  readonly reach: number;
+  /**
+   * How far things are drawn in full detail, and then in the light version (src/world/chunks.ts): shares of the
+   * distances in city.ts, for a picture a thousand pixels high. The smaller the picture, the less of them can be seen.
+   */
+  readonly reach: readonly [full: number, light: number];
   /** Falling snowflakes across all parallax layers. */
   readonly snowflakes: number;
   /** Resolution of the snow-depth mask render target. */
@@ -47,7 +51,7 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     mirror: 1 / 3,
     ambientOcclusion: false,
     veil: [3, 5, 0],
-    reach: 0.7,
+    reach: [0.5, 0.8],
     snowflakes: 1500,
     snowMaskSize: 1536,
     maxCars: 200,
@@ -61,7 +65,7 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     mirror: 1 / 3,
     ambientOcclusion: false,
     veil: [3, 5, 0],
-    reach: 1,
+    reach: [0.66, 1.1],
     snowflakes: 4000,
     snowMaskSize: 3072,
     maxCars: 330,
@@ -74,9 +78,23 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     softShadows: true,
     mirror: 1 / 2,
     ambientOcclusion: true,
-    veil: [2, 8, 12],
-    reach: 1.3,
+    veil: [3, 8, 12],
+    reach: [0.9, 1.4],
     snowflakes: 7000,
+    snowMaskSize: 5120,
+    maxCars: 420,
+    maxPeople: 1000,
+  },
+  extreme: {
+    level: 'extreme',
+    pixelRatioCap: 2,
+    shadowMapSize: 4096,
+    softShadows: true,
+    mirror: 1,
+    ambientOcclusion: true,
+    veil: [2, 12, 16],
+    reach: [1.4, 2],
+    snowflakes: 10000,
     snowMaskSize: 5120,
     maxCars: 420,
     maxPeople: 1000,
@@ -86,13 +104,17 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
 /** Device-class pixel ratio ceilings (spec: 2 on laptops, 1.5 on phones). */
 export const PIXEL_RATIO_CEILING = { desktop: 2, phone: 1.5 } as const;
 
-/** Auto quality: if FPS stays below `fpsFloor` for `windowSeconds`, go one step down (two, if it is less than half of that). */
-export const AUTO_QUALITY = { fpsFloor: 45, windowSeconds: 5 } as const;
+/**
+ * Auto quality: if FPS stays below `fpsFloor` for `windowSeconds`, go one step down (two, if it is less than half of that).
+ * Who has set a lower limit gets no more than that: then the floor is `ofLimit` of it.
+ * While the rest of the city comes in, which takes time too, only a computer below `loading` of the floor is too slow.
+ */
+export const AUTO_QUALITY = { fpsFloor: 45, ofLimit: 0.75, loading: 0.5, windowSeconds: 5 } as const;
 
 /** A level, and how large its picture is drawn (each way, against the usual size). */
 export type AutoStep = readonly [level: QualityLevel, scale: number];
 const AUTO_STEPS: Readonly<Record<'desktop' | 'phone', readonly AutoStep[]>> = {
-  desktop: [['medium', 1], ['medium', 0.8], ['low', 0.8], ['low', 0.65]],
+  desktop: [['medium', 1], ['medium', 0.9], ['medium', 0.8], ['medium', 0.7], ['low', 0.8], ['low', 0.65]],
   phone: [['low', 1], ['low', 0.8]],
 };
 
@@ -106,21 +128,21 @@ export function isPhoneLike(): boolean {
 
 /** What a setting goes through, from the start to ever slower computers. */
 export function stepsOf(setting: QualitySetting): readonly AutoStep[] {
-  return setting === 'auto' ? AUTO_STEPS[isPhoneLike() ? 'phone' : 'desktop'] : [[setting, 1]];
+  if (setting === 'auto') return AUTO_STEPS[isPhoneLike() ? 'phone' : 'desktop'];
+  return [[setting, setting === 'extreme' ? 1.25 : 1]]; // larger than the screen: the finest things come out sharper, and do not flicker
 }
 
 export function resolveQuality(setting: QualitySetting): QualityPreset {
   return QUALITY_PRESETS[stepsOf(setting)[0]![0]];
 }
 
-/** Final pixel ratio: device ratio, capped by the preset and the device class. `scale`: from the auto quality. */
+/** Final pixel ratio: device ratio, capped by the preset and the device class. `scale`: of the step (stepsOf). */
 export function pixelRatioFor(preset: QualityPreset, scale: number): number {
   const device = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
   const ceiling = isPhoneLike() ? PIXEL_RATIO_CEILING.phone : PIXEL_RATIO_CEILING.desktop;
-  return scale * Math.min(device, preset.pixelRatioCap, ceiling);
+  return Math.min(ceiling, scale * Math.min(device, preset.pixelRatioCap));
 }
 
 export function parseQualitySetting(value: string | null | undefined): QualitySetting | null {
-  if (value === 'auto' || value === 'low' || value === 'medium' || value === 'high') return value;
-  return null;
+  return value === 'auto' || QUALITY_LEVELS.includes(value as QualityLevel) ? (value as QualitySetting) : null;
 }

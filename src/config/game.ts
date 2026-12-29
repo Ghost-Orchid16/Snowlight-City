@@ -125,3 +125,10 @@ export const SNOW = {
 
 export const SAVE_KEY = 'snowlight-save-v1';
 export const SAVE_SCHEMA_VERSION = 1;
+
+// ---------------------------------------------------------------------------
+// Settings (§11)
+// ---------------------------------------------------------------------------
+
+/** Frames a second, at most: what the settings offer. 0: no limit. */
+export const FPS_LIMITS: readonly number[] = [30, 60, 90, 120, 144, 0];
