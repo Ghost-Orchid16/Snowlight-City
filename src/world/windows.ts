@@ -79,9 +79,7 @@ vec3 winLook( int kind, vec2 a, vec2 b, vec3 posX, vec3 posY ) {
   bool office = more.w < 0.5 && more.y < 101.0; // one tenant likes it bright, the next one works by a warm desk lamp
   float turn = clamp( ( cityLit - 0.9 * surfHash( vec2( lamp, 50.3 ) ) ) * 10.0, 0.0, 1.0 ); // the city's lights go on one by one
   if ( fract( 37.0 * pick ) < 0.5 && ! rose ) at.x = 1.0 - at.x;
-  float which = rose ? 0.0 : room.z + floor( on ? pick * room.w : room.w + pick * more.x );
-  vec4 seen = finishShows < 1.0 ? texelFetch( rooms, ivec3( 0, 0, which ), ROOM_MEAN ) : vec4( 0.0 ); // from high up a pane is a pixel or two (finishes.ts)
-  if ( finishShows > 0.0 ) seen = mix( seen, textureGrad( rooms, vec3( at, which ), a * many * part, b * many * part ), finishShows );
+  vec4 seen = textureGrad( rooms, vec3( at, rose ? 0.0 : room.z + floor( on ? pick * room.w : room.w + pick * more.x ) ), a * many * part, b * many * part );
 
   vec3 look;
   if ( on ) {
