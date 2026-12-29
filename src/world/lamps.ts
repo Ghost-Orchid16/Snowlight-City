@@ -27,6 +27,7 @@ import {
   Mesh,
   OneFactor,
   RGBFormat,
+  ShaderChunk,
   ShaderMaterial,
   UnsignedByteType,
   UnsignedInt101111Type,
@@ -347,6 +348,9 @@ void plainLight( IncidentLight light, vec3 facing, vec3 view, PhysicalMaterial m
 }
 `;
 
+/** The loop over the lights, without a look into a table that only the formula of three.js needs. */
+const LIGHT_LOOP = ShaderChunk.lights_fragment_begin.replace(/#ifdef STANDARD[^]*?#endif\s*#endif/, '');
+
 /** On a surface: soft light, and glints where it is wet or icy. `snow`: how much of the pixel is snow, `glints`: its crystals. */
 const ON_SURFACE = (world: string, snow: string, glints: string): string => /* glsl */ `
 #if LAMPS > 0
@@ -385,5 +389,6 @@ export function lamplit(shader: WebGLProgramParametersWithUniforms, world: strin
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>\n${LAMP_PARS}\n${ROAD_LIGHT_PARS}`)
     .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${PLAIN}`)
+    .replace('#include <lights_fragment_begin>', LIGHT_LOOP)
     .replace('#include <aomap_fragment>', `${ON_SURFACE(world, snow, glints)}\n#include <aomap_fragment>`);
 }

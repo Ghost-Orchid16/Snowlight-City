@@ -186,6 +186,8 @@ export interface Walker {
   gone: number;
   /** Everybody who is in the same square of the ground. */
   around: Set<Walker> | null;
+  /** Seconds that have gone by since its last step. */
+  late: number;
 }
 
 /** Metres: nobody has to look out for others who are further away than half of this. */
@@ -203,6 +205,7 @@ export class Walkers {
   readonly people: Walker[] = [];
   private readonly squares = new Map<number, Set<Walker>>();
   private dice = 1;
+  private round = 0;
 
   constructor(
     private readonly traffic: Traffic,
@@ -231,7 +234,7 @@ export class Walkers {
       const edge = edges.find((one) => (left -= one.draw * lengthOf(one)) <= 0 && one.kind !== 'cross') ?? edges[0]!;
       const walker: Walker = {
         model: `people/${ADULTS[n % ADULTS.length]!}`, pace: 1.15 + 0.4 * chance(n, 44), side: 0.24 + 0.5 * chance(n, 45), beside: null,
-        edge, onward: chance(n, 46) < 0.5, next: edge, step: 1, aim: { x: 0, z: 0 }, half: -1, waited: 0, x: 0, y: 0, z: 0, turn: 0, speed: 1.2, gone: 9 * chance(n, 47), around: null,
+        edge, onward: chance(n, 46) < 0.5, next: edge, step: 1, aim: { x: 0, z: 0 }, half: -1, waited: 0, x: 0, y: 0, z: 0, turn: 0, speed: 1.2, gone: 9 * chance(n, 47), around: null, late: 0,
       };
       walker.next = this.choose(walker);
       // Somewhere along it.
@@ -319,12 +322,17 @@ export class Walkers {
     if (walker.half < 2) people[1 - first]! -= 1;
   }
 
-  step(dt: number): void {
-    for (const walker of this.people) {
-      if (walker.beside) this.keepUp(walker, walker.beside, dt);
-      else this.walk(walker, dt);
+  /** Some time goes by. `seen`: is that place in the picture? Everybody else takes one long step in four. */
+  step(dt: number, seen: (x: number, z: number) => boolean = () => true): void {
+    this.round = (this.round + 1) % 4;
+    this.people.forEach((walker, n) => {
+      walker.late += dt;
+      if (n % 4 !== this.round && !seen(walker.x, walker.z)) return;
+      if (walker.beside) this.keepUp(walker, walker.beside, walker.late);
+      else this.walk(walker, walker.late);
+      walker.late = 0;
       this.sort(walker);
-    }
+    });
   }
 
   private square(i: number, j: number): Set<Walker> {

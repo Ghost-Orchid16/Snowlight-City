@@ -57,9 +57,9 @@ export class Chunks {
     this.last.setScalar(Infinity);
   }
 
-  /** Choose for a camera, before drawing. */
+  /** Choose for a camera, before drawing. A small way makes no difference, and what is small depends on how high it is. */
   update(eye: Vector3): void {
-    if (eye.distanceToSquared(this.last) < 0.25) return;
+    if (eye.distanceTo(this.last) < 0.03 * eye.y) return;
     this.last.copy(eye);
     for (const stock of [this.things, ...this.ground]) stock.look(eye, this.reach);
   }

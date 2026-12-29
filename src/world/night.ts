@@ -7,7 +7,7 @@
  */
 import { BufferAttribute, BufferGeometry, Color, DirectionalLight, HemisphereLight, Mesh, ShaderMaterial, Vector3, Vector4, type IUniform, type Scene, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
 import type { QualityPreset } from '../config/quality';
-import { GRAIN } from '../core/layers';
+import { GRAIN, LAYER } from '../core/layers';
 import { Moon } from './moon';
 import { noiseSheet, SHEET_PARS } from './noiseSheet';
 import { setSwitches } from './switches';
@@ -126,8 +126,10 @@ export class Night {
     uniforms.surfSheet.value = noiseSheet();
     setSwitches({ NIGHT: 1 });
     this.moon = new Moon(new DirectionalLight(new Color(0.55, 0.74, 1), 0.86), MOON_WAY);
-    scene.add(this.moon.light, this.moon.light.target);
-    scene.add(new HemisphereLight(new Color(0.36, 0.56, 1), new Color(0.2, 0.27, 0.48), 0.27));
+    const sky = new HemisphereLight(new Color(0.36, 0.56, 1), new Color(0.2, 0.27, 0.48), 0.27);
+    // Nothing in the air takes their light. But without them there three.js would look for all shaders anew, twice in every picture.
+    for (const light of [this.moon.light, sky]) light.layers.enable(LAYER.air);
+    scene.add(this.moon.light, this.moon.light.target, sky);
     scene.add(backdrop());
     scene.background = null;
     scene.fog = null;

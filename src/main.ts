@@ -379,7 +379,8 @@ async function boot(): Promise<void> {
     setCityTime(time);
     night?.update(away, time);
     for (const move of moves) move(time);
-    life?.update(time, camera.position, target);
+    const seen = groundInView(camera);
+    life?.update(time, camera.position, target, seen);
     post?.setFocus(away);
     veil?.setFocus(away);
     const tall = renderer.three.domElement.height;
@@ -388,12 +389,12 @@ async function boot(): Promise<void> {
     if (city) {
       city.chunks.update(camera.position);
       const sinking = rig !== null && city.chunks.clear(camera.position, target, dt);
-      if (moon.follow(camera, bounds, city.chunks.top(...groundInView(camera))) || sinking) renderer.three.shadowMap.needsUpdate = true;
+      if (moon.follow(camera, bounds, city.chunks.top(...seen)) || sinking) renderer.three.shadowMap.needsUpdate = true;
       moon.throwMoving(renderer.three, away < SHADOWS_SEEN ? (from) => life!.drawDepth(from) : null);
     } else if (tableView) moon.follow(camera, bounds);
     else moon.cover(bounds);
-    if (mirror && table) mirror.render(renderer.three, scene, camera, table.mirrorLevel(camera), dt);
-    if (mirror && city) city.chunks.simply(() => mirror.render(renderer.three, scene, camera, city!.mirrorLevel(camera), dt));
+    if (mirror && table) mirror.render(renderer.three, scene, camera, table.mirrorLevel, dt);
+    if (mirror && city) city.chunks.simply(() => mirror.render(renderer.three, scene, camera, city!.mirrorLevel, dt));
     if (post) post.render(dt);
     else renderer.three.render(scene, camera);
   });
