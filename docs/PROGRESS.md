@@ -6,7 +6,7 @@ Updated at the end of every work session. Newest entries first.
 
 **Asked by the user on 29 Dec,** with the `?fps` line of the laptop (44 fps, Medium 80 %): "when it is at rest it went to 70 fps at medium but as i play it and move it arround the fps get lower and gets to low from medium quality but it load fast now … check all te code and fix it for fps and quality … my laptop is good enough to get high qualty at 100 fps ig … add a settings panel which i can choose the max fps and quality i want low medium high extreme".
 
-**Next:** the user looks at it on the laptop and reads the numbers in the settings. It is on the branch only: a preview needs a new pull request, and that needs the user's word. So does Phase 2.
+**Next:** the user looks at it on the laptop and reads the numbers in the settings. [Pull request 4](https://github.com/Ghost-Orchid16/Snowlight-City/pull/4) into `main` is open (asked for by the user on 29 Dec), with a preview at `https://deploy-preview-4--snowlight-city.netlify.app`. Merging it is up to the user, and Phase 2 still waits for the user's word.
 
 ### What was wrong (found by reading the whole way of a picture through the code)
 
